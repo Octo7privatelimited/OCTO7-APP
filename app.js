@@ -22,23 +22,28 @@ function getMemberKey(row) {
 function setActiveMember(row) {
   if (!row) return;
   window.me = row;
-  if (typeof me !== "undefined") me = row;
   const k = getMemberKey(row);
-  if (k) sessionStorage.setItem(ID_KEY, k);
+  if (k) {
+    try { sessionStorage.setItem(ID_KEY, k); } catch (_) {}
+  }
 }
 
 function getSavedPage() {
-  const h = String(location.hash || "").replace(/^#/, "").trim();
-  if (h && PAGES[h]) return h;
-  const s = String(sessionStorage.getItem(PAGE_KEY) || "").trim();
-  if (s && PAGES[s]) return s;
+  try {
+    const h = String(location.hash || "").replace(/^#/, "").trim();
+    if (h && PAGES[h]) return h;
+    const s = String(sessionStorage.getItem(PAGE_KEY) || "").trim();
+    if (s && PAGES[s]) return s;
+  } catch (_) {}
   return null;
 }
 
 function savePage(p) {
   if (!p || !PAGES[p]) return;
-  sessionStorage.setItem(PAGE_KEY, p);
-  if (location.hash !== `#${p}`) history.replaceState(null, "", `#${p}`);
+  try {
+    sessionStorage.setItem(PAGE_KEY, p);
+    if (location.hash !== `#${p}`) history.replaceState(null, "", `#${p}`);
+  } catch (_) {}
 }
 
 if (typeof window.go === "function" && !window.__octo7Go) {
@@ -51,13 +56,17 @@ if (typeof window.go === "function" && !window.__octo7Go) {
 }
 
 async function fetchFullMemberByKey(key) {
-  if (!key) return null;
-  let { data } = await sb.from("members").select("*").eq("user_id", key).maybeSingle();
-  if (!data) {
-    const fb = await sb.from("members").select("*").eq("member_code", key).maybeSingle();
-    data = fb.data || null;
+  if (!key || typeof sb === "undefined" || !sb) return null;
+  try {
+    let { data } = await sb.from("members").select("*").eq("user_id", key).maybeSingle();
+    if (!data) {
+      const fb = await sb.from("members").select("*").eq("member_code", key).maybeSingle();
+      data = fb.data || null;
+    }
+    return data || null;
+  } catch (_) {
+    return null;
   }
-  return data;
 }
 
 async function fetchLinkedMembers(cur, session) {
@@ -66,21 +75,23 @@ async function fetchLinkedMembers(cur, session) {
   const rootKey = String(cur?.parent_id || cur?.sponsor_id || curKey || "");
   let allRows = [];
 
-  if (rootKey) {
-    const [q1, q2, q3] = await Promise.all([
-      sb.from("members").select("*").eq("user_id", rootKey),
-      sb.from("members").select("*").eq("parent_id", rootKey),
-      sb.from("members").select("*").eq("sponsor_id", rootKey)
-    ]);
-    if (q1.data?.length) allRows.push(...q1.data);
-    if (q2.data?.length) allRows.push(...q2.data);
-    if (q3.data?.length) allRows.push(...q3.data);
-  }
+  try {
+    if (rootKey) {
+      const [q1, q2, q3] = await Promise.all([
+        sb.from("members").select("*").eq("user_id", rootKey),
+        sb.from("members").select("*").eq("parent_id", rootKey),
+        sb.from("members").select("*").eq("sponsor_id", rootKey)
+      ]);
+      if (q1.data?.length) allRows.push(...q1.data);
+      if (q2.data?.length) allRows.push(...q2.data);
+      if (q3.data?.length) allRows.push(...q3.data);
+    }
 
-  if (!allRows.length && uid) {
-    const q4 = await sb.from("members").select("*").eq("auth_user_id", uid);
-    if (q4.data?.length) allRows.push(...q4.data);
-  }
+    if (!allRows.length && uid) {
+      const q4 = await sb.from("members").select("*").eq("auth_user_id", uid);
+      if (q4.data?.length) allRows.push(...q4.data);
+    }
+  } catch (_) {}
 
   if (!allRows.length && cur) allRows.push(cur);
 
@@ -94,7 +105,7 @@ async function fetchLinkedMembers(cur, session) {
 }
 
 async function openSwitchIdModal() {
-  const cur = window.me || (typeof me !== "undefined" ? me : null);
+  const cur = window.me || null;
   const curKey = getMemberKey(cur);
   const m = document.createElement("div");
   m.className = "modal";
@@ -149,8 +160,9 @@ window.openSwitchIdModal = openSwitchIdModal;
 
 async function getSavedMember(session) {
   const uid = session?.user?.id;
-  if (!uid) return null;
-  const savedId = sessionStorage.getItem(ID_KEY);
+  if (!uid || typeof sb === "undefined" || !sb) return null;
+  let savedId = "";
+  try { savedId = String(sessionStorage.getItem(ID_KEY) || ""); } catch (_) {}
 
   if (savedId) {
     const savedRow = await fetchFullMemberByKey(savedId);
@@ -166,14 +178,18 @@ async function getSavedMember(session) {
 }
 
 async function boot(session) {
-  if (!session) { if (typeof welcomeView === "function") welcomeView(); return; }
+  if (!session) {
+    if (typeof welcomeView === "function") welcomeView();
+    return;
+  }
   const m = await getSavedMember(session);
   if (m) setActiveMember(m);
   if (typeof loadMe === "function" && !window.__octo7Booting) {
     window.__octo7Booting = true;
     try {
       await loadMe();
-      const savedId = sessionStorage.getItem(ID_KEY);
+      let savedId = "";
+      try { savedId = String(sessionStorage.getItem(ID_KEY) || ""); } catch (_) {}
       const fresh = savedId ? (await fetchFullMemberByKey(savedId)) : m;
       if (fresh) setActiveMember(fresh);
     } finally { window.__octo7Booting = false; }
@@ -182,15 +198,28 @@ async function boot(session) {
   if (p && typeof go === "function") await go(p, false);
 }
 
-sb.auth.onAuthStateChange(ev => {
-  if (ev === "SIGNED_OUT") {
-    sessionStorage.removeItem(ID_KEY);
-    sessionStorage.removeItem(PAGE_KEY);
-    if (typeof welcomeView === "function") welcomeView();
-  }
-});
+if (typeof sb !== "undefined" && sb && sb.auth && sb.auth.onAuthStateChange) {
+  sb.auth.onAuthStateChange(ev => {
+    if (ev === "SIGNED_OUT") {
+      try {
+        sessionStorage.removeItem(ID_KEY);
+        sessionStorage.removeItem(PAGE_KEY);
+      } catch (_) {}
+      if (typeof welcomeView === "function") welcomeView();
+    }
+  });
+}
 
-const start = () => sb.auth.getSession().then(({data}) => boot(data.session));
+const start = () => {
+  if (typeof sb === "undefined" || !sb || !sb.auth) {
+    if (typeof welcomeView === "function") welcomeView();
+    return;
+  }
+  sb.auth.getSession().then(({data}) => boot(data.session)).catch(() => {
+    if (typeof welcomeView === "function") welcomeView();
+  });
+};
+
 const nv = performance.getEntriesByType ? performance.getEntriesByType("navigation")[0] : null;
 if (nv && nv.type !== "navigate") start();
 else {
