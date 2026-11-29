@@ -144,7 +144,14 @@ function regLogic(c) {
     let r = await ctx.tmp.auth.verifyOtp({...ctx.cred, token, type: ctx.m === "email" ? "signup" : "sms"});
     if (r.error && ctx.m === "email") r = await ctx.tmp.auth.verifyOtp({...ctx.cred, token, type: "email"});
     if (r.error || !r.data.user) { toast("The OTP is wrong or has expired.", true); return; }
-    const reg = await ctx.tmp.rpc("register_member2", {p_name: ctx.d.name.trim(), p_mobile: ctx.mob, p_email: ctx.email || null, p_sponsor: ctx.sp, p_parent: ctx.parent, p_position: ctx.side});
+    const reg = await ctx.tmp.rpc("register_member_with_children", {
+      p_name: ctx.d.name.trim(),
+      p_mobile: ctx.mob,
+      p_email: ctx.email || null,
+      p_sponsor: ctx.sp,
+      p_parent: ctx.parent,
+      p_position: ctx.side
+    });
     if (reg.error) { toast("OTP verified, but registration failed: " + reg.error.message, true); return; }
     await c.done(reg.data, ctx);
   });
