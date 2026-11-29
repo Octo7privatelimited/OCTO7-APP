@@ -2,6 +2,8 @@
 const val = x => x || "Not provided";
 const fld = (l, x, c = "") => `<div class="card f"><span class="note">${l}</span><b class="${c}">${esc(val(x))}</b></div>`;
 const fldH = (l, h, c = "") => `<div class="card f"><span class="note">${l}</span><b class="${c}">${h}</b></div>`;
+const rw = (l, x, c = "") => `<div class="row col"><span>${l}</span><b class="${c}">${esc(val(x))}</b></div>`;
+const rwH = (l, h, c = "") => `<div class="row col"><span>${l}</span><b class="${c}">${h}</b></div>`;
 const fmt = d => d ? new Date(d).toLocaleDateString("en-IN", {day: "numeric", month: "long", year: "numeric"}) : "";
 function cropper(src, onSave) {
   const m = document.createElement("div"); m.className = "modal";
@@ -54,10 +56,15 @@ function photoMenu(url) {
 async function profile() {
   let url = "";
   if (me.photo_path) url = (await sb.storage.from("avatars").createSignedUrl(me.photo_path, 3600)).data?.signedUrl || "";
+  const st = String(me.status || "active"), ok = st.toLowerCase() === "active";
+  const loc = [me.city, me.state, me.country].map(x => String(x || "").trim()).filter(Boolean).join(", ") || "Not provided";
   $("#v").innerHTML = `<div class="card ctr"><div class="av">${url ? `<img src="${esc(url)}" alt="Profile photo">` : esc((me.full_name || "M")[0].toUpperCase())}<button class="cam" id="cam" aria-label="Photo options">📷</button></div>
     <input type="file" id="ph" accept="image/*" hidden>
-    <h2 class="nm" style="font-size:1.5rem;margin:14px 0 4px">${esc(me.full_name || "Member")}</h2><p class="idw" style="font-size:1.25rem;font-weight:700;margin:0 0 6px">${idHtml(me.member_code)}</p><p class="mut">Account status: ${esc(me.status)}</p></div>
-  <h3 class="sec">PROFILE OVERVIEW</h3>${fld("Email address", me.email)}${fld("Mobile number", me.mobile)}${fld("Location", me.city)}
+    <h2 class="nm" style="font-size:1.45rem;margin:10px 0 4px">${esc(me.full_name || "Member")}</h2>
+    <p class="idw" style="font-size:1.25rem;font-weight:700;margin:0 0 8px">${idHtml(me.member_code)}</p>
+    <span class="bdg${ok ? " ok" : ""}">${esc(st.toUpperCase())}</span></div>
+  <h3 class="sec">PROFILE OVERVIEW</h3>
+  <div class="card ov pov-stack"><div class="row"><span>Email address</span><b>${esc(val(me.email))}</b></div><div class="row"><span>Mobile number</span><b>${esc(val(me.mobile))}</b></div><div class="row"><span>Location</span><b>${esc(loc)}</b></div></div>
   <button class="btn" id="od">OPEN PROFILE DETAILS</button>`;
   $("#od").onclick = () => go("pdetails");
   $("#cam").onclick = () => photoMenu(url);
@@ -65,11 +72,17 @@ async function profile() {
 }
 async function pdetails() {
   const sp = ((await sb.rpc("get_my_sponsor")).data || [])[0];
-  $("#v").innerHTML = `<h3 class="sec">Personal Information</h3>${fld("Full name", me.full_name, "nm")}${fld("Date of birth", me.dob)}${fld("Gender", me.gender)}${fld("Email address", me.email)}${fld("Mobile number", me.mobile)}
-  <h3 class="sec">Address Details</h3>${fld("House / building", me.house)}${fld("Street / area", me.street)}${fld("City / town", me.city)}${fld("District", me.district)}${fld("State", me.state)}${fld("Pincode", me.pincode)}${fld("Country", me.country)}
-  <h3 class="sec">Nominee Details</h3>${fld("Nominee full name", me.nominee_name, "nm")}${fld("Relationship with member", me.nominee_relation)}${fld("Date of birth", me.nominee_dob)}${fld("Gender", me.nominee_gender)}${fld("Mobile number", me.nominee_mobile)}${fld("Email address", me.nominee_email)}${fld("Complete address", me.nominee_address)}
-  <h3 class="sec">Account Details</h3>${fldH("Member ID", idHtml(me.member_code), "idw")}${fldH("Sponsor ID", sp?.member_code ? idHtml(sp.member_code) : "Not assigned", "idw")}${fld("Sponsor name", sp?.full_name, "nm")}${fld("Date of joining", fmt(me.created_at))}${fld("Account status", me.status)}${fld("Rank", RANKS[me.rank_level || 0])}
-  <h3 class="sec">Account Security</h3>${fld("Email verification", authUser?.email_confirmed_at ? "Verified" : "Not verified")}${fld("Mobile verification", "Not verified / unavailable")}
+  $("#v").innerHTML = `
+  <h3 class="sec">Personal Information</h3>
+  <div class="card ov pdet-card">${rw("Full name", me.full_name, "nm")}${rw("Date of birth", me.dob)}${rw("Gender", me.gender)}${rw("Email address", me.email)}${rw("Mobile number", me.mobile)}</div>
+  <h3 class="sec">Address Details</h3>
+  <div class="card ov pdet-card">${rw("House / building", me.house)}${rw("Street / area", me.street)}${rw("City / town", me.city)}${rw("District", me.district)}${rw("State", me.state)}${rw("Pincode", me.pincode)}${rw("Country", me.country)}</div>
+  <h3 class="sec">Nominee Details</h3>
+  <div class="card ov pdet-card">${rw("Nominee full name", me.nominee_name, "nm")}${rw("Relationship with member", me.nominee_relation)}${rw("Date of birth", me.nominee_dob)}${rw("Gender", me.nominee_gender)}${rw("Mobile number", me.nominee_mobile)}${rw("Email address", me.nominee_email)}${rw("Complete address", me.nominee_address)}</div>
+  <h3 class="sec">Account Details</h3>
+  <div class="card ov pdet-card">${rwH("Member ID", idHtml(me.member_code), "idw")}${rwH("Sponsor ID", sp?.member_code ? idHtml(sp.member_code) : "Not assigned", "idw")}${rw("Sponsor name", sp?.full_name, "nm")}${rw("Date of joining", fmt(me.created_at))}${rw("Account status", me.status)}${rw("Rank", RANKS[me.rank_level || 0])}</div>
+  <h3 class="sec">Account Security</h3>
+  <div class="card ov pdet-card">${rw("Email verification", authUser?.email_confirmed_at ? "Verified" : "Not verified")}${rw("Mobile verification", "Not verified / unavailable")}</div>
   <button class="btn" id="ed">EDIT PROFILE DETAILS</button>`;
   $("#ed").onclick = () => go("pedit");
 }
