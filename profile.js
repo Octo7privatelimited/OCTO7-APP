@@ -1,19 +1,24 @@
 /* OCTO7 | profile.js */
 async function loadActiveProfileRow() {
-  const cur = window.me || (typeof me !== "undefined" ? me : null);
-  const key = String(sessionStorage.getItem("octo7_active_member_id") || cur?.user_id || cur?.member_code || "");
-  if (!key) return cur || {};
+  const cur = window.me || null;
+  let key = "";
+  try { key = String(sessionStorage.getItem("octo7_active_member_id") || ""); } catch (_) {}
+  key = key || String(cur?.user_id || cur?.member_code || "");
+  if (!key || typeof sb === "undefined" || !sb) return cur || {};
 
-  let { data } = await sb.from("members").select("*").eq("user_id", key).maybeSingle();
-  if (!data) {
-    const fb = await sb.from("members").select("*").eq("member_code", key).maybeSingle();
-    data = fb.data || null;
+  try {
+    let { data } = await sb.from("members").select("*").eq("user_id", key).maybeSingle();
+    if (!data) {
+      const fb = await sb.from("members").select("*").eq("member_code", key).maybeSingle();
+      data = fb.data || null;
+    }
+    const row = data || cur || {};
+    window.me = row;
+    try { if (typeof me !== "undefined") me = row; } catch (_) {}
+    return row;
+  } catch (_) {
+    return cur || {};
   }
-
-  const row = data || cur || {};
-  window.me = row;
-  if (typeof me !== "undefined") me = row;
-  return row;
 }
 
 function openContactChangeModal(kind, m) {
@@ -64,13 +69,13 @@ function openContactChangeModal(kind, m) {
     }
     const key = String(m.user_id || m.member_code || "");
     const patch = isPhone ? { phone: nextVal, mobile: nextVal } : { email: nextVal };
-    if (key && sb) {
+    if (key && typeof sb !== "undefined" && sb) {
       const res = await sb.from("members").update(patch).eq("user_id", key);
       if (res.error) await sb.from("members").update(patch).eq("member_code", key);
     }
     Object.assign(m, patch);
     window.me = m;
-    if (typeof me !== "undefined") me = m;
+    try { if (typeof me !== "undefined") me = m; } catch (_) {}
     overlay.remove();
     toast(`${isPhone ? "Mobile number" : "Email"} updated.`);
     if (page === "pdetails") await pdetails();
@@ -172,7 +177,7 @@ async function pdetails() {
       <div class="row"><div><div class="mut" style="font-size:12px">Sponsor name</div><b>${esc(sponsorNameVal)}</b></div></div>
       <div class="row"><div><div class="mut" style="font-size:12px">Date of joining</div><b>${esc(joinDateVal)}</b></div></div>
       <div class="row"><div><div class="mut" style="font-size:12px">Account status</div><b>${esc(m.status || "Active")}</b></div></div>
-      <div class="row"><div><div class="mut" style="font-size:12px">Rank</div><b>${esc(RANKS?.[m.rank_level || 0] || "No rank")}</b></div></div>
+      <div class="row"><div><div class="mut" style="font-size:12px">Rank</div><b>${esc((typeof RANKS !== "undefined" && RANKS?.[m.rank_level || 0]) || "No rank")}</b></div></div>
     </div>
 
     <button class="btn" id="edit_pdetails" type="button">EDIT PROFILE DETAILS</button>`;
@@ -195,13 +200,13 @@ async function pedit() {
     e.preventDefault();
     const d = Object.fromEntries(new FormData(e.target));
     const key = String(m.user_id || m.member_code || "");
-    if (key && sb) {
+    if (key && typeof sb !== "undefined" && sb) {
       const res = await sb.from("members").update(d).eq("user_id", key);
       if (res.error) await sb.from("members").update(d).eq("member_code", key);
     }
     Object.assign(m, d);
     window.me = m;
-    if (typeof me !== "undefined") me = m;
+    try { if (typeof me !== "undefined") me = m; } catch (_) {}
     toast("Profile updated.");
     await pdetails();
   };
