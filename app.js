@@ -19,6 +19,14 @@ function getMemberKey(row) {
   return String(row?.user_id || row?.member_code || "");
 }
 
+function setActiveMember(row) {
+  if (!row) return;
+  window.me = row;
+  if (typeof me !== "undefined") me = row;
+  const k = getMemberKey(row);
+  if (k) sessionStorage.setItem(ID_KEY, k);
+}
+
 function getSavedPage() {
   const h = String(location.hash || "").replace(/^#/, "").trim();
   if (h && PAGES[h]) return h;
@@ -42,24 +50,31 @@ if (typeof window.go === "function" && !window.__octo7Go) {
   window.__octo7Go = true;
 }
 
+async function fetchFullMemberByKey(key) {
+  if (!key) return null;
+  let { data } = await sb.from("members").select("*").eq("user_id", key).maybeSingle();
+  if (!data) {
+    const fb = await sb.from("members").select("*").eq("member_code", key).maybeSingle();
+    data = fb.data || null;
+  }
+  return data;
+}
+
 async function fetchLinkedMembers(cur, session) {
   const uid = session?.user?.id;
   const curKey = getMemberKey(cur);
   const rootKey = String(cur?.parent_id || cur?.sponsor_id || curKey || "");
-
   let allRows = [];
 
   if (rootKey) {
-    const q1 = await sb.from("members").select("*").eq("user_id", rootKey);
+    const [q1, q2, q3] = await Promise.all([
+      sb.from("members").select("*").eq("user_id", rootKey),
+      sb.from("members").select("*").eq("parent_id", rootKey),
+      sb.from("members").select("*").eq("sponsor_id", rootKey)
+    ]);
     if (q1.data?.length) allRows.push(...q1.data);
-
-    const q2 = await sb.from("members").select("*").eq("parent_id", rootKey);
     if (q2.data?.length) allRows.push(...q2.data);
-
-    if (allRows.length <= 1) {
-      const q3 = await sb.from("members").select("*").eq("sponsor_id", rootKey);
-      if (q3.data?.length) allRows.push(...q3.data);
-    }
+    if (q3.data?.length) allRows.push(...q3.data);
   }
 
   if (!allRows.length && uid) {
@@ -67,18 +82,13 @@ async function fetchLinkedMembers(cur, session) {
     if (q4.data?.length) allRows.push(...q4.data);
   }
 
-  if (!allRows.length && cur) {
-    allRows.push(cur);
-  }
+  if (!allRows.length && cur) allRows.push(cur);
 
   const seen = new Set();
   const unique = [];
   for (const r of allRows) {
     const k = getMemberKey(r) || JSON.stringify(r);
-    if (!seen.has(k)) {
-      seen.add(k);
-      unique.push(r);
-    }
+    if (!seen.has(k)) { seen.add(k); unique.push(r); }
   }
   return unique;
 }
@@ -124,13 +134,12 @@ async function openSwitchIdModal() {
   m.querySelectorAll(".sw-btn").forEach(btn => {
     btn.onclick = async () => {
       const targetKey = btn.getAttribute("data-k");
-      const chosen = rows.find(x => getMemberKey(x) === targetKey);
-      if (!chosen) return;
-      window.me = chosen;
-      if (typeof me !== "undefined") me = chosen;
-      sessionStorage.setItem(ID_KEY, getMemberKey(chosen));
+      const fallbackRow = rows.find(x => getMemberKey(x) === targetKey);
+      const freshRow = (await fetchFullMemberByKey(targetKey)) || fallbackRow;
+      if (!freshRow) return;
+      setActiveMember(freshRow);
       m.remove();
-      toast(`Switched to ${chosen.member_code || chosen.user_id || chosen.full_name}.`);
+      toast(`Switched to ${freshRow.member_code || freshRow.user_id || freshRow.full_name}.`);
       const target = getSavedPage() || (Array.isArray(hist) && hist[hist.length - 1]) || "menu";
       if (typeof go === "function") await go(target, false);
     };
@@ -143,37 +152,30 @@ async function getSavedMember(session) {
   if (!uid) return null;
   const savedId = sessionStorage.getItem(ID_KEY);
 
-  let rows = [];
-  const qAuth = await sb.from("members").select("*").eq("auth_user_id", uid);
-  if (qAuth.data?.length) rows.push(...qAuth.data);
-
   if (savedId) {
-    const qSaved = await sb.from("members").select("*").eq("user_id", savedId);
-    if (qSaved.data?.length) rows.push(...qSaved.data);
+    const savedRow = await fetchFullMemberByKey(savedId);
+    if (savedRow) return savedRow;
   }
 
-  if (!rows.length) return null;
-
-  if (savedId) {
-    const hit = rows.find(x => getMemberKey(x) === String(savedId));
-    if (hit) return hit;
-  }
+  const { data: rows } = await sb.from("members").select("*").eq("auth_user_id", uid);
+  if (!rows?.length) return null;
 
   const main = rows.find(x => x.id_type !== "child") || rows[0];
-  const mk = getMemberKey(main);
-  if (mk) sessionStorage.setItem(ID_KEY, mk);
+  setActiveMember(main);
   return main;
 }
 
 async function boot(session) {
   if (!session) { if (typeof welcomeView === "function") welcomeView(); return; }
   const m = await getSavedMember(session);
-  if (m) { window.me = m; if (typeof me !== "undefined") me = m; }
+  if (m) setActiveMember(m);
   if (typeof loadMe === "function" && !window.__octo7Booting) {
     window.__octo7Booting = true;
     try {
       await loadMe();
-      if (m) { window.me = m; if (typeof me !== "undefined") me = m; }
+      const savedId = sessionStorage.getItem(ID_KEY);
+      const fresh = savedId ? (await fetchFullMemberByKey(savedId)) : m;
+      if (fresh) setActiveMember(fresh);
     } finally { window.__octo7Booting = false; }
   }
   const p = getSavedPage();
