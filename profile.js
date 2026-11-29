@@ -160,12 +160,18 @@ async function profile() {
   const loc = [cityVal, stateVal, countryVal].map(x => String(x || "").trim()).filter(Boolean).join(", ") || "Not provided";
 
   if (isChild) {
+    let sp = null;
+    try { sp = ((await sb.rpc("get_my_sponsor")).data || [])[0] || null; } catch (_) {}
+    const sponsorCode = pick(sp, ["member_code", "user_id"]) || pick(cur, ["sponsor_id"]);
+    const sponsorName = pick(sp, ["full_name", "name"]) || pick(cur, ["sponsor_name"]);
+    const joiningDate = fmt(cur.created_at);
+    const rankVal = RANKS[cur.rank_level || 0];
     $("#v").innerHTML = `<div class="card ctr"><div class="av">${url ? `<img src="${esc(url)}" alt="Profile photo">` : esc((fullName || "M")[0].toUpperCase())}</div>
       <h2 class="nm" style="font-size:1.45rem;margin:10px 0 4px">${esc(fullName || "Member")}</h2>
       <p class="idw" style="font-size:1.25rem;font-weight:700;margin:0 0 8px">${idHtml(memberCode)}</p>
       <span class="bdg${ok ? " ok" : ""}">${esc(st.toUpperCase())}</span></div>
-      <button class="btn" id="od">OPEN PROFILE DETAILS</button>`;
-    $("#od").onclick = () => go("pdetails");
+      <h3 class="sec">Account Details</h3>
+      <div class="card ov pdet-card">${rwH("User ID", idHtml(memberCode), "idw")}${rwH("Sponsor ID", sponsorCode ? idHtml(sponsorCode) : "Not assigned", "idw")}${rw("Sponsor name", sponsorName, "nm")}${rw("Date of joining", joiningDate)}${rw("Rank", rankVal)}</div>`;
     return;
   }
 
