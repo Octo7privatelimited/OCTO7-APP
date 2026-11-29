@@ -76,6 +76,10 @@ async function pdetails() {
   const nomineeBlock = isChild ? "" : `
   <h3 class="sec">Nominee Details</h3>
   <div class="card ov pdet-card">${rw("Nominee full name", me.nominee_name, "nm")}${rw("Relationship with member", me.nominee_relation)}${rw("Date of birth", me.nominee_dob)}${rw("Gender", me.nominee_gender)}${rw("Mobile number", me.nominee_mobile)}${rw("Email address", me.nominee_email)}${rw("Complete address", me.nominee_address)}</div>`;
+  const securityBlock = isChild ? "" : `
+  <h3 class="sec">Account Security</h3>
+  <div class="card ov pdet-card">${rw("Email verification", authUser?.email_confirmed_at && !String(authUser.email || "").endsWith("@octo7.internal") ? "Verified" : "Not verified")}${rw("Mobile verification", authUser?.phone_confirmed_at ? "Verified" : "Not verified")}</div>
+  ${!authUser?.phone_confirmed_at ? '<button class="btn ghost" id="vm">VERIFY MOBILE NUMBER</button>' : ""}`;
   $("#v").innerHTML = `
   <h3 class="sec">Personal Information</h3>
   <div class="card ov pdet-card">${rw("Full name", me.full_name, "nm")}${rw("Date of birth", me.dob)}${rw("Gender", me.gender)}${rw("Email address", me.email)}${rw("Mobile number", me.mobile)}</div>
@@ -84,9 +88,7 @@ async function pdetails() {
   ${nomineeBlock}
   <h3 class="sec">Account Details</h3>
   <div class="card ov pdet-card">${rwH("Member ID", idHtml(me.member_code), "idw")}${rwH("Sponsor ID", sp?.member_code ? idHtml(sp.member_code) : "Not assigned", "idw")}${rw("Sponsor name", sp?.full_name, "nm")}${rw("Date of joining", fmt(me.created_at))}${rw("Account status", me.status)}${rw("Rank", RANKS[me.rank_level || 0])}</div>
-  <h3 class="sec">Account Security</h3>
-  <div class="card ov pdet-card">${rw("Email verification", isChild ? "Same as Main ID" : authUser?.email_confirmed_at && !String(authUser.email || "").endsWith("@octo7.internal") ? "Verified" : "Not verified")}${rw("Mobile verification", isChild ? "Same as Main ID" : authUser?.phone_confirmed_at ? "Verified" : "Not verified")}</div>
-  ${!isChild && !authUser?.phone_confirmed_at ? '<button class="btn ghost" id="vm">VERIFY MOBILE NUMBER</button>' : ""}
+  ${securityBlock}
   <button class="btn" id="ed">EDIT PROFILE DETAILS</button>`;
   $("#ed").onclick = () => go("pedit");
   if ($("#vm")) $("#vm").onclick = verifyMobile;
