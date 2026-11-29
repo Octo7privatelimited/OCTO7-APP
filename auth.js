@@ -177,17 +177,13 @@ function watchPending() {
   if (!pendingWatch) { pendingWatch = true; new MutationObserver(pendingBar).observe(app, {childList: true}); }
 }
 
-function activateView() {
-  app.innerHTML = `<main class="auth"><h1>Activate your ID</h1>
-  <p class="mut">Enter the secret pin you received from the company or your team leader.</p>
-  <form id="f" class="card">${pwf("pin", "Activation pin", "off", 1)}
-  <button class="btn">Activate</button></form><button class="link" id="lo">Log out</button></main>`;
-  $("#lo").onclick = logout;
-  $("#f").onsubmit = e => {
-    e.preventDefault();
-    act($(".btn"), async () => {
-      await call(sb.rpc("activate_with_pin", {p_pin: new FormData(e.target).get("pin")}));
-      toast("Your ID is active."); await loadMe();
-    });
-  };
+/* kept only as a safe entry point: opens the normal portal (the activation bar is shown inside it) */
+async function activateView() {
+  const {data: {user}} = await sb.auth.getUser();
+  if (!user) return welcomeView();
+  authUser = user;
+  isAdmin = (await sb.rpc("is_admin")).data === true;
+  watchPending();
+  page = "portal"; hist = [];
+  render();
 }
