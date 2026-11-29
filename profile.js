@@ -52,7 +52,7 @@ async function loadActiveProfileRow() {
       const { data: sessData } = await sb.auth.getSession();
       const uid = sessData?.session?.user?.id;
       if (uid) {
-        const { data: rows } = await sb.from("members").select("*").eq("auth_user_id", uid);
+        const { data: rows } = await sb.from("members").select("*").eq("auth_uid", uid);
         if (rows?.length) {
           row = (savedKey && rows.find(x => String(x.user_id || x.member_code) === savedKey))
             || rows.find(x => x.id_type !== "child")
@@ -62,7 +62,20 @@ async function loadActiveProfileRow() {
     }
   } catch (_) {}
 
-  const merged = Object.assign({}, cur || {}, row || {});
+  let profRow = null;
+  const targetUserId = String(row?.user_id || key || cur?.user_id || "").trim();
+  if (targetUserId) {
+    try {
+      const { data: pData } = await sb
+        .from("member_profiles")
+        .select("*")
+        .eq("user_id", targetUserId)
+        .maybeSingle();
+      profRow = pData || null;
+    } catch (_) {}
+  }
+
+  const merged = Object.assign({}, cur || {}, profRow || {}, row || {});
   syncActiveMe(merged);
   return merged;
 }
@@ -98,7 +111,7 @@ function cropper(src, onSave) {
 
 async function savePhoto(blob) {
   const cur = getCurrentMe();
-  const path = `${cur.id}/avatar.jpg`;
+  const path = `${cur.id || cur.auth_uid}/avatar.jpg`;
   await call(sb.storage.from("avatars").upload(path, blob, {upsert: true, contentType: "image/jpeg"}));
   await call(sb.rpc("set_my_photo", {p_path: path}));
   cur.photo_path = path;
