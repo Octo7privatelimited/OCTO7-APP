@@ -142,6 +142,7 @@ function photoMenu(url) {
 
 async function profile() {
   const cur = await loadActiveProfileRow();
+  const isChild = cur.id_type === "child";
   let url = "";
   const photoPath = pick(cur, ["photo_path", "avatar_url"]);
   if (photoPath) {
@@ -157,6 +158,17 @@ async function profile() {
   const countryVal = pick(cur, ["country"]);
   const st = String(cur.status || "active"), ok = st.toLowerCase() === "active";
   const loc = [cityVal, stateVal, countryVal].map(x => String(x || "").trim()).filter(Boolean).join(", ") || "Not provided";
+
+  if (isChild) {
+    $("#v").innerHTML = `<div class="card ctr"><div class="av">${url ? `<img src="${esc(url)}" alt="Profile photo">` : esc((fullName || "M")[0].toUpperCase())}</div>
+      <h2 class="nm" style="font-size:1.45rem;margin:10px 0 4px">${esc(fullName || "Member")}</h2>
+      <p class="idw" style="font-size:1.25rem;font-weight:700;margin:0 0 8px">${idHtml(memberCode)}</p>
+      <span class="bdg${ok ? " ok" : ""}">${esc(st.toUpperCase())}</span></div>
+      <button class="btn" id="od">OPEN PROFILE DETAILS</button>`;
+    $("#od").onclick = () => go("pdetails");
+    return;
+  }
+
   $("#v").innerHTML = `<div class="card ctr"><div class="av">${url ? `<img src="${esc(url)}" alt="Profile photo">` : esc((fullName || "M")[0].toUpperCase())}<button class="cam" id="cam" aria-label="Photo options">📷</button></div>
     <input type="file" id="ph" accept="image/*" hidden>
     <h2 class="nm" style="font-size:1.45rem;margin:10px 0 4px">${esc(fullName || "Member")}</h2>
@@ -258,6 +270,17 @@ async function pdetails() {
   try { sp = ((await sb.rpc("get_my_sponsor")).data || [])[0] || null; } catch (_) {}
   const isChild = cur.id_type === "child";
 
+  const memberCode = pick(cur, ["member_code", "user_id"]);
+  const sponsorCode = pick(sp, ["member_code", "user_id"]) || pick(cur, ["sponsor_id"]);
+  const sponsorName = pick(sp, ["full_name", "name"]) || pick(cur, ["sponsor_name"]);
+  const joiningDate = fmt(cur.created_at);
+  const rankVal = RANKS[cur.rank_level || 0];
+
+  if (isChild) {
+    $("#v").innerHTML = `<h3 class="sec">Account Details</h3><div class="card ov pdet-card">${rwH("User ID", idHtml(memberCode), "idw")}${rwH("Sponsor ID", sponsorCode ? idHtml(sponsorCode) : "Not assigned", "idw")}${rw("Sponsor name", sponsorName, "nm")}${rw("Date of joining", joiningDate)}${rw("Rank", rankVal)}</div>`;
+    return;
+  }
+
   const fullName = pick(cur, ["full_name", "name"]);
   const dobVal = pick(cur, ["dob", "date_of_birth"]);
   const genderVal = pick(cur, ["gender"]);
@@ -279,17 +302,8 @@ async function pdetails() {
   const nomineeMobile = pick(cur, ["nominee_mobile", "nominee_phone", "nominee_mobile_number"]);
   const nomineeEmail = pick(cur, ["nominee_email", "nominee_email_id"]);
   const nomineeAddr = pick(cur, ["nominee_address", "nominee_complete_address"]);
+  const statusVal = cur.status || "Active";
 
-  const memberCode = pick(cur, ["member_code", "user_id"]);
-  const sponsorCode = pick(sp, ["member_code", "user_id"]) || pick(cur, ["sponsor_id"]);
-  const sponsorName = pick(sp, ["full_name", "name"]) || pick(cur, ["sponsor_name"]);
-
-  const nomineeBlock = isChild ? "" : `
-  <h3 class="sec">Nominee Details</h3>
-  <div class="card ov pdet-card">${rw("Nominee full name", nomineeName, "nm")}${rw("Relationship with member", nomineeRel)}${rw("Date of birth", nomineeDob)}${rw("Gender", nomineeGender)}${rw("Mobile number", nomineeMobile)}${rw("Email address", nomineeEmail)}${rw("Complete address", nomineeAddr)}</div>`;
-  const securityBlock = isChild ? "" : `
-  <h3 class="sec">Account Security</h3>
-  <div class="card ov pdet-card">${rw("Email verification", emailVal ? "Verified" : "Not verified")}${rw("Mobile verification", mobileVal ? "Verified" : "Not verified")}</div>`;
   $("#v").innerHTML = `
   <h3 class="sec">Personal Information</h3>
   <div class="card ov pdet-card">
@@ -301,10 +315,12 @@ async function pdetails() {
   </div>
   <h3 class="sec">Address Details</h3>
   <div class="card ov pdet-card">${rw("House / building", houseVal)}${rw("Street / area", streetVal)}${rw("City / town", cityVal)}${rw("District", districtVal)}${rw("State", stateVal)}${rw("Pincode", pincodeVal)}${rw("Country", countryVal)}</div>
-  ${nomineeBlock}
+  <h3 class="sec">Nominee Details</h3>
+  <div class="card ov pdet-card">${rw("Nominee full name", nomineeName, "nm")}${rw("Relationship with member", nomineeRel)}${rw("Date of birth", nomineeDob)}${rw("Gender", nomineeGender)}${rw("Mobile number", nomineeMobile)}${rw("Email address", nomineeEmail)}${rw("Complete address", nomineeAddr)}</div>
   <h3 class="sec">Account Details</h3>
-  <div class="card ov pdet-card">${rwH("Member ID", idHtml(memberCode), "idw")}${rwH("Sponsor ID", sponsorCode ? idHtml(sponsorCode) : "Not assigned", "idw")}${rw("Sponsor name", sponsorName, "nm")}${rw("Date of joining", fmt(cur.created_at))}${rw("Account status", cur.status)}${rw("Rank", RANKS[cur.rank_level || 0])}</div>
-  ${securityBlock}
+  <div class="card ov pdet-card">${rwH("Member ID", idHtml(memberCode), "idw")}${rwH("Sponsor ID", sponsorCode ? idHtml(sponsorCode) : "Not assigned", "idw")}${rw("Sponsor name", sponsorName, "nm")}${rw("Date of joining", joiningDate)}${rw("Account status", statusVal)}${rw("Rank", rankVal)}</div>
+  <h3 class="sec">Account Security</h3>
+  <div class="card ov pdet-card">${rw("Email verification", emailVal ? "Verified" : "Not verified")}${rw("Mobile verification", mobileVal ? "Verified" : "Not verified")}</div>
   <button class="btn" id="ed">EDIT PROFILE DETAILS</button>`;
   $("#ed").onclick = () => go("pedit");
   $("#chg_email_dt").onclick = () => openVerifyModal("email");
@@ -339,7 +355,10 @@ const FIELD_ALIASES = {
 
 async function pedit() {
   const cur = await loadActiveProfileRow();
-  const fields = cur.id_type === "child" ? BASE_EF : [...BASE_EF, ...NOMINEE_EF];
+  if (cur.id_type === "child") {
+    return profile();
+  }
+  const fields = [...BASE_EF, ...NOMINEE_EF];
   $("#v").innerHTML = `<form id="ef" class="card">${fields.map(([k, l, t = "text"]) => {
     const v = pick(cur, FIELD_ALIASES[k] || [k]);
     return t.startsWith("sel")
