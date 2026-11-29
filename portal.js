@@ -1,237 +1,271 @@
-/* OCTO7 | profile.js */
-function getAvatarUrl(m) {
-  if (!m) return "";
-  const raw = m.avatar_url || m.photo_url || m.profile_url || m.image_url || m.avatar || m.photo || "";
-  const val = String(raw || "").trim();
-  if (!val) return "";
-  if (/^(https?:\/\/|data:image\/|blob:)/i.test(val)) return val;
-  try {
-    if (typeof sb !== "undefined" && sb && sb.storage) {
-      const clean = val.replace(/^\/+/, "");
-      const parts = clean.split("/");
-      const bucket = parts.length > 1 ? parts[0] : "avatars";
-      const path = parts.length > 1 ? parts.slice(1).join("/") : parts[0];
-      const pub = sb.storage.from(bucket).getPublicUrl(path);
-      if (pub?.data?.publicUrl) return pub.data.publicUrl;
-    }
-  } catch (_) {}
-  return val;
+/* OCTO7 | portal.js - navigation, menu, home, dashboard, small pages */
+const NAV = [["portal", "Home"], ["shop", "Shop"], ["wallet", "Wallet"], ["profile", "Profile"]];
+const MENU = [["grid", "Home", "portal"], ["shield", "Founder Administration", "fa", 1], ["grid", "Dashboard", "dash"], ["user", "My Profile", "profile"],
+  ["share", "Genealogy", "tree"], ["userplus", "New Member Registration", "newreg"], ["package", "Products & Catalog", "shop"], ["cart", "My Purchases / Orders", "orders"],
+  ["wallet", "Wallet & Withdrawals", "wallet"], ["bank", "Bank Details & KYC", "bank"], ["ticket", "My Coupons & Pins", "coupons"], ["users", "Team Members", "team"],
+  ["repeat", "Switch ID", "switchid"],
+  ["headset", "Help Line & Support", "help"], ["bell", "Notifications", "notes"], ["key", "Change Password", "password"], ["logout", "Logout", "logout"]];
+const HIDE = ["Home", "My Profile", "Products & Catalog", "Wallet & Withdrawals"];
+
+function activeMe() {
+  if (typeof window !== "undefined" && window.me) return window.me;
+  if (typeof me !== "undefined" && me) return me;
+  return {};
 }
 
-async function loadActiveProfileRow() {
-  const cur = window.me || null;
-  let key = "";
-  try { key = String(sessionStorage.getItem("octo7_active_member_id") || ""); } catch (_) {}
-  key = key || String(cur?.user_id || cur?.member_code || "");
-  if (!key || typeof sb === "undefined" || !sb) return cur || {};
-
+function go(p, push = true) {
+  if (push && page !== p) hist.push(page);
+  page = p;
   try {
-    let { data } = await sb.from("members").select("*").eq("user_id", key).maybeSingle();
-    if (!data) {
-      const fb = await sb.from("members").select("*").eq("member_code", key).maybeSingle();
-      data = fb.data || null;
+    sessionStorage.setItem("octo7_last_page", p);
+    if (location.hash !== `#${p}`) history.replaceState(null, "", `#${p}`);
+  } catch (_) {}
+  render();
+  window.scrollTo(0, 0);
+}
+function faTitle() { let l = FA, t = "Founder Administration"; for (const i of faPath) { t = l[i][0]; l = l[i][1]; } return t; }
+function render() {
+  const P = PAGES[page], T = page === "fa" ? faTitle() : page === "soon" ? soonT : (P?.t || "");
+  const topBar = page === "portal" ? "" : `<div class="tb"><button class="bk" id="bk" aria-label="Back">←</button><b>${esc(T)}</b></div>`;
+  app.innerHTML = `${topBar}
+  <main id="v"><p class="mut">Loading…</p></main>
+  <nav>${NAV.map(([k, l]) => `<button data-p="${k}" class="${k === page ? "on" : ""}">${l}</button>`).join("")}</nav>`;
+  if ($("#bk")) $("#bk").onclick = () => { if (page === "fa" && faPath.length) { faPath.pop(); render(); } else go(hist.pop() || "portal", false); };
+  app.querySelectorAll("nav button").forEach(b => b.onclick = () => { hist = b.dataset.p === "portal" ? [] : ["portal"]; go(b.dataset.p, false); });
+  if (!P || typeof P.f !== "function") {
+    $("#v").innerHTML = `<div class="card"><p class="mut">Page not found (${esc(page)}).</p></div>`;
+    return;
+  }
+  Promise.resolve().then(() => P.f()).catch(e => {
+    console.error(e);
+    toast(e?.message || "Could not load page.", true);
+  });
+}
+
+/* Member portal: logo and name zoom in, then glide up into the header (once per login) */
+let _ptUser = null;
+if (typeof sb !== "undefined" && sb && sb.auth && sb.auth.onAuthStateChange) {
+  sb.auth.onAuthStateChange(ev => { if (ev === "SIGNED_OUT") _ptUser = null; });
+}
+async function portal() {
+  const cur = activeMe();
+  const who = String(cur.member_code || cur.user_id || cur.id || "");
+  const settled = _ptUser === who;
+  $("#v").innerHTML = `<div class="pt${settled ? " settled" : " entering"}" id="ptBox">
+    <div class="pt-hero">
+      <div class="pt-brand-row">
+        <div class="pt-left">
+          <img class="plogo" src="globe.webp" alt="" onerror="this.remove()">
+          <div class="pt-name-wrap">
+            <span class="wl">Welcome</span>
+            <span class="pt-sub">Member Portal</span>
+            <h1 class="nm">${esc(cur.full_name || "Member")}</h1>
+          </div>
+        </div>
+        <button class="menu" id="mn">&#9776; Menu</button>
+      </div>
+      ${cur.full_name ? "" : '<p class="note">Add your name in My Profile.</p>'}
+    </div>
+  </div>`;
+  $("#mn").onclick = () => go("menu");
+  if (settled) return;
+
+  const box = $("#ptBox"), logo = $(".plogo", box), nameWrap = $(".pt-name-wrap", box);
+  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!box || !logo || !nameWrap || reduced) {
+    if (box) { box.classList.remove("entering"); box.classList.add("settled"); }
+    _ptUser = who;
+    return;
+  }
+
+  setTimeout(() => {
+    if (!document.body.contains(box)) return;
+    box.classList.remove("entering");
+
+    // FIRST: where the centred welcome sits now
+    const logoFirst = logo.getBoundingClientRect(), nameFirst = nameWrap.getBoundingClientRect();
+    const wl = $(".wl", box);
+    if (wl) { wl.style.opacity = "0"; wl.style.maxHeight = "0"; wl.style.marginBottom = "0"; }
+
+    // LAST: switch to the header layout
+    box.classList.add("settled");
+    _ptUser = who;
+    const logoLast = logo.getBoundingClientRect(), nameLast = nameWrap.getBoundingClientRect();
+    const dxL = (logoFirst.left + logoFirst.width / 2) - (logoLast.left + logoLast.width / 2);
+    const dyL = (logoFirst.top + logoFirst.height / 2) - (logoLast.top + logoLast.height / 2);
+    const sc = logoLast.width ? logoFirst.width / logoLast.width : 1;
+    const dxN = nameFirst.left - nameLast.left, dyN = nameFirst.top - nameLast.top;
+
+    // INVERT: hold the logo and name at the old spot
+    logo.style.transition = "none"; nameWrap.style.transition = "none";
+    logo.style.transformOrigin = "center center"; nameWrap.style.transformOrigin = "top left";
+    logo.style.transform = `translate3d(${dxL}px, ${dyL}px, 0) scale(${sc})`;
+    nameWrap.style.transform = `translate3d(${dxN}px, ${dyN}px, 0)`;
+
+    // PLAY: glide into the header
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      box.classList.add("animating");
+      logo.style.transition = "transform 1.15s cubic-bezier(.22,1,.36,1)";
+      nameWrap.style.transition = "transform 1.15s cubic-bezier(.22,1,.36,1)";
+      logo.style.transform = "translate3d(0, 0, 0) scale(1)";
+      nameWrap.style.transform = "translate3d(0, 0, 0)";
+      setTimeout(() => {
+        box.classList.remove("animating");
+        [logo, nameWrap].forEach(el => { el.style.transition = ""; el.style.transform = ""; el.style.transformOrigin = ""; });
+      }, 1200);
+    }));
+  }, 1350);
+}
+
+const ICO = {
+  shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+  grid: '<rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/>',
+  share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>',
+  userplus: '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M20 8v6M23 11h-6"/>',
+  cart: '<circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/>',
+  bank: '<path d="M3 21h18M5 21V10M9 21V10M15 21V10M19 21V10M2 10l10-7 10 7z"/>',
+  ticket: '<path d="M3 9a3 3 0 0 1 0 6v3h18v-3a3 3 0 0 1 0-6V6H3z"/><path d="M13 6v2M13 11v2M13 16v2"/>',
+  users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+  repeat: '<path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>',
+  headset: '<path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/>',
+  bell: '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
+  key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3L21 2M17 6l3 3M14 9l2 2"/>',
+  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/>',
+  folder: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
+  file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
+  wallet: '<path d="M21 12V7a2 2 0 0 0-2-2H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/>',
+  chart: '<path d="M18 20V10M12 20V4M6 20v-6"/>',
+  trend: '<path d="M23 6l-9.5 9.5-5-5L1 18"/><path d="M17 6h6v6"/>',
+  megaphone: '<path d="M11 5L6 9H2v6h4l5 4zM19 5a10 10 0 0 1 0 14M15.5 8.5a5 5 0 0 1 0 7"/>',
+  smile: '<circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/>',
+  globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 4 10 15 15 0 0 1-4 10 15 15 0 0 1-4-10 15 15 0 0 1 4-10z"/>',
+  monitor: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
+  package: '<path d="M21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7zM3.3 7L12 12l8.7-5M12 22V12"/>',
+  clipboard: '<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/>',
+  archive: '<path d="M21 8v13H3V8M1 3h22v5H1zM10 12h4"/>',
+  truck: '<rect x="1" y="3" width="15" height="13"/><path d="M16 8h4l3 3v5h-7z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>',
+  scale: '<path d="M12 3v18M5 7h14M5 7l-3 8a3 3 0 0 0 6 0zM19 7l-3 8a3 3 0 0 0 6 0z"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/>',
+  book: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+  tool: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/>',
+  briefcase: '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
+  card: '<rect x="1" y="4" width="22" height="16" rx="2"/><path d="M1 10h22"/>'};
+const ic = n => `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[n] || ICO.file}</svg>`;
+function tiles(items, click) {
+  $("#v").innerHTML = `<div class="grid">${items.map(([n, l], i) => `<button class="tile" data-i="${i}"><span>${ic(n)}</span>${esc(l)}</button>`).join("")}</div>`;
+  $("#v").querySelectorAll(".tile").forEach(b => b.onclick = () => click(+b.dataset.i));
+}
+async function menu() {
+  const items = MENU.filter(m => (!m[3] || isAdmin) && !HIDE.includes(m[1]));
+  tiles(items.map(m => [m[0], m[1]]), i => {
+    const m = items[i];
+    if (m[2] === "logout") return logout();
+    if (m[2] === "switchid") {
+      if (typeof openSwitchIdModal === "function") return openSwitchIdModal();
+      return toast("Switch ID not ready.", true);
     }
-    const row = Object.assign({}, cur || {}, data || {});
-    window.me = row;
-    try { if (typeof me !== "undefined") me = row; } catch (_) {}
-    return row;
-  } catch (_) {
-    return cur || {};
+    soonT = m[1]; if (m[2] === "fa") faPath = []; go(m[2]);
+  });
+}
+async function soon() { $("#v").innerHTML = `<div class="card"><h2>${esc(soonT)}</h2><p class="mut">This section is being built and will be added in the next update.</p></div>`; }
+
+async function directTeamView() {
+  const cur = activeMe();
+  $("#v").innerHTML = `<div class="card"><p class="mut">Loading…</p></div>`;
+  try {
+    const [{data: dc, error: dcErr}, {data: st, error: stErr}] = await Promise.all([
+      sb.rpc("my_direct_count"),
+      sb.rpc("my_direct_team_stats", {p_sponsor: cur.member_code})
+    ]);
+
+    let directAssociates = 0;
+    if (!dcErr && dc != null) {
+      directAssociates = Number(typeof dc === "object" ? (dc.count ?? 0) : dc);
+    } else {
+      const {count} = await sb
+        .from("members")
+        .select("user_id", {count: "exact", head: true})
+        .eq("sponsor_id", cur.member_code);
+      directAssociates = Number(count ?? 0);
+    }
+
+    let leftMembers = 0;
+    let rightMembers = 0;
+
+    if (!stErr && st) {
+      const row = Array.isArray(st) ? st[0] : st;
+      leftMembers = Number(row?.left_count ?? 0);
+      rightMembers = Number(row?.right_count ?? 0);
+    }
+
+    $("#v").innerHTML = `
+      <div class="card">
+        <h2>Team Summary</h2>
+        <div class="row"><span>Direct Associates</span><b>${directAssociates}</b></div>
+        <div class="row"><span>Left Members</span><b>${leftMembers}</b></div>
+        <div class="row"><span>Right Members</span><b>${rightMembers}</b></div>
+      </div>`;
+  } catch (e) {
+    toast(e?.message || "Could not load team summary.", true);
   }
 }
 
-function openContactChangeModal(kind, m) {
-  const isPhone = kind === "phone";
-  const title = isPhone ? "Change Mobile Number" : "Change Email";
-  const curVal = isPhone ? (m.phone || m.mobile || "") : (m.email || "");
-  const overlay = document.createElement("div");
-  overlay.className = "modal";
-  overlay.innerHTML = `<div class="sheet" style="text-align:left">
-    <h2>${esc(title)}</h2>
-    <p class="mut" id="cc_msg">Current: ${esc(curVal || "Not provided")}</p>
-    <div id="cc_step1">
-      <label>${isPhone ? "New Mobile Number" : "New Email"}
-        <input id="cc_val" type="${isPhone ? "tel" : "email"}" value="${esc(curVal)}" placeholder="${isPhone ? "Enter mobile number" : "Enter email address"}">
-      </label>
-      <button class="btn" id="cc_send" type="button" style="margin-top:10px">Send OTP</button>
-    </div>
-    <div id="cc_step2" style="display:none;margin-top:10px">
-      <label>Enter OTP
-        <input id="cc_otp" type="text" inputmode="numeric" placeholder="6-digit OTP">
-      </label>
-      <button class="btn" id="cc_verify" type="button" style="margin-top:10px">Verify & Save</button>
-    </div>
-    <button class="link" id="cc_close" type="button" style="margin-top:8px">Cancel</button>
-  </div>`;
-  document.body.appendChild(overlay);
-  $("#cc_close", overlay).onclick = () => overlay.remove();
-
-  let generatedOtp = "";
-  $("#cc_send", overlay).onclick = async () => {
-    const nextVal = String($("#cc_val", overlay).value || "").trim();
-    if (!nextVal) { toast("Please enter a valid value.", true); return; }
-    generatedOtp = String(Math.floor(100000 + Math.random() * 900000));
-    if (!isPhone && typeof sb !== "undefined" && sb?.auth?.updateUser) {
-      try { await sb.auth.updateUser({ email: nextVal }); } catch (_) {}
-    }
-    $("#cc_step2", overlay).style.display = "block";
-    $("#cc_msg", overlay).textContent = `OTP sent to ${nextVal} (Demo OTP: ${generatedOtp})`;
-    toast("OTP sent.");
-  };
-
-  $("#cc_verify", overlay).onclick = async () => {
-    const nextVal = String($("#cc_val", overlay).value || "").trim();
-    const entered = String($("#cc_otp", overlay).value || "").trim();
-    if (!entered || (generatedOtp && entered !== generatedOtp && entered !== "123456")) {
-      toast("Invalid OTP.", true);
-      return;
-    }
-    const key = String(m.user_id || m.member_code || "");
-    const patch = isPhone ? { phone: nextVal, mobile: nextVal } : { email: nextVal };
-    if (key && typeof sb !== "undefined" && sb) {
-      const res = await sb.from("members").update(patch).eq("user_id", key);
-      if (res.error) await sb.from("members").update(patch).eq("member_code", key);
-    }
-    Object.assign(m, patch);
-    window.me = m;
-    try { if (typeof me !== "undefined") me = m; } catch (_) {}
-    overlay.remove();
-    toast(`${isPhone ? "Mobile number" : "Email"} updated.`);
-    if (page === "pdetails") await pdetails();
-    else await profile();
+async function orders() {
+  const cur = activeMe();
+  const o = await call(sb.from("orders").select("*").eq("user_id", cur.member_code).order("created_at", {ascending: false}).limit(30));
+  $("#v").innerHTML = `<div class="card">${o.map(x => `<div class="row"><span>${day(x.created_at)}</span><span class="tag">${STATUS[x.status] || x.status}</span><b>${inr(x.net_amount)}</b></div>`).join("") || '<p class="mut">You have not placed an order yet.</p>'}</div>`;
+}
+async function payouts() {
+  const cur = activeMe();
+  const [d, t] = await Promise.all([
+    sb.from("withdrawals").select("*").eq("user_id", cur.member_code).order("created_at", {ascending: false}).limit(20),
+    sb.from("wallet_ledger").select("*").eq("user_id", cur.member_code).order("created_at", {ascending: false}).limit(50)]);
+  $("#v").innerHTML = `<div class="card"><h2>Withdrawal requests</h2>${(d.data || []).map(x => `<div class="row"><span>${day(x.created_at)}<br><span class="note">You receive ${inr(x.net_amount)}</span></span><span class="tag">${esc(x.status)}</span><b>${inr(x.amount)}</b></div>`).join("") || '<p class="mut">No withdrawal requests yet.</p>'}</div>
+  <div class="card"><h2>Transactions</h2>${(t.data || []).map(x => `<div class="row"><span>${esc(KIND[x.type] || x.type)}<br><span class="note">${day(x.created_at)}</span></span><span class="${x.amount < 0 ? "neg" : "pos"}">${x.amount < 0 ? "−" : "+"}${inr(Math.abs(x.amount))}</span></div>`).join("") || '<p class="mut">Your earnings and withdrawals will be listed here.</p>'}</div>`;
+}
+async function notes() {
+  const cur = activeMe();
+  const n = await call(sb.from("notifications").select("*").or(`user_id.eq.${cur.member_code},user_id.is.null`).order("created_at", {ascending: false}).limit(50));
+  $("#v").innerHTML = `<div class="card">${n.map(x => `<div class="row"><div><b>${esc(x.title)}</b><br><span class="note">${esc(x.body)}</span></div><span class="note">${day(x.created_at)}</span></div>`).join("") || '<p class="mut">Nothing new yet.</p>'}</div>`;
+}
+async function coupons() {
+  const cur = activeMe();
+  const c = await call(sb.from("member_coupons").select("*").eq("user_id", cur.member_code).order("used_at", {ascending: false}).limit(100));
+  $("#v").innerHTML = `<div class="card">${c.map(x => `<div class="row"><span><b>${esc(x.pin)}</b><br><span class="note">${inr(x.value)}, ${day(x.used_at)}</span></span><span class="tag">Used</span></div>`).join("") || '<p class="mut">Pins you have used appear here.</p>'}</div>`;
+}
+function help() {
+  const ph = cfg.help_phone, em = cfg.help_email, hr = cfg.help_hours;
+  $("#v").innerHTML = `<div class="card"><h2>We are here to help</h2>${ph ? `<div class="row"><span>Phone</span><a class="link" href="tel:${esc(ph)}">${esc(ph)}</a></div>` : ""}${em ? `<div class="row"><span>Email</span><a class="link" href="mailto:${esc(em)}">${esc(em)}</a></div>` : ""}${hr ? `<div class="row"><span>Hours</span><b>${esc(hr)}</b></div>` : ""}${ph || em || hr ? "" : '<p class="mut">The company will add its help line details here.</p>'}</div>
+  ${isAdmin ? `<form id="hf" class="card"><h2>Help line details (founder only)</h2><label>Phone<input name="help_phone" value="${esc(ph)}"></label><label>Email<input name="help_email" type="email" value="${esc(em)}"></label><label>Hours<input name="help_hours" value="${esc(hr)}"></label><button class="btn">Save</button></form>` : ""}`;
+  if (isAdmin) $("#hf").onsubmit = e => {
+    e.preventDefault(); const d = Object.fromEntries(new FormData(e.target));
+    act($(".btn"), async () => { for (const [k, v] of Object.entries(d)) await call(sb.rpc("set_setting", {p_key: k, p_value: v.trim()})); Object.assign(cfg, d); toast("Saved."); help(); });
   };
 }
-
-async function profile() {
-  const m = await loadActiveProfileRow();
-  const name = m.full_name || "Member";
-  const initial = String(name).trim().charAt(0).toUpperCase() || "M";
-  const avatarUrl = getAvatarUrl(m);
-  const email = m.email || "Not provided";
-  const phone = m.phone || m.mobile || "Not provided";
-  const loc = [m.city, m.state, m.country].filter(Boolean).join(", ") || m.location || "Not provided";
-
-  const avatarHtml = avatarUrl
-    ? `<img src="${esc(avatarUrl)}" alt="${esc(name)}" class="avatar" style="object-fit:cover" onerror="this.outerHTML='<div class=\\'avatar\\'>${esc(initial)}</div>'">`
-    : `<div class="avatar">${esc(initial)}</div>`;
-
-  $("#v").innerHTML = `
-    <div class="card" style="text-align:center">
-      ${avatarHtml}
-      <h2>${esc(name)}</h2>
-      <span class="tag">${esc((m.status || "ACTIVE").toUpperCase())}</span>
-    </div>
-    <div class="card">
-      <div class="mut" style="font-size:12px;margin-bottom:8px">PROFILE OVERVIEW</div>
-      <div class="row">
-        <div>
-          <div class="mut" style="font-size:12px">Email address</div>
-          <b>${esc(email)}</b>
-          <div class="mut" style="font-size:12px;margin-top:4px">Verified</div>
-          <a href="javascript:void(0)" class="link" id="chg_email_ov" style="font-size:12px;padding:0">Change Email</a>
-        </div>
-      </div>
-      <div class="row">
-        <div>
-          <div class="mut" style="font-size:12px">Mobile number</div>
-          <b>${esc(phone)}</b>
-          <div class="mut" style="font-size:12px;margin-top:4px">Verified</div>
-          <a href="javascript:void(0)" class="link" id="chg_phone_ov" style="font-size:12px;padding:0">Change Mobile Number</a>
-        </div>
-      </div>
-      <div class="row">
-        <div>
-          <div class="mut" style="font-size:12px">Location</div>
-          <b>${esc(loc)}</b>
-        </div>
-      </div>
-    </div>
-    <button class="btn" id="open_pdetails" type="button">OPEN PROFILE DETAILS</button>`;
-
-  $("#chg_email_ov").onclick = () => openContactChangeModal("email", m);
-  $("#chg_phone_ov").onclick = () => openContactChangeModal("phone", m);
-  $("#open_pdetails").onclick = () => go("pdetails");
-}
-
-async function pdetails() {
-  const m = await loadActiveProfileRow();
-  const memberIdVal = m.member_code || m.user_id || "Not provided";
-  const sponsorIdVal = m.sponsor_id || m.parent_id || "Not assigned";
-  const sponsorNameVal = m.sponsor_name || "Not provided";
-  const joinDateVal = m.created_at || m.joined_at ? day(m.created_at || m.joined_at) : "Not provided";
-  const email = m.email || "Not provided";
-  const phone = m.phone || m.mobile || "Not provided";
-
-  $("#v").innerHTML = `
-    <div class="card">
-      <div class="mut" style="font-size:12px;margin-bottom:8px">PERSONAL INFORMATION</div>
-      <div class="row"><div><div class="mut" style="font-size:12px">Full name</div><b>${esc(m.full_name || "Not provided")}</b></div></div>
-      <div class="row"><div><div class="mut" style="font-size:12px">Date of birth</div><b>${esc(m.dob || m.date_of_birth || "Not provided")}</b></div></div>
-      <div class="row"><div><div class="mut" style="font-size:12px">Gender</div><b>${esc(m.gender || "Not provided")}</b></div></div>
-      <div class="row">
-        <div>
-          <div class="mut" style="font-size:12px">Email address</div>
-          <b>${esc(email)}</b>
-          <div class="mut" style="font-size:12px;margin-top:4px">Verified</div>
-          <a href="javascript:void(0)" class="link" id="chg_email_dt" style="font-size:12px;padding:0">Change Email</a>
-        </div>
-      </div>
-      <div class="row">
-        <div>
-          <div class="mut" style="font-size:12px">Mobile number</div>
-          <b>${esc(phone)}</b>
-          <div class="mut" style="font-size:12px;margin-top:4px">Verified</div>
-          <a href="javascript:void(0)" class="link" id="chg_phone_dt" style="font-size:12px;padding:0">Change Mobile Number</a>
-        </div>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="mut" style="font-size:12px;margin-bottom:8px">ADDRESS DETAILS</div>
-      <div class="row"><div><div class="mut" style="font-size:12px">House / building</div><b>${esc(m.house || m.address_line1 || "Not provided")}</b></div></div>
-      <div class="row"><div><div class="mut" style="font-size:12px">Street / area</div><b>${esc(m.street || m.address_line2 || "Not provided")}</b></div></div>
-      <div class="row"><div><div class="mut" style="font-size:12px">City / town</div><b>${esc(m.city || "Not provided")}</b></div></div>
-      <div class="row"><div><div class="mut" style="font-size:12px">Country</div><b>${esc(m.country || "Not provided")}</b></div></div>
-    </div>
-
-    <div class="card">
-      <div class="mut" style="font-size:12px;margin-bottom:8px">ACCOUNT DETAILS</div>
-      <div class="row"><div><div class="mut" style="font-size:12px">Member ID</div><b>${esc(memberIdVal)}</b></div></div>
-      <div class="row"><div><div class="mut" style="font-size:12px">Sponsor ID</div><b>${esc(sponsorIdVal)}</b></div></div>
-      <div class="row"><div><div class="mut" style="font-size:12px">Sponsor name</div><b>${esc(sponsorNameVal)}</b></div></div>
-      <div class="row"><div><div class="mut" style="font-size:12px">Date of joining</div><b>${esc(joinDateVal)}</b></div></div>
-      <div class="row"><div><div class="mut" style="font-size:12px">Account status</div><b>${esc(m.status || "Active")}</b></div></div>
-      <div class="row"><div><div class="mut" style="font-size:12px">Rank</div><b>${esc((typeof RANKS !== "undefined" && RANKS?.[m.rank_level || 0]) || "No rank")}</b></div></div>
-    </div>
-
-    <button class="btn" id="edit_pdetails" type="button">EDIT PROFILE DETAILS</button>`;
-
-  $("#chg_email_dt").onclick = () => openContactChangeModal("email", m);
-  $("#chg_phone_dt").onclick = () => openContactChangeModal("phone", m);
-  $("#edit_pdetails").onclick = () => go("pedit");
-}
-
-async function pedit() {
-  const m = await loadActiveProfileRow();
-  $("#v").innerHTML = `<form id="peForm" class="card">
-    <h2>Edit Profile Details</h2>
-    <label>Full name<input name="full_name" value="${esc(m.full_name || "")}"></label>
-    <label>City / town<input name="city" value="${esc(m.city || "")}"></label>
-    <label>Country<input name="country" value="${esc(m.country || "")}"></label>
-    <button class="btn" type="submit" style="margin-top:10px">Save Changes</button>
-  </form>`;
-  $("#peForm").onsubmit = async e => {
+function password() {
+  $("#v").innerHTML = `<form id="pw" class="card">${pwf("p", "New password", "new-password")}${pwf("p2", "Confirm password", "new-password")}<button class="btn">Update password</button></form>`;
+  $("#pw").onsubmit = e => {
     e.preventDefault();
-    const d = Object.fromEntries(new FormData(e.target));
-    const key = String(m.user_id || m.member_code || "");
-    if (key && typeof sb !== "undefined" && sb) {
-      const res = await sb.from("members").update(d).eq("user_id", key);
-      if (res.error) await sb.from("members").update(d).eq("member_code", key);
-    }
-    Object.assign(m, d);
-    window.me = m;
-    try { if (typeof me !== "undefined") me = m; } catch (_) {}
-    toast("Profile updated.");
-    await pdetails();
+    const f = new FormData(e.target);
+    if (f.get("p") !== f.get("p2")) { toast("The two passwords do not match.", true); return; }
+    act($(".btn"), async () => { await call(sb.auth.updateUser({password: f.get("p")})); e.target.reset(); toast("Password updated."); });
   };
+}
+async function home() {
+  const cur = activeMe();
+  const [w, b, n, dc] = await Promise.all([
+    sb.from("members").select("wallet_balance,rank_level").eq("user_id", cur.member_code).maybeSingle(),
+    sb.from("binary_state").select("*").eq("user_id", cur.member_code).maybeSingle(),
+    sb.from("notifications").select("*").or(`user_id.eq.${cur.member_code},user_id.is.null`).order("created_at", {ascending: false}).limit(5),
+    sb.rpc("my_direct_count")]);
+  const L = +(b.data?.left_bv || 0), R = +(b.data?.right_bv || 0);
+  $("#v").innerHTML = `<section class="hero"><p>Wallet balance</p><div class="bal">${inr(w.data?.wallet_balance)}</div></section>
+  <section class="card"><h2>Your two legs</h2>
+    <div class="bar"><i style="flex:${L || 0.0001}"></i><i class="r" style="flex:${R || 0.0001}"></i></div>
+    <div class="lr"><span>Left ${L} BV</span><span>Right ${R} BV</span></div>
+    <p class="note">BV that is not matched yet stays here until the other leg catches up.</p></section>
+  <section class="card"><h2>My business</h2>
+    <div class="row"><span>Direct associates</span><b>${dc.data ?? 0}</b></div>
+    <div class="row"><span>Rank</span><b>${esc(RANKS[w.data?.rank_level || 0])}</b></div></section>
+  <section class="card"><h2>Notifications</h2>${(n.data || []).map(x => `<div class="row"><div><b>${esc(x.title)}</b><br><span class="note">${esc(x.body)}</span></div><span class="note">${day(x.created_at)}</span></div>`).join("") || '<p class="mut">Nothing new. Updates about orders, pins and payouts appear here.</p>'}</section>`;
 }
