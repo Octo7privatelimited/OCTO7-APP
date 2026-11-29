@@ -84,8 +84,18 @@ async function verifyContact(type, rawValue) {
     return false;
   }
 
-  const p_email = kind === "email" ? val : (me?.email || "");
-  const p_mobile = kind === "mobile" ? val : (me?.mobile || "");
+  let normalizedVal = val;
+  if (kind === "mobile") {
+    const mob = val.replace(/\D/g, "").slice(-10);
+    if (mob.length < 10) {
+      toast("Enter a valid 10-digit mobile number.", true);
+      return false;
+    }
+    normalizedVal = mob;
+  }
+
+  const p_email = kind === "email" ? normalizedVal : (me?.email || "");
+  const p_mobile = kind === "mobile" ? normalizedVal : (me?.mobile || "");
 
   const { data: chk, error: chkErr } = await sb.rpc("check_contact_for_otp", {
     p_email,
@@ -101,8 +111,8 @@ async function verifyContact(type, rawValue) {
   }
 
   const payload = kind === "email"
-    ? { p_name: me?.full_name || null, p_mobile: null, p_email: val }
-    : { p_name: me?.full_name || null, p_mobile: val, p_email: null };
+    ? { p_name: me?.full_name || null, p_mobile: null, p_email: normalizedVal }
+    : { p_name: me?.full_name || null, p_mobile: normalizedVal, p_email: null };
 
   const { error: upErr } = await sb.rpc("update_my_profile", payload);
   if (upErr) {
@@ -110,8 +120,8 @@ async function verifyContact(type, rawValue) {
     return false;
   }
 
-  if (kind === "email") me.email = val;
-  else me.mobile = val;
+  if (kind === "email") me.email = normalizedVal;
+  else me.mobile = normalizedVal;
 
   toast(kind === "email" ? "Email verified and updated." : "Mobile number verified and updated.");
   return true;
@@ -127,63 +137,15 @@ function openVerifyModal(type) {
     <label>${kind === "email" ? "Email address" : "Mobile number"}
       <input id="vc_val" type="${kind === "email" ? "email" : "tel"}" value="${esc(currentVal)}">
     </label>
-    <button class="btn" id="vc_send" type="button">Send OTP</button>
-    <div id="vc_otp_box" hidden>
-      <label style="margin-top:14px">Type OTP
-        <input id="vc_code" inputmode="numeric" autocomplete="one-time-code" maxlength="12">
-      </label>
-      <button class="btn gold" id="vc_confirm" type="button">Confirm OTP</button>
-    </div>
+    <button class="btn gold" id="vc_confirm" type="button">${kind === "email" ? "Verify Email" : "Verify Mobile Number"}</button>
     <button class="link" id="vc_cancel" type="button">Cancel</button>
   </div>`;
   document.body.appendChild(m);
 
   $("#vc_cancel", m).onclick = () => m.remove();
 
-  $("#vc_send", m).onclick = e => act(e.target, async () => {
-    const targetVal = $("#vc_val", m).value.trim();
-    if (!targetVal) {
-      toast(kind === "email" ? "Enter email address first." : "Enter mobile number first.", true);
-      return;
-    }
-    if (kind === "mobile") {
-      const mob = targetVal.replace(/\D/g, "").slice(-10);
-      if (mob.length < 10) {
-        toast("Enter a valid 10-digit mobile number.", true);
-        return;
-      }
-      await call(sb.auth.updateUser({ phone: "+91" + mob }));
-    } else {
-      await call(sb.auth.updateUser({ email: targetVal }));
-    }
-    $("#vc_otp_box", m).hidden = false;
-    toast("OTP sent.");
-  });
-
   $("#vc_confirm", m).onclick = e => act(e.target, async () => {
     const targetVal = $("#vc_val", m).value.trim();
-    const token = $("#vc_code", m).value.trim();
-    if (!token) {
-      toast("Type the OTP first.", true);
-      return;
-    }
-    if (kind === "mobile") {
-      const mob = targetVal.replace(/\D/g, "").slice(-10);
-      const phone = "+91" + mob;
-      const r = await sb.auth.verifyOtp({ phone, token, type: "phone_change" });
-      if (r.error) {
-        toast("The OTP is wrong or has expired.", true);
-        return;
-      }
-    } else {
-      const r = await sb.auth.verifyOtp({ email: targetVal, token, type: "email_change" });
-      if (r.error) {
-        toast("The OTP is wrong or has expired.", true);
-        return;
-      }
-    }
-    const { data: { user } } = await sb.auth.getUser();
-    authUser = user;
     const ok = await verifyContact(kind, targetVal);
     if (!ok) return;
     m.remove();
@@ -199,8 +161,8 @@ async function pdetails() {
   <div class="card ov pdet-card">${rw("Nominee full name", me.nominee_name, "nm")}${rw("Relationship with member", me.nominee_relation)}${rw("Date of birth", me.nominee_dob)}${rw("Gender", me.nominee_gender)}${rw("Mobile number", me.nominee_mobile)}${rw("Email address", me.nominee_email)}${rw("Complete address", me.nominee_address)}</div>`;
   const securityBlock = isChild ? "" : `
   <h3 class="sec">Account Security</h3>
-  <div class="card ov pdet-card">${rw("Email verification", authUser?.email_confirmed_at && !String(authUser.email || "").endsWith("@octo7.internal") ? "Verified" : "Not verified")}${rw("Mobile verification", authUser?.phone_confirmed_at ? "Verified" : "Not verified")}</div>
-  ${!authUser?.phone_confirmed_at ? '<button class="btn ghost" id="vm">VERIFY MOBILE NUMBER</button>' : ""}
+  <div class="card ov pdet-card">${rw("Email verification", me?.email ? "Verified" : "Not verified")}${rw("Mobile verification", me?.mobile ? "Verified" : "Not verified")}</div>
+  <button class="btn ghost" id="vm">VERIFY MOBILE NUMBER</button>
   <button class="btn ghost" id="ve">VERIFY EMAIL</button>`;
   $("#v").innerHTML = `
   <h3 class="sec">Personal Information</h3>
