@@ -1,11 +1,38 @@
-/* OCTO7 | portal.js - navigation, menu, home, dashboard, small pages */
-const NAV = [["portal", "Home"], ["shop", "Shop"], ["wallet", "Wallet"], ["profile", "Profile"]];
-const MENU = [["grid", "Home", "portal"], ["shield", "Founder Administration", "fa", 1], ["grid", "Dashboard", "dash"], ["user", "My Profile", "profile"],
-  ["share", "Genealogy", "tree"], ["userplus", "New Member Registration", "newreg"], ["package", "Products & Catalog", "shop"], ["cart", "My Purchases / Orders", "orders"],
-  ["wallet", "Wallet & Withdrawals", "wallet"], ["bank", "Bank Details & KYC", "bank"], ["ticket", "My Coupons & Pins", "coupons"], ["users", "Team Members", "team"],
+/* OCTO7 | portal.js */
+var NAV = [["portal", "Home"], ["shop", "Shop"], ["wallet", "Wallet"], ["profile", "Profile"]];
+var MENU = [
+  ["grid", "Home", "portal"],
+  ["shield", "Founder Administration", "fa", 1],
+  ["grid", "Dashboard", "dash"],
+  ["user", "My Profile", "profile"],
+  ["share", "Genealogy", "tree"],
+  ["userplus", "New Member Registration", "newreg"],
+  ["package", "Products & Catalog", "shop"],
+  ["cart", "My Purchases / Orders", "orders"],
+  ["wallet", "Wallet & Withdrawals", "wallet"],
+  ["bank", "Bank Details & KYC", "bank"],
+  ["ticket", "My Coupons & Pins", "coupons"],
+  ["users", "Team Members", "team"],
   ["repeat", "Switch ID", "switchid"],
-  ["headset", "Help Line & Support", "help"], ["bell", "Notifications", "notes"], ["key", "Change Password", "password"], ["logout", "Logout", "logout"]];
-const HIDE = ["Home", "My Profile", "Products & Catalog", "Wallet & Withdrawals"];
+  ["headset", "Help Line & Support", "help"],
+  ["bell", "Notifications", "notes"],
+  ["key", "Change Password", "password"],
+  ["logout", "Logout", "logout"]
+];
+var HIDE = ["Home", "My Profile", "Products & Catalog", "Wallet & Withdrawals"];
+
+function getMe() {
+  if (window.me) return window.me;
+  try { if (typeof me !== "undefined" && me) { window.me = me; return me; } } catch (_) {}
+  return {};
+}
+
+function getPagesMap() {
+  if (window.PAGES) return window.PAGES;
+  try { if (typeof PAGES !== "undefined" && PAGES) { window.PAGES = PAGES; return PAGES; } } catch (_) {}
+  window.PAGES = {};
+  return window.PAGES;
+}
 
 function go(p, push = true) {
   if (push && page !== p) hist.push(page);
@@ -17,9 +44,23 @@ function go(p, push = true) {
   render();
   window.scrollTo(0, 0);
 }
-function faTitle() { let l = FA, t = "Founder Administration"; for (const i of faPath) { t = l[i][0]; l = l[i][1]; } return t; }
+window.go = go;
+
+function faTitle() {
+  let l = typeof FA !== "undefined" ? FA : [];
+  let t = "Founder Administration";
+  for (const i of faPath) {
+    if (!l || !l[i]) break;
+    t = l[i][0];
+    l = l[i][1];
+  }
+  return t;
+}
+
 function render() {
-  const P = PAGES[page], T = page === "fa" ? faTitle() : page === "soon" ? soonT : (P?.t || "");
+  const pagesMap = getPagesMap();
+  const P = pagesMap[page];
+  const T = page === "fa" ? faTitle() : page === "soon" ? soonT : (P?.t || "");
   const topBar = page === "portal" ? "" : `<div class="tb"><button class="bk" id="bk" aria-label="Back">←</button><b>${esc(T)}</b></div>`;
   app.innerHTML = `${topBar}
   <main id="v"><p class="mut">Loading…</p></main>
@@ -36,13 +77,14 @@ function render() {
   });
 }
 
-/* Member portal: logo and name zoom in, then glide up into the header (once per login) */
 let _ptUser = null;
 if (typeof sb !== "undefined" && sb && sb.auth && sb.auth.onAuthStateChange) {
   sb.auth.onAuthStateChange(ev => { if (ev === "SIGNED_OUT") _ptUser = null; });
 }
+
 async function portal() {
-  const who = String(me.member_code || me.user_id || me.id || "");
+  const cur = getMe();
+  const who = String(cur.member_code || cur.user_id || cur.id || "");
   const settled = _ptUser === who;
   $("#v").innerHTML = `<div class="pt${settled ? " settled" : " entering"}" id="ptBox">
     <div class="pt-hero">
@@ -52,12 +94,12 @@ async function portal() {
           <div class="pt-name-wrap">
             <span class="wl">Welcome</span>
             <span class="pt-sub">Member Portal</span>
-            <h1 class="nm">${esc(me.full_name || "Member")}</h1>
+            <h1 class="nm">${esc(cur.full_name || "Member")}</h1>
           </div>
         </div>
         <button class="menu" id="mn">&#9776; Menu</button>
       </div>
-      ${me.full_name ? "" : '<p class="note">Add your name in My Profile.</p>'}
+      ${cur.full_name ? "" : '<p class="note">Add your name in My Profile.</p>'}
     </div>
   </div>`;
   $("#mn").onclick = () => go("menu");
@@ -106,7 +148,7 @@ async function portal() {
   }, 1350);
 }
 
-const ICO = {
+var ICO = {
   shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
   grid: '<rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/>',
   share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>',
@@ -138,109 +180,133 @@ const ICO = {
   book: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
   tool: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/>',
   briefcase: '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
-  card: '<rect x="1" y="4" width="22" height="16" rx="2"/><path d="M1 10h22"/>'};
+  card: '<rect x="1" y="4" width="22" height="16" rx="2"/><path d="M1 10h22"/>'
+};
 const ic = n => `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[n] || ICO.file}</svg>`;
+
 function tiles(items, click) {
   $("#v").innerHTML = `<div class="grid">${items.map(([n, l], i) => `<button class="tile" data-i="${i}"><span>${ic(n)}</span>${esc(l)}</button>`).join("")}</div>`;
   $("#v").querySelectorAll(".tile").forEach(b => b.onclick = () => click(+b.dataset.i));
 }
+
 async function menu() {
-  const items = MENU.filter(m => (!m[3] || isAdmin) && !HIDE.includes(m[1]));
+  const items = MENU.filter(m => (!m[3] || (typeof isAdmin !== "undefined" && isAdmin)) && !HIDE.includes(m[1]));
   tiles(items.map(m => [m[0], m[1]]), i => {
     const m = items[i];
-    if (m[2] === "logout") return logout();
+    if (m[2] === "logout") return typeof logout === "function" ? logout() : undefined;
     if (m[2] === "switchid") {
-      if (typeof openSwitchIdModal === "function") return openSwitchIdModal();
+      if (typeof window.openSwitchIdModal === "function") return window.openSwitchIdModal();
       return toast("Switch ID not ready.", true);
     }
-    soonT = m[1]; if (m[2] === "fa") faPath = []; go(m[2]);
+    soonT = m[1];
+    if (m[2] === "fa") faPath = [];
+    go(m[2]);
   });
 }
-async function soon() { $("#v").innerHTML = `<div class="card"><h2>${esc(soonT)}</h2><p class="mut">This section is being built and will be added in the next update.</p></div>`; }
+
+async function soon() {
+  $("#v").innerHTML = `<div class="card"><h2>${esc(soonT)}</h2><p class="mut">This section is being built and will be added in the next update.</p></div>`;
+}
 
 async function directTeamView() {
+  const cur = getMe();
   $("#v").innerHTML = `<div class="card"><p class="mut">Loading…</p></div>`;
   try {
-    const [{data: dc, error: dcErr}, {data: st, error: stErr}] = await Promise.all([
+    const [{ data: dc, error: dcErr }, { data: st, error: stErr }] = await Promise.all([
       sb.rpc("my_direct_count"),
-      sb.rpc("my_direct_team_stats", {p_sponsor: me.member_code})
+      sb.rpc("my_direct_team_stats", { p_sponsor: cur.member_code })
     ]);
 
     let directAssociates = 0;
     if (!dcErr && dc != null) {
       directAssociates = Number(typeof dc === "object" ? (dc.count ?? 0) : dc);
     } else {
-      const {count} = await sb
-        .from("members")
-        .select("user_id", {count: "exact", head: true})
-        .eq("sponsor_id", me.member_code);
+      const { count } = await sb.from("members").select("user_id", { count: "exact", head: true }).eq("sponsor_id", cur.member_code);
       directAssociates = Number(count ?? 0);
     }
 
-    let leftMembers = 0;
-    let rightMembers = 0;
-
+    let leftMembers = 0, rightMembers = 0;
     if (!stErr && st) {
       const row = Array.isArray(st) ? st[0] : st;
       leftMembers = Number(row?.left_count ?? 0);
       rightMembers = Number(row?.right_count ?? 0);
     }
 
-    $("#v").innerHTML = `
-      <div class="card">
-        <h2>Team Summary</h2>
-        <div class="row"><span>Direct Associates</span><b>${directAssociates}</b></div>
-        <div class="row"><span>Left Members</span><b>${leftMembers}</b></div>
-        <div class="row"><span>Right Members</span><b>${rightMembers}</b></div>
-      </div>`;
+    $("#v").innerHTML = `<div class="card">
+      <h2>Team Summary</h2>
+      <div class="row"><span>Direct Associates</span><b>${directAssociates}</b></div>
+      <div class="row"><span>Left Members</span><b>${leftMembers}</b></div>
+      <div class="row"><span>Right Members</span><b>${rightMembers}</b></div>
+    </div>`;
   } catch (e) {
     toast(e?.message || "Could not load team summary.", true);
   }
 }
 
 async function orders() {
-  const o = await call(sb.from("orders").select("*").eq("user_id", me.member_code).order("created_at", {ascending: false}).limit(30));
+  const cur = getMe();
+  const o = await call(sb.from("orders").select("*").eq("user_id", cur.member_code).order("created_at", { ascending: false }).limit(30));
   $("#v").innerHTML = `<div class="card">${o.map(x => `<div class="row"><span>${day(x.created_at)}</span><span class="tag">${STATUS[x.status] || x.status}</span><b>${inr(x.net_amount)}</b></div>`).join("") || '<p class="mut">You have not placed an order yet.</p>'}</div>`;
 }
+
 async function payouts() {
+  const cur = getMe();
   const [d, t] = await Promise.all([
-    sb.from("withdrawals").select("*").eq("user_id", me.member_code).order("created_at", {ascending: false}).limit(20),
-    sb.from("wallet_ledger").select("*").eq("user_id", me.member_code).order("created_at", {ascending: false}).limit(50)]);
+    sb.from("withdrawals").select("*").eq("user_id", cur.member_code).order("created_at", { ascending: false }).limit(20),
+    sb.from("wallet_ledger").select("*").eq("user_id", cur.member_code).order("created_at", { ascending: false }).limit(50)
+  ]);
   $("#v").innerHTML = `<div class="card"><h2>Withdrawal requests</h2>${(d.data || []).map(x => `<div class="row"><span>${day(x.created_at)}<br><span class="note">You receive ${inr(x.net_amount)}</span></span><span class="tag">${esc(x.status)}</span><b>${inr(x.amount)}</b></div>`).join("") || '<p class="mut">No withdrawal requests yet.</p>'}</div>
   <div class="card"><h2>Transactions</h2>${(t.data || []).map(x => `<div class="row"><span>${esc(KIND[x.type] || x.type)}<br><span class="note">${day(x.created_at)}</span></span><span class="${x.amount < 0 ? "neg" : "pos"}">${x.amount < 0 ? "−" : "+"}${inr(Math.abs(x.amount))}</span></div>`).join("") || '<p class="mut">Your earnings and withdrawals will be listed here.</p>'}</div>`;
 }
+
 async function notes() {
-  const n = await call(sb.from("notifications").select("*").or(`user_id.eq.${me.member_code},user_id.is.null`).order("created_at", {ascending: false}).limit(50));
+  const cur = getMe();
+  const n = await call(sb.from("notifications").select("*").or(`user_id.eq.${cur.member_code},user_id.is.null`).order("created_at", { ascending: false }).limit(50));
   $("#v").innerHTML = `<div class="card">${n.map(x => `<div class="row"><div><b>${esc(x.title)}</b><br><span class="note">${esc(x.body)}</span></div><span class="note">${day(x.created_at)}</span></div>`).join("") || '<p class="mut">Nothing new yet.</p>'}</div>`;
 }
+
 async function coupons() {
-  const c = await call(sb.from("member_coupons").select("*").eq("user_id", me.member_code).order("used_at", {ascending: false}).limit(100));
+  const cur = getMe();
+  const c = await call(sb.from("member_coupons").select("*").eq("user_id", cur.member_code).order("used_at", { ascending: false }).limit(100));
   $("#v").innerHTML = `<div class="card">${c.map(x => `<div class="row"><span><b>${esc(x.pin)}</b><br><span class="note">${inr(x.value)}, ${day(x.used_at)}</span></span><span class="tag">Used</span></div>`).join("") || '<p class="mut">Pins you have used appear here.</p>'}</div>`;
 }
+
 function help() {
   const ph = cfg.help_phone, em = cfg.help_email, hr = cfg.help_hours;
   $("#v").innerHTML = `<div class="card"><h2>We are here to help</h2>${ph ? `<div class="row"><span>Phone</span><a class="link" href="tel:${esc(ph)}">${esc(ph)}</a></div>` : ""}${em ? `<div class="row"><span>Email</span><a class="link" href="mailto:${esc(em)}">${esc(em)}</a></div>` : ""}${hr ? `<div class="row"><span>Hours</span><b>${esc(hr)}</b></div>` : ""}${ph || em || hr ? "" : '<p class="mut">The company will add its help line details here.</p>'}</div>
-  ${isAdmin ? `<form id="hf" class="card"><h2>Help line details (founder only)</h2><label>Phone<input name="help_phone" value="${esc(ph)}"></label><label>Email<input name="help_email" type="email" value="${esc(em)}"></label><label>Hours<input name="help_hours" value="${esc(hr)}"></label><button class="btn">Save</button></form>` : ""}`;
-  if (isAdmin) $("#hf").onsubmit = e => {
-    e.preventDefault(); const d = Object.fromEntries(new FormData(e.target));
-    act($(".btn"), async () => { for (const [k, v] of Object.entries(d)) await call(sb.rpc("set_setting", {p_key: k, p_value: v.trim()})); Object.assign(cfg, d); toast("Saved."); help(); });
-  };
+  ${typeof isAdmin !== "undefined" && isAdmin ? `<form id="hf" class="card"><h2>Help line details (founder only)</h2><label>Phone<input name="help_phone" value="${esc(ph)}"></label><label>Email<input name="help_email" type="email" value="${esc(em)}"></label><label>Hours<input name="help_hours" value="${esc(hr)}"></label><button class="btn">Save</button></form>` : ""}`;
+  if (typeof isAdmin !== "undefined" && isAdmin && $("#hf")) {
+    $("#hf").onsubmit = e => {
+      e.preventDefault();
+      const d = Object.fromEntries(new FormData(e.target));
+      act($(".btn"), async () => {
+        for (const [k, v] of Object.entries(d)) await call(sb.rpc("set_setting", { p_key: k, p_value: v.trim() }));
+        Object.assign(cfg, d);
+        toast("Saved.");
+        help();
+      });
+    };
+  }
 }
+
 function password() {
   $("#v").innerHTML = `<form id="pw" class="card">${pwf("p", "New password", "new-password")}${pwf("p2", "Confirm password", "new-password")}<button class="btn">Update password</button></form>`;
   $("#pw").onsubmit = e => {
     e.preventDefault();
     const f = new FormData(e.target);
     if (f.get("p") !== f.get("p2")) { toast("The two passwords do not match.", true); return; }
-    act($(".btn"), async () => { await call(sb.auth.updateUser({password: f.get("p")})); e.target.reset(); toast("Password updated."); });
+    act($(".btn"), async () => { await call(sb.auth.updateUser({ password: f.get("p") })); e.target.reset(); toast("Password updated."); });
   };
 }
+
 async function home() {
+  const cur = getMe();
   const [w, b, n, dc] = await Promise.all([
-    sb.from("members").select("wallet_balance,rank_level").eq("user_id", me.member_code).maybeSingle(),
-    sb.from("binary_state").select("*").eq("user_id", me.member_code).maybeSingle(),
-    sb.from("notifications").select("*").or(`user_id.eq.${me.member_code},user_id.is.null`).order("created_at", {ascending: false}).limit(5),
-    sb.rpc("my_direct_count")]);
+    sb.from("members").select("wallet_balance,rank_level").eq("user_id", cur.member_code).maybeSingle(),
+    sb.from("binary_state").select("*").eq("user_id", cur.member_code).maybeSingle(),
+    sb.from("notifications").select("*").or(`user_id.eq.${cur.member_code},user_id.is.null`).order("created_at", { ascending: false }).limit(5),
+    sb.rpc("my_direct_count")
+  ]);
   const L = +(b.data?.left_bv || 0), R = +(b.data?.right_bv || 0);
   $("#v").innerHTML = `<section class="hero"><p>Wallet balance</p><div class="bal">${inr(w.data?.wallet_balance)}</div></section>
   <section class="card"><h2>Your two legs</h2>
