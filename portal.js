@@ -3,10 +3,20 @@ const NAV = [["portal", "Home"], ["shop", "Shop"], ["wallet", "Wallet"], ["profi
 const MENU = [["grid", "Home", "portal"], ["shield", "Founder Administration", "fa", 1], ["grid", "Dashboard", "dash"], ["user", "My Profile", "profile"],
   ["share", "Genealogy", "tree"], ["userplus", "New Member Registration", "newreg"], ["package", "Products & Catalog", "shop"], ["cart", "My Purchases / Orders", "orders"],
   ["wallet", "Wallet & Withdrawals", "wallet"], ["bank", "Bank Details & KYC", "bank"], ["ticket", "My Coupons & Pins", "coupons"], ["users", "Team Members", "team"],
+  ["repeat", "Switch ID", "switchid"],
   ["headset", "Help Line & Support", "help"], ["bell", "Notifications", "notes"], ["key", "Change Password", "password"], ["logout", "Logout", "logout"]];
 const HIDE = ["Home", "My Profile", "Products & Catalog", "Wallet & Withdrawals"];
 
-function go(p, push = true) { if (push && page !== p) hist.push(page); page = p; render(); window.scrollTo(0, 0); }
+function go(p, push = true) {
+  if (push && page !== p) hist.push(page);
+  page = p;
+  try {
+    sessionStorage.setItem("octo7_last_page", p);
+    if (location.hash !== `#${p}`) history.replaceState(null, "", `#${p}`);
+  } catch (_) {}
+  render();
+  window.scrollTo(0, 0);
+}
 function faTitle() { let l = FA, t = "Founder Administration"; for (const i of faPath) { t = l[i][0]; l = l[i][1]; } return t; }
 function render() {
   const P = PAGES[page], T = page === "fa" ? faTitle() : page === "soon" ? soonT : (P?.t || "");
@@ -109,6 +119,7 @@ const ICO = {
   bank: '<path d="M3 21h18M5 21V10M9 21V10M15 21V10M19 21V10M2 10l10-7 10 7z"/>',
   ticket: '<path d="M3 9a3 3 0 0 1 0 6v3h18v-3a3 3 0 0 1 0-6V6H3z"/><path d="M13 6v2M13 11v2M13 16v2"/>',
   users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+  repeat: '<path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>',
   headset: '<path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/>',
   bell: '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
   key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3L21 2M17 6l3 3M14 9l2 2"/>',
@@ -142,6 +153,10 @@ async function menu() {
   tiles(items.map(m => [m[0], m[1]]), i => {
     const m = items[i];
     if (m[2] === "logout") return logout();
+    if (m[2] === "switchid") {
+      if (typeof openSwitchIdModal === "function") return openSwitchIdModal();
+      return toast("Switch ID not ready.", true);
+    }
     soonT = m[1]; if (m[2] === "fa") faPath = []; go(m[2]);
   });
 }
