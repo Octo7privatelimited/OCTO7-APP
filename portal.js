@@ -148,64 +148,43 @@ async function menu() {
 async function soon() { $("#v").innerHTML = `<div class="card"><h2>${esc(soonT)}</h2><p class="mut">This section is being built and will be added in the next update.</p></div>`; }
 
 async function directTeamView() {
-  const PAGE_SIZE = 25;
-  let offset = 0;
-  let allRows = [];
-  let hasMore = true;
+  $("#v").innerHTML = `<div class="card"><p class="mut">Loading…</p></div>`;
+  try {
+    const [{data: dc, error: dcErr}, {data: st, error: stErr}] = await Promise.all([
+      sb.rpc("my_direct_count"),
+      sb.rpc("my_direct_team_stats", {p_sponsor: me.member_code})
+    ]);
 
-  async function loadBatch(btnEl) {
-    if (btnEl) btnEl.disabled = true;
-    try {
-      const {data: mList, error: mErr} = await sb
+    let directAssociates = 0;
+    if (!dcErr && dc != null) {
+      directAssociates = Number(typeof dc === "object" ? (dc.count ?? 0) : dc);
+    } else {
+      const {count} = await sb
         .from("members")
-        .select("user_id,position,status,is_activated,created_at")
-        .eq("sponsor_id", me.member_code)
-        .order("created_at", {ascending: false})
-        .range(offset, offset + PAGE_SIZE - 1);
-
-      if (mErr) throw mErr;
-      const batch = mList || [];
-      hasMore = batch.length === PAGE_SIZE;
-      offset += batch.length;
-
-      let profMap = {};
-      if (batch.length) {
-        const codes = batch.map(r => r.user_id);
-        const {data: pList} = await sb.from("member_profiles").select("user_id,full_name,mobile").in("user_id", codes);
-        (pList || []).forEach(p => { profMap[p.user_id] = p; });
-      }
-
-      const merged = batch.map(r => {
-        const st = r.status !== "Active" ? r.status : (r.is_activated ? "Active" : "Pending");
-        return {
-          code: r.user_id,
-          name: profMap[r.user_id]?.full_name || "Member",
-          mobile: profMap[r.user_id]?.mobile || "",
-          side: r.position,
-          status: st,
-          joined: r.created_at
-        };
-      });
-
-      allRows = allRows.concat(merged);
-      drawList();
-    } catch (e) {
-      toast(e.message || "Could not load direct associates.", true);
-      if (btnEl) btnEl.disabled = false;
+        .select("user_id", {count: "exact", head: true})
+        .eq("sponsor_id", me.member_code);
+      directAssociates = Number(count ?? 0);
     }
-  }
 
-  function drawList() {
-    $("#v").innerHTML = `<div class="card"><h2>Direct Associates</h2>${
-      allRows.length
-        ? allRows.map(x => `<div class="row"><span><b>${esc(x.name)}</b><br><span class="note">${idHtml(x.code)}${x.side ? " · " + (x.side === "L" ? "Left" : "Right") : ""}${x.joined ? " · " + day(x.joined) : ""}</span></span><span class="tag">${esc(x.status)}</span></div>`).join("")
-        : '<p class="mut">No direct associates yet.</p>'
-    }${hasMore ? '<button class="btn ghost" id="tmMore" style="margin-top:12px">Load more (25)</button>' : ""}</div>`;
-    if ($("#tmMore")) $("#tmMore").onclick = () => loadBatch($("#tmMore"));
-  }
+    let leftMembers = 0;
+    let rightMembers = 0;
 
-  $("#v").innerHTML = `<div class="card"><p class="mut">Loading direct associates…</p></div>`;
-  await loadBatch(null);
+    if (!stErr && st) {
+      const row = Array.isArray(st) ? st[0] : st;
+      leftMembers = Number(row?.left_count ?? 0);
+      rightMembers = Number(row?.right_count ?? 0);
+    }
+
+    $("#v").innerHTML = `
+      <div class="card">
+        <h2>Team Summary</h2>
+        <div class="row"><span>Direct Associates</span><b>${directAssociates}</b></div>
+        <div class="row"><span>Left Members</span><b>${leftMembers}</b></div>
+        <div class="row"><span>Right Members</span><b>${rightMembers}</b></div>
+      </div>`;
+  } catch (e) {
+    toast(e?.message || "Could not load team summary.", true);
+  }
 }
 
 async function orders() {
