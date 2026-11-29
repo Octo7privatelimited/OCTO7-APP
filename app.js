@@ -1,19 +1,39 @@
 /* OCTO7 | app.js */
-const PAGES = {
-  portal: {t: "Member Portal", f: portal}, menu: {t: "Member Menu", f: menu}, dash: {t: "Dashboard", f: home},
-  profile: {t: "My Profile", f: profile}, pdetails: {t: "My Profile Details", f: pdetails}, pedit: {t: "Edit Profile Details", f: pedit},
-  tree: {t: "Genealogy", f: team}, team: {t: "Team Members", f: directTeamView}, newreg: {t: "New Member Registration", f: newreg},
-  shop: {t: "Products & Catalog", f: shop}, orders: {t: "My Purchases / Orders", f: orders}, wallet: {t: "Wallet & Withdrawals", f: wallet},
-  payouts: {t: "Payout Details", f: payouts}, coupons: {t: "My Coupons & Pins", f: coupons}, notes: {t: "Notifications", f: notes},
-  password: {t: "Change Password", f: password}, soon: {t: "", f: soon}, help: {t: "Help Line & Support", f: async () => help()},
-  bank: {t: "Bank Details & KYC", f: bank}, kycdocs: {t: "KYC Documents", f: kycdocs}, fa: {t: "", f: fa},
-  cpd: {t: "Coupon & Pin Dashboard", f: cpd}, cpg: {t: "Generate Pin & Distribution", f: cpg}, cph: {t: "Coupon & Pin History", f: cph},
-  wdm: {t: "Withdrawal Management", f: wdm}, kycr: {t: "KYC Review", f: kycr}, ords: {t: "Orders & Delivery", f: ords},
-  prodm: {t: "Products", f: prodm}, bvrun: {t: "BV Matching & Expiry", f: bvrun}, pubedit: {t: "Website Pages", f: pubedit}
-};
+window.PAGES = Object.assign(window.PAGES || {}, {
+  portal: { t: "Member Portal", f: portal },
+  menu: { t: "Member Menu", f: menu },
+  dash: { t: "Dashboard", f: home },
+  profile: { t: "My Profile", f: profile },
+  pdetails: { t: "My Profile Details", f: pdetails },
+  pedit: { t: "Edit Profile Details", f: pedit },
+  tree: { t: "Genealogy", f: typeof team === "function" ? team : soon },
+  team: { t: "Team Members", f: directTeamView },
+  newreg: { t: "New Member Registration", f: typeof newreg === "function" ? newreg : soon },
+  shop: { t: "Products & Catalog", f: typeof shop === "function" ? shop : soon },
+  orders: { t: "My Purchases / Orders", f: orders },
+  wallet: { t: "Wallet & Withdrawals", f: typeof wallet === "function" ? wallet : soon },
+  payouts: { t: "Payout Details", f: payouts },
+  coupons: { t: "My Coupons & Pins", f: coupons },
+  notes: { t: "Notifications", f: notes },
+  password: { t: "Change Password", f: password },
+  soon: { t: "", f: soon },
+  help: { t: "Help Line & Support", f: async () => help() },
+  bank: { t: "Bank Details & KYC", f: typeof bank === "function" ? bank : soon },
+  kycdocs: { t: "KYC Documents", f: typeof kycdocs === "function" ? kycdocs : soon },
+  fa: { t: "", f: typeof fa === "function" ? fa : soon },
+  cpd: { t: "Coupon & Pin Dashboard", f: typeof cpd === "function" ? cpd : soon },
+  cpg: { t: "Generate Pin & Distribution", f: typeof cpg === "function" ? cpg : soon },
+  cph: { t: "Coupon & Pin History", f: typeof cph === "function" ? cph : soon },
+  wdm: { t: "Withdrawal Management", f: typeof wdm === "function" ? wdm : soon },
+  kycr: { t: "KYC Review", f: typeof kycr === "function" ? kycr : soon },
+  ords: { t: "Orders & Delivery", f: typeof ords === "function" ? ords : soon },
+  prodm: { t: "Products", f: typeof prodm === "function" ? prodm : soon },
+  bvrun: { t: "BV Matching & Expiry", f: typeof bvrun === "function" ? bvrun : soon },
+  pubedit: { t: "Website Pages", f: typeof pubedit === "function" ? pubedit : soon }
+});
 
-const ID_KEY = "octo7_active_member_id";
-const PAGE_KEY = "octo7_last_page";
+var ID_KEY = "octo7_active_member_id";
+var PAGE_KEY = "octo7_last_page";
 
 function getMemberKey(row) {
   return String(row?.user_id || row?.member_code || "");
@@ -22,6 +42,7 @@ function getMemberKey(row) {
 function setActiveMember(row) {
   if (!row) return;
   window.me = row;
+  try { if (typeof me !== "undefined") me = row; } catch (_) {}
   const k = getMemberKey(row);
   if (k) {
     try { sessionStorage.setItem(ID_KEY, k); } catch (_) {}
@@ -31,15 +52,15 @@ function setActiveMember(row) {
 function getSavedPage() {
   try {
     const h = String(location.hash || "").replace(/^#/, "").trim();
-    if (h && PAGES[h]) return h;
+    if (h && window.PAGES[h]) return h;
     const s = String(sessionStorage.getItem(PAGE_KEY) || "").trim();
-    if (s && PAGES[s]) return s;
+    if (s && window.PAGES[s]) return s;
   } catch (_) {}
   return null;
 }
 
 function savePage(p) {
-  if (!p || !PAGES[p]) return;
+  if (!p || !window.PAGES[p]) return;
   try {
     sessionStorage.setItem(PAGE_KEY, p);
     if (location.hash !== `#${p}`) history.replaceState(null, "", `#${p}`);
@@ -49,7 +70,7 @@ function savePage(p) {
 if (typeof window.go === "function" && !window.__octo7Go) {
   const _go = window.go;
   window.go = function(p, push = true) {
-    if (PAGES[p]) savePage(p);
+    if (window.PAGES[p]) savePage(p);
     return _go.call(this, p, push);
   };
   window.__octo7Go = true;
@@ -118,8 +139,8 @@ async function openSwitchIdModal() {
   document.body.appendChild(m);
   $("#sw_close", m).onclick = () => m.remove();
 
-  const { data: sessData } = await sb.auth.getSession();
-  const rows = await fetchLinkedMembers(cur, sessData?.session);
+  const sessData = await sb.auth.getSession();
+  const rows = await fetchLinkedMembers(cur, sessData?.data?.session);
 
   if (!rows?.length) {
     $("#sw_sub", m).textContent = "No linked IDs found.";
@@ -151,8 +172,8 @@ async function openSwitchIdModal() {
       setActiveMember(freshRow);
       m.remove();
       toast(`Switched to ${freshRow.member_code || freshRow.user_id || freshRow.full_name}.`);
-      const target = getSavedPage() || (Array.isArray(hist) && hist[hist.length - 1]) || "menu";
-      if (typeof go === "function") await go(target, false);
+      const target = getSavedPage() || (typeof hist !== "undefined" && Array.isArray(hist) && hist[hist.length - 1]) || "menu";
+      if (typeof window.go === "function") await window.go(target, false);
     };
   });
 }
@@ -195,7 +216,8 @@ async function boot(session) {
     } finally { window.__octo7Booting = false; }
   }
   const p = getSavedPage();
-  if (p && typeof go === "function") await go(p, false);
+  if (p && typeof window.go === "function") await window.go(p, false);
+  else if (typeof render === "function") render();
 }
 
 if (typeof sb !== "undefined" && sb && sb.auth && sb.auth.onAuthStateChange) {
@@ -215,7 +237,7 @@ const start = () => {
     if (typeof welcomeView === "function") welcomeView();
     return;
   }
-  sb.auth.getSession().then(({data}) => boot(data.session)).catch(() => {
+  sb.auth.getSession().then(({ data }) => boot(data.session)).catch(() => {
     if (typeof welcomeView === "function") welcomeView();
   });
 };
