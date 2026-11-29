@@ -133,48 +133,32 @@ async function pedit() {
 }
 
 /* ---------- bank details and KYC (Main ID only) ---------- */
-function shrink(file, max = 1600) {
-  return new Promise((res, rej) => {
-    const img = new Image(), u = URL.createObjectURL(file);
-    img.onload = () => {
-      const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement("canvas");
-      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
-      c.toBlob(b => b ? res(b) : rej(new Error("Could not read the photo.")), "image/jpeg", 0.8);
-    };
-    img.onerror = () => rej(new Error("Could not read the photo.")); img.src = u;
-  });
-}
 const loadKyc = async () => {
   const k = (await sb.from("kyc").select("*").eq("user_id", me.member_code).maybeSingle()).data || {};
   return {...k, pan_number: k.pan};
 };
 const saveKyc = patch => call(sb.rpc("save_kyc_partial", {p: patch}));
 const KS = {Pending: "Waiting for review", Approved: "Approved", Rejected: "Rejected"};
-const docBox = (label, key, has) => `<div class="card"><b>${label}</b><p class="note">${has ? "Uploaded. You can upload again to replace it." : "Not uploaded yet."}</p>
-  <button class="btn ghost" data-k="${key}" data-m="c">Scan with camera</button><button class="btn ghost" data-k="${key}" data-m="f">Upload photo</button>
-  <input type="file" accept="image/*" capture="environment" hidden id="c-${key}"><input type="file" accept="image/*" hidden id="f-${key}"></div>`;
-function bindDocs(keys, again) {
-  $("#v").querySelectorAll("[data-k]").forEach(b => b.onclick = () => $("#" + b.dataset.m + "-" + b.dataset.k).click());
-  keys.forEach(k => ["c", "f"].forEach(p => $("#" + p + "-" + k).onchange = e => {
-    const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-    act(e.target, async () => {
-      const path = `${me.id}/${k}.jpg`;
-      await call(sb.storage.from("kyc").upload(path, await shrink(f), {upsert: true, contentType: "image/jpeg"}));
-      await saveKyc({[k + "_path"]: path}); toast("Photo uploaded."); await again();
-    });
-  }));
-}
+
 function saveForm(id, again) {
   $(id).onsubmit = e => {
     e.preventDefault();
-    const d = Object.fromEntries([...new FormData(e.target)].map(([k, x]) => [k, k === "ifsc" || k === "pan_number" ? x.trim().toUpperCase() : x.trim()]));
-    act($(".btn", e.target), async () => { await saveKyc(d); toast("Saved."); await again(); });
+    const d = Object.fromEntries([...new FormData(e.target)].map(([k, x]) => [
+      k,
+      k === "ifsc" || k === "pan_number" ? x.trim().toUpperCase() : x.trim()
+    ]));
+    act($(".btn", e.target), async () => {
+      await saveKyc(d);
+      toast("Saved.");
+      await again();
+    });
   };
 }
+
 function childNote() {
   $("#v").innerHTML = '<div class="card"><h2>KYC is done on the Main ID</h2><p class="mut">Bank details and KYC are only needed on the Main ID. This Child ID uses the same KYC status.</p></div>';
 }
+
 async function bank() {
   if (me.id_type === "child") return childNote();
   const k = await loadKyc();
@@ -184,15 +168,15 @@ async function bank() {
     <label>Account number<input name="account_number" inputmode="numeric" value="${esc(k.account_number)}" required></label>
     <label>IFSC code<input name="ifsc" autocapitalize="characters" value="${esc(k.ifsc)}" required></label>
     <button class="btn gold">Save account details</button></form>
-  ${docBox("Passbook photo", "passbook", k.passbook_path)}<button class="btn ghost" id="nx">KYC details</button>`;
-  saveForm("#bf", bank); bindDocs(["passbook"], bank);
+  <button class="btn ghost" id="nx">KYC details</button>`;
+  saveForm("#bf", bank);
   $("#nx").onclick = () => go("kycdocs");
 }
+
 async function kycdocs() {
   if (me.id_type === "child") return childNote();
   const k = await loadKyc();
   $("#v").innerHTML = `<div class="card"><span class="note">KYC status</span><b>${KS[k.status] || "Not submitted"}</b></div>
-  ${docBox("Aadhaar card", "aadhaar", k.aadhaar_path)}${docBox("PAN card", "pan", k.pan_path)}
   <form id="kf" class="card"><label>PAN number<input name="pan_number" autocapitalize="characters" value="${esc(k.pan_number)}" required></label><button class="btn gold">Save PAN number</button></form>`;
-  saveForm("#kf", kycdocs); bindDocs(["aadhaar", "pan"], kycdocs);
+  saveForm("#kf", kycdocs);
 }
