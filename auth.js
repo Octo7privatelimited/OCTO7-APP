@@ -29,8 +29,8 @@ function authView(mode = "login") {
   app.innerHTML = `<main class="auth"><button class="link back" id="bk">Back</button>
   <h2 style="font-size:1.6rem;margin:6px 0 12px">Member login</h2>
   <form id="f" class="card">${idField("uid", "User ID")}${pwf("pw", "Password", "current-password")}<button class="btn">Log in</button></form>
-  <button class="link" id="sw">New member? Register</button></main>`;
-  $("#bk").onclick = welcomeView; $("#sw").onclick = () => authView("reg");
+  <button class="link" id="fp">Forgot password?</button><br><button class="link" id="sw">New member? Register</button></main>`;
+  $("#bk").onclick = welcomeView; $("#sw").onclick = () => authView("reg"); $("#fp").onclick = forgotView;
   $("#f").onsubmit = e => {
     e.preventDefault();
     const f = new FormData(e.target);
@@ -45,6 +45,45 @@ function authView(mode = "login") {
       await loadMe();
     });
   };
+}
+
+/* forgot password: OTP to the registered email or verified mobile, then set a new password */
+function forgotView() {
+  app.innerHTML = `<main class="auth"><button class="link back" id="bk">Back</button>
+  <h2 style="font-size:1.6rem;margin:6px 0 12px">Forgot password</h2>
+  <p class="mut">Enter your User ID and the email address or verified mobile number registered with it. This works for Main IDs and Child IDs. We will send an OTP.</p>
+  <form id="ff" class="card">${idField("uid", "User ID")}<label>Email or mobile number<input name="c" required autocomplete="off"></label>
+  <button class="btn" type="button" id="fs">Send OTP</button>
+  <div id="fo" hidden><label style="margin-top:14px">Type OTP<input name="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="12"></label>
+  ${pwf("pw", "New password", "new-password")}${pwf("pw2", "Confirm new password", "new-password")}
+  <button class="btn gold" type="button" id="fc">Set new password</button></div></form></main>`;
+  $("#bk").onclick = () => authView("login");
+  const f = $("#ff"); let ctx = null;
+  $("#fs").onclick = e => act(e.target, async () => {
+    const c = f.c.value.trim(), code = fullId(f.uid.value);
+    if (!c || !code) { toast("Enter the User ID and the email or mobile number.", true); return; }
+    const isMail = c.includes("@"), digits = c.replace(/\D/g, "");
+    if (!isMail && digits.length < 10) { toast("Enter a valid email address or mobile number.", true); return; }
+    const cred = isMail ? {email: c} : {phone: "+91" + digits.slice(-10)};
+    const tmp = supabase.createClient(SB_URL, SB_KEY, {auth: {persistSession: false, autoRefreshToken: false, detectSessionInUrl: false}});
+    const r = await tmp.auth.signInWithOtp({...cred, options: {shouldCreateUser: false}});
+    if (r.error) { toast("No account with a verified " + (isMail ? "email" : "mobile number") + " was found. Try your email, or verify your mobile number in Profile Details after login.", true); return; }
+    ctx = {tmp, cred, mail: isMail, code};
+    $("#fo").hidden = false; toast(isMail ? "OTP sent to the email address." : "OTP sent by SMS.");
+  });
+  $("#fc").onclick = e => act(e.target, async () => {
+    const token = f.otp.value.trim(), pw = f.pw.value, pw2 = f.pw2.value;
+    if (!ctx || !token) { toast("Type the OTP first.", true); return; }
+    if (pw.length < 6) { toast("Password must be at least 6 characters.", true); return; }
+    if (pw !== pw2) { toast("The two passwords do not match.", true); return; }
+    const r = await ctx.tmp.auth.verifyOtp({...ctx.cred, token, type: ctx.mail ? "email" : "sms"});
+    if (r.error || !r.data.user) { toast("The OTP is wrong or has expired.", true); return; }
+    const u = await ctx.tmp.rpc("reset_id_password", {p_code: ctx.code, p_password: pw});
+    if (u.error) { toast(u.error.message, true); return; }
+    await ctx.tmp.auth.signOut();
+    toast("Password changed. Please log in with your User ID and new password.");
+    authView("login");
+  });
 }
 
 /* registration form, used by the public page, the menu and the vacant places in Genealogy */
