@@ -2,9 +2,13 @@
 const NAV = [["portal", "Home"], ["shop", "Shop"], ["wallet", "Wallet"], ["profile", "Profile"]];
 const MENU = [["grid", "Home", "portal"], ["shield", "Founder Administration", "fa", 1], ["grid", "Dashboard", "dash"], ["user", "My Profile", "profile"],
   ["share", "Genealogy", "tree"], ["userplus", "New Member Registration", "newreg"], ["package", "Products & Catalog", "shop"], ["cart", "My Purchases / Orders", "orders"],
-  ["wallet", "Wallet & Withdrawals", "wallet"], ["bank", "Bank Details & KYC", "bank"], ["ticket", "My Coupons & Pins", "coupons"], ["users", "Team Members", "tree"],
+  ["wallet", "Wallet & Withdrawals", "wallet"], ["bank", "Bank Details & KYC", "bank"], ["ticket", "My Coupons & Pins", "coupons"], ["users", "Team Members", "team"],
   ["headset", "Help Line & Support", "help"], ["bell", "Notifications", "notes"], ["key", "Change Password", "password"], ["logout", "Logout", "logout"]];
 const HIDE = ["Home", "My Profile", "Products & Catalog", "Wallet & Withdrawals"];
+
+if (typeof PAGES === "object" && PAGES) {
+  PAGES.team = {t: "Team Members", f: teamView};
+}
 
 function go(p, push = true) { if (push && page !== p) hist.push(page); page = p; render(); window.scrollTo(0, 0); }
 function faTitle() { let l = FA, t = "Founder Administration"; for (const i of faPath) { t = l[i][0]; l = l[i][1]; } return t; }
@@ -139,6 +143,67 @@ async function menu() {
   });
 }
 async function soon() { $("#v").innerHTML = `<div class="card"><h2>${esc(soonT)}</h2><p class="mut">This section is being built and will be added in the next update.</p></div>`; }
+
+async function teamView() {
+  const PAGE_SIZE = 25;
+  let offset = 0;
+  let allRows = [];
+  let hasMore = true;
+
+  async function loadBatch(btnEl) {
+    if (btnEl) btnEl.disabled = true;
+    try {
+      const {data: mList, error: mErr} = await sb
+        .from("members")
+        .select("user_id,position,status,is_activated,created_at")
+        .eq("sponsor_id", me.member_code)
+        .order("created_at", {ascending: false})
+        .range(offset, offset + PAGE_SIZE - 1);
+
+      if (mErr) throw mErr;
+      const batch = mList || [];
+      hasMore = batch.length === PAGE_SIZE;
+      offset += batch.length;
+
+      let profMap = {};
+      if (batch.length) {
+        const codes = batch.map(r => r.user_id);
+        const {data: pList} = await sb.from("member_profiles").select("user_id,full_name,mobile").in("user_id", codes);
+        (pList || []).forEach(p => { profMap[p.user_id] = p; });
+      }
+
+      const merged = batch.map(r => {
+        const st = r.status !== "Active" ? r.status : (r.is_activated ? "Active" : "Pending");
+        return {
+          code: r.user_id,
+          name: profMap[r.user_id]?.full_name || "Member",
+          mobile: profMap[r.user_id]?.mobile || "",
+          side: r.position,
+          status: st,
+          joined: r.created_at
+        };
+      });
+
+      allRows = allRows.concat(merged);
+      drawList();
+    } catch (e) {
+      toast(e.message || "Could not load direct associates.", true);
+      if (btnEl) btnEl.disabled = false;
+    }
+  }
+
+  function drawList() {
+    $("#v").innerHTML = `<div class="card"><h2>Direct Associates</h2>${
+      allRows.length
+        ? allRows.map(x => `<div class="row"><span><b>${esc(x.name)}</b><br><span class="note">${idHtml(x.code)}${x.side ? " · " + (x.side === "L" ? "Left" : "Right") : ""}${x.joined ? " · " + day(x.joined) : ""}</span></span><span class="tag">${esc(x.status)}</span></div>`).join("")
+        : '<p class="mut">No direct associates yet.</p>'
+    }${hasMore ? '<button class="btn ghost" id="tmMore" style="margin-top:12px">Load more (25)</button>' : ""}</div>`;
+    if ($("#tmMore")) $("#tmMore").onclick = () => loadBatch($("#tmMore"));
+  }
+
+  $("#v").innerHTML = `<div class="card"><p class="mut">Loading direct associates…</p></div>`;
+  await loadBatch(null);
+}
 
 async function orders() {
   const o = await call(sb.from("orders").select("*").eq("user_id", me.member_code).order("created_at", {ascending: false}).limit(30));
