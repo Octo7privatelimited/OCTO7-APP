@@ -72,18 +72,21 @@ async function profile() {
 }
 async function pdetails() {
   const sp = ((await sb.rpc("get_my_sponsor")).data || [])[0];
+  const isChild = me.id_type === "child";
+  const nomineeBlock = isChild ? "" : `
+  <h3 class="sec">Nominee Details</h3>
+  <div class="card ov pdet-card">${rw("Nominee full name", me.nominee_name, "nm")}${rw("Relationship with member", me.nominee_relation)}${rw("Date of birth", me.nominee_dob)}${rw("Gender", me.nominee_gender)}${rw("Mobile number", me.nominee_mobile)}${rw("Email address", me.nominee_email)}${rw("Complete address", me.nominee_address)}</div>`;
   $("#v").innerHTML = `
   <h3 class="sec">Personal Information</h3>
   <div class="card ov pdet-card">${rw("Full name", me.full_name, "nm")}${rw("Date of birth", me.dob)}${rw("Gender", me.gender)}${rw("Email address", me.email)}${rw("Mobile number", me.mobile)}</div>
   <h3 class="sec">Address Details</h3>
   <div class="card ov pdet-card">${rw("House / building", me.house)}${rw("Street / area", me.street)}${rw("City / town", me.city)}${rw("District", me.district)}${rw("State", me.state)}${rw("Pincode", me.pincode)}${rw("Country", me.country)}</div>
-  <h3 class="sec">Nominee Details</h3>
-  <div class="card ov pdet-card">${rw("Nominee full name", me.nominee_name, "nm")}${rw("Relationship with member", me.nominee_relation)}${rw("Date of birth", me.nominee_dob)}${rw("Gender", me.nominee_gender)}${rw("Mobile number", me.nominee_mobile)}${rw("Email address", me.nominee_email)}${rw("Complete address", me.nominee_address)}</div>
+  ${nomineeBlock}
   <h3 class="sec">Account Details</h3>
   <div class="card ov pdet-card">${rwH("Member ID", idHtml(me.member_code), "idw")}${rwH("Sponsor ID", sp?.member_code ? idHtml(sp.member_code) : "Not assigned", "idw")}${rw("Sponsor name", sp?.full_name, "nm")}${rw("Date of joining", fmt(me.created_at))}${rw("Account status", me.status)}${rw("Rank", RANKS[me.rank_level || 0])}</div>
   <h3 class="sec">Account Security</h3>
-  <div class="card ov pdet-card">${rw("Email verification", me.id_type === "child" ? "Same as Main ID" : authUser?.email_confirmed_at && !String(authUser.email || "").endsWith("@octo7.internal") ? "Verified" : "Not verified")}${rw("Mobile verification", me.id_type === "child" ? "Same as Main ID" : authUser?.phone_confirmed_at ? "Verified" : "Not verified")}</div>
-  ${me.id_type !== "child" && !authUser?.phone_confirmed_at ? '<button class="btn ghost" id="vm">VERIFY MOBILE NUMBER</button>' : ""}
+  <div class="card ov pdet-card">${rw("Email verification", isChild ? "Same as Main ID" : authUser?.email_confirmed_at && !String(authUser.email || "").endsWith("@octo7.internal") ? "Verified" : "Not verified")}${rw("Mobile verification", isChild ? "Same as Main ID" : authUser?.phone_confirmed_at ? "Verified" : "Not verified")}</div>
+  ${!isChild && !authUser?.phone_confirmed_at ? '<button class="btn ghost" id="vm">VERIFY MOBILE NUMBER</button>' : ""}
   <button class="btn" id="ed">EDIT PROFILE DETAILS</button>`;
   $("#ed").onclick = () => go("pedit");
   if ($("#vm")) $("#vm").onclick = verifyMobile;
@@ -114,12 +117,13 @@ function verifyMobile() {
     authUser = user; m.remove(); toast("Mobile number verified."); await pdetails();
   });
 }
-const EF = [["full_name", "Full name"], ["dob", "Date of birth", "date"], ["gender", "Gender", "sel:Male,Female,Other"], ["mobile", "Mobile number", "tel"],
-  ["house", "House / building"], ["street", "Street / area"], ["city", "City / town"], ["district", "District"], ["state", "State"], ["pincode", "Pincode", "tel"], ["country", "Country"],
-  ["nominee_name", "Nominee full name"], ["nominee_relation", "Relationship with member"], ["nominee_dob", "Nominee date of birth", "date"], ["nominee_gender", "Nominee gender", "sel:Male,Female,Other"],
+const BASE_EF = [["full_name", "Full name"], ["dob", "Date of birth", "date"], ["gender", "Gender", "sel:Male,Female,Other"], ["mobile", "Mobile number", "tel"],
+  ["house", "House / building"], ["street", "Street / area"], ["city", "City / town"], ["district", "District"], ["state", "State"], ["pincode", "Pincode", "tel"], ["country", "Country"]];
+const NOMINEE_EF = [["nominee_name", "Nominee full name"], ["nominee_relation", "Relationship with member"], ["nominee_dob", "Nominee date of birth", "date"], ["nominee_gender", "Nominee gender", "sel:Male,Female,Other"],
   ["nominee_mobile", "Nominee mobile number", "tel"], ["nominee_email", "Nominee email address", "email"], ["nominee_address", "Nominee complete address"]];
 async function pedit() {
-  $("#v").innerHTML = `<form id="ef" class="card">${EF.map(([k, l, t = "text"]) => t.startsWith("sel")
+  const fields = me.id_type === "child" ? BASE_EF : [...BASE_EF, ...NOMINEE_EF];
+  $("#v").innerHTML = `<form id="ef" class="card">${fields.map(([k, l, t = "text"]) => t.startsWith("sel")
     ? `<label>${l}<select name="${k}"><option value="">Not set</option>${t.slice(4).split(",").map(o => `<option${me[k] === o ? " selected" : ""}>${o}</option>`).join("")}</select></label>`
     : `<label>${l}<input name="${k}" type="${t}" value="${esc(me[k])}"${k === "full_name" ? " required" : ""}></label>`).join("")}<button class="btn">Save changes</button></form>`;
   $("#ef").onsubmit = e => {
