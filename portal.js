@@ -6,21 +6,24 @@ const MENU = [["grid", "Home", "portal"], ["shield", "Founder Administration", "
   ["headset", "Help Line & Support", "help"], ["bell", "Notifications", "notes"], ["key", "Change Password", "password"], ["logout", "Logout", "logout"]];
 const HIDE = ["Home", "My Profile", "Products & Catalog", "Wallet & Withdrawals"];
 
-if (typeof PAGES === "object" && PAGES) {
-  PAGES.team = {t: "Team Members", f: teamView};
-}
-
 function go(p, push = true) { if (push && page !== p) hist.push(page); page = p; render(); window.scrollTo(0, 0); }
 function faTitle() { let l = FA, t = "Founder Administration"; for (const i of faPath) { t = l[i][0]; l = l[i][1]; } return t; }
 function render() {
-  const P = PAGES[page], T = page === "fa" ? faTitle() : page === "soon" ? soonT : P.t;
+  const P = PAGES[page], T = page === "fa" ? faTitle() : page === "soon" ? soonT : (P?.t || "");
   const topBar = page === "portal" ? "" : `<div class="tb"><button class="bk" id="bk" aria-label="Back">←</button><b>${esc(T)}</b></div>`;
   app.innerHTML = `${topBar}
   <main id="v"><p class="mut">Loading…</p></main>
   <nav>${NAV.map(([k, l]) => `<button data-p="${k}" class="${k === page ? "on" : ""}">${l}</button>`).join("")}</nav>`;
   if ($("#bk")) $("#bk").onclick = () => { if (page === "fa" && faPath.length) { faPath.pop(); render(); } else go(hist.pop() || "portal", false); };
   app.querySelectorAll("nav button").forEach(b => b.onclick = () => { hist = b.dataset.p === "portal" ? [] : ["portal"]; go(b.dataset.p, false); });
-  Promise.resolve().then(() => P.f()).catch(() => {});
+  if (!P || typeof P.f !== "function") {
+    $("#v").innerHTML = `<div class="card"><p class="mut">Page not found (${esc(page)}).</p></div>`;
+    return;
+  }
+  Promise.resolve().then(() => P.f()).catch(e => {
+    console.error(e);
+    toast(e?.message || "Could not load page.", true);
+  });
 }
 
 /* Member portal: logo and name zoom in, then glide up into the header (once per login) */
@@ -144,7 +147,7 @@ async function menu() {
 }
 async function soon() { $("#v").innerHTML = `<div class="card"><h2>${esc(soonT)}</h2><p class="mut">This section is being built and will be added in the next update.</p></div>`; }
 
-async function teamView() {
+async function directTeamView() {
   const PAGE_SIZE = 25;
   let offset = 0;
   let allRows = [];
