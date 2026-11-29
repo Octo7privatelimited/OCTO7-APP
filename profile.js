@@ -82,9 +82,37 @@ async function pdetails() {
   <h3 class="sec">Account Details</h3>
   <div class="card ov pdet-card">${rwH("Member ID", idHtml(me.member_code), "idw")}${rwH("Sponsor ID", sp?.member_code ? idHtml(sp.member_code) : "Not assigned", "idw")}${rw("Sponsor name", sp?.full_name, "nm")}${rw("Date of joining", fmt(me.created_at))}${rw("Account status", me.status)}${rw("Rank", RANKS[me.rank_level || 0])}</div>
   <h3 class="sec">Account Security</h3>
-  <div class="card ov pdet-card">${rw("Email verification", authUser?.email_confirmed_at ? "Verified" : "Not verified")}${rw("Mobile verification", "Not verified / unavailable")}</div>
+  <div class="card ov pdet-card">${rw("Email verification", me.id_type === "child" ? "Same as Main ID" : authUser?.email_confirmed_at && !String(authUser.email || "").endsWith("@octo7.internal") ? "Verified" : "Not verified")}${rw("Mobile verification", me.id_type === "child" ? "Same as Main ID" : authUser?.phone_confirmed_at ? "Verified" : "Not verified")}</div>
+  ${me.id_type !== "child" && !authUser?.phone_confirmed_at ? '<button class="btn ghost" id="vm">VERIFY MOBILE NUMBER</button>' : ""}
   <button class="btn" id="ed">EDIT PROFILE DETAILS</button>`;
   $("#ed").onclick = () => go("pedit");
+  if ($("#vm")) $("#vm").onclick = verifyMobile;
+}
+function verifyMobile() {
+  const mob = String(me.mobile || "").replace(/\D/g, "").slice(-10);
+  if (mob.length < 10) { toast("Add your mobile number in Edit Profile Details first.", true); return; }
+  const phone = "+91" + mob;
+  const m = document.createElement("div"); m.className = "modal";
+  m.innerHTML = `<div class="sheet" style="text-align:left"><h2>Verify mobile number</h2>
+  <p class="mut">An OTP will be sent by SMS to ${esc(phone)}.</p>
+  <button class="btn" id="vs" type="button">Send OTP</button>
+  <div id="vo" hidden><label style="margin-top:14px">Type OTP<input id="vt" inputmode="numeric" autocomplete="one-time-code" maxlength="12"></label>
+  <button class="btn gold" id="vc" type="button">Confirm OTP</button></div>
+  <button class="link" id="vx" type="button">Cancel</button></div>`;
+  document.body.appendChild(m);
+  $("#vx", m).onclick = () => m.remove();
+  $("#vs", m).onclick = e => act(e.target, async () => {
+    await call(sb.auth.updateUser({phone}));
+    $("#vo", m).hidden = false; toast("OTP sent by SMS.");
+  });
+  $("#vc", m).onclick = e => act(e.target, async () => {
+    const token = $("#vt", m).value.trim();
+    if (!token) { toast("Type the OTP first.", true); return; }
+    const r = await sb.auth.verifyOtp({phone, token, type: "phone_change"});
+    if (r.error) { toast("The OTP is wrong or has expired.", true); return; }
+    const {data: {user}} = await sb.auth.getUser();
+    authUser = user; m.remove(); toast("Mobile number verified."); await pdetails();
+  });
 }
 const EF = [["full_name", "Full name"], ["dob", "Date of birth", "date"], ["gender", "Gender", "sel:Male,Female,Other"], ["mobile", "Mobile number", "tel"],
   ["house", "House / building"], ["street", "Street / area"], ["city", "City / town"], ["district", "District"], ["state", "State"], ["pincode", "Pincode", "tel"], ["country", "Country"],
