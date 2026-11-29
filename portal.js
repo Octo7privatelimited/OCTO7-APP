@@ -75,12 +75,10 @@ async function portal() {
     if (!document.body.contains(box)) return;
     box.classList.remove("entering");
 
-    // FIRST: where the centred welcome sits now
     const logoFirst = logo.getBoundingClientRect(), nameFirst = nameWrap.getBoundingClientRect();
     const wl = $(".wl", box);
     if (wl) { wl.style.opacity = "0"; wl.style.maxHeight = "0"; wl.style.marginBottom = "0"; }
 
-    // LAST: switch to the header layout
     box.classList.add("settled");
     _ptUser = who;
     const logoLast = logo.getBoundingClientRect(), nameLast = nameWrap.getBoundingClientRect();
@@ -89,13 +87,11 @@ async function portal() {
     const sc = logoLast.width ? logoFirst.width / logoLast.width : 1;
     const dxN = nameFirst.left - nameLast.left, dyN = nameFirst.top - nameLast.top;
 
-    // INVERT: hold the logo and name at the old spot
     logo.style.transition = "none"; nameWrap.style.transition = "none";
     logo.style.transformOrigin = "center center"; nameWrap.style.transformOrigin = "top left";
     logo.style.transform = `translate3d(${dxL}px, ${dyL}px, 0) scale(${sc})`;
     nameWrap.style.transform = `translate3d(${dxN}px, ${dyN}px, 0)`;
 
-    // PLAY: glide into the header
     requestAnimationFrame(() => requestAnimationFrame(() => {
       box.classList.add("animating");
       logo.style.transition = "transform 1.15s cubic-bezier(.22,1,.36,1)";
