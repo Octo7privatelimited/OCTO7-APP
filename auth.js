@@ -136,15 +136,16 @@ function regLogic(c) {
     if (!ctx || !token) { toast("Type the OTP first.", true); return; }
     if (ctx.child) {
       const r = await ctx.tmp.auth.verifyOtp({...ctx.cred, token, type: ctx.m === "email" ? "email" : "sms"});
-      if (r.error || !r.data.user) { toast("The OTP is wrong or has expired.", true); return; }
+      if (r.error || !r.data.user) { toast("The OTP is wrong or has expired." + (r.error ? " (" + r.error.message + ")" : ""), true); return; }
       const reg = await ctx.tmp.rpc("register_child", {p_name: ctx.d.name.trim(), p_password: ctx.d.pw, p_parent: ctx.parent, p_position: ctx.side});
       if (reg.error) { toast("OTP verified, but registration failed: " + reg.error.message, true); return; }
       await c.done(reg.data, ctx); return;
     }
     let r = await ctx.tmp.auth.verifyOtp({...ctx.cred, token, type: ctx.m === "email" ? "signup" : "sms"});
     if (r.error && ctx.m === "email") r = await ctx.tmp.auth.verifyOtp({...ctx.cred, token, type: "email"});
-    if (r.error || !r.data.user) { toast("The OTP is wrong or has expired.", true); return; }
-    const reg = await ctx.tmp.rpc("register_member_with_children", {
+    if (r.error || !r.data.user) { toast("The OTP is wrong or has expired." + (r.error ? " (" + r.error.message + ")" : ""), true); return; }
+    /* register_member2 creates the Main ID and its Left and Right Child IDs in order; only an activated sponsor is allowed */
+    const reg = await ctx.tmp.rpc("register_member2", {
       p_name: ctx.d.name.trim(),
       p_mobile: ctx.mob,
       p_email: ctx.email || null,
