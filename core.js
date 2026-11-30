@@ -37,10 +37,17 @@ async function act(btn, fn) {
   try { await fn(); } catch (e) {} finally { btn.disabled = false; }
 }
 
-/* the logged-in member, joined from members + member_profiles */
+/* the logged-in member, joined from members + member_profiles.
+   One login can own several IDs (Main + 2 Child), so this must not use maybeSingle():
+   it picks the saved ID if there is one, otherwise the Main ID. */
 async function fetchMe(user) {
-  const {data: m} = await sb.from("members").select("*").eq("auth_uid", user.id).maybeSingle();
-  if (!m) return null;
+  const {data: rows} = await sb.from("members").select("*").eq("auth_uid", user.id);
+  if (!rows || !rows.length) return null;
+  let saved = "";
+  try { saved = String(sessionStorage.getItem("octo7_active_member_id") || ""); } catch (_) {}
+  const m = rows.find(x => x.user_id === saved)
+    || rows.find(x => x.id_type !== "child")
+    || rows[0];
   const {data: p} = await sb.from("member_profiles").select("*").eq("user_id", m.user_id).maybeSingle();
   const st = m.status !== "Active" ? m.status.toLowerCase() : (m.is_activated ? "active" : "pending");
   return {...(p || {}), ...m, id: user.id, member_code: m.user_id, status: st};
