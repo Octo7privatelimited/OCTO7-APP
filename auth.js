@@ -115,32 +115,20 @@ function regLogic(c) {
     const st = await call(sb.rpc("contact_status", {p_email: email, p_mobile: mob}));
     if (st === "full") { toast("This email or mobile already has 3 IDs.", true); return; }
     if (st === "conflict") { toast("This email or mobile belongs to another member.", true); return; }
+    if (st !== "new") { toast("This email or mobile number already has an ID.", true); return; }
     const tmp = supabase.createClient(SB_URL, SB_KEY, {auth: {persistSession: false, autoRefreshToken: false, detectSessionInUrl: false}});
     const cred = m === "email" ? {email} : {phone: "+91" + mob.slice(-10)}, side = c.mode === "slot" ? c.side : d.side;
     const parent = c.mode === "public" ? null : (c.mode === "slot" ? c.parent : fullId(d.pa));
-    if (st === "child") {
-      const r = await tmp.auth.signInWithOtp({...cred, options: {shouldCreateUser: false}});
-      if (r.error) { toast("Use the same OTP option (Email or SMS) that you used for your Main ID.", true); return; }
-      ctx = {tmp, cred, m, side, sp, d, mob, email, parent, child: true};
-    } else {
-      const {data, error} = await tmp.auth.signUp({...cred, password: d.pw, options: {data: {full_name: d.name.trim(), mobile: mob}}});
-      if (error) { toast(error.message, true); return; }
-      if (!data.user || data.user.identities?.length === 0) { toast("This email or mobile number is already registered.", true); return; }
-      if (data.session) { toast("OTP verification is switched off on the server. Please contact the company.", true); return; }
-      ctx = {tmp, cred, m, side, sp, d, mob, email, parent, child: false};
-    }
+    const {data, error} = await tmp.auth.signUp({...cred, password: d.pw, options: {data: {full_name: d.name.trim(), mobile: mob}}});
+    if (error) { toast(error.message, true); return; }
+    if (!data.user || data.user.identities?.length === 0) { toast("This email or mobile number is already registered.", true); return; }
+    if (data.session) { toast("OTP verification is switched off on the server. Please contact the company.", true); return; }
+    ctx = {tmp, cred, m, side, sp, d, mob, email, parent};
     $("#ob").hidden = false; toast(m === "email" ? "OTP sent to the email address." : "OTP sent by SMS.");
   });
   $("#co").onclick = e => act(e.target, async () => {
     const token = f.otp.value.trim();
     if (!ctx || !token) { toast("Type the OTP first.", true); return; }
-    if (ctx.child) {
-      const r = await ctx.tmp.auth.verifyOtp({...ctx.cred, token, type: ctx.m === "email" ? "email" : "sms"});
-      if (r.error || !r.data.user) { toast("The OTP is wrong or has expired." + (r.error ? " (" + r.error.message + ")" : ""), true); return; }
-      const reg = await ctx.tmp.rpc("register_child", {p_name: ctx.d.name.trim(), p_password: ctx.d.pw, p_parent: ctx.parent, p_position: ctx.side});
-      if (reg.error) { toast("OTP verified, but registration failed: " + reg.error.message, true); return; }
-      await c.done(reg.data, ctx); return;
-    }
     let r = await ctx.tmp.auth.verifyOtp({...ctx.cred, token, type: ctx.m === "email" ? "signup" : "sms"});
     if (r.error && ctx.m === "email") r = await ctx.tmp.auth.verifyOtp({...ctx.cred, token, type: "email"});
     if (r.error || !r.data.user) { toast("The OTP is wrong or has expired." + (r.error ? " (" + r.error.message + ")" : ""), true); return; }
