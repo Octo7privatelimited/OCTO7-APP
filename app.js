@@ -15,9 +15,7 @@ const PAGES = {
 const ID_KEY = "octo7_active_member_id";
 const PAGE_KEY = "octo7_last_page";
 
-/* one single source for the active ID: the shared variable "me" (core.js).
-   This replaces the old activeMe() in portal.js, which read a separate window.me copy
-   and could show the wrong ID after switching or after a new login. */
+/* one single source for the active ID: the shared variable "me" (core.js) */
 activeMe = function () { return (typeof me !== "undefined" && me) ? me : {}; };
 
 function getSavedPage() {
@@ -43,7 +41,37 @@ if (typeof window.go === "function" && !window.__octo7Go) {
   window.__octo7Go = true;
 }
 
-/* switch to another ID of the same person (Main <-> Child) */
+/* ---------- ID names: Main ID / Left Child ID / Right Child ID ---------- */
+function idKind(m) {
+  if (!m || m.id_type !== "child") return "Main ID";
+  const s = String(m.position || m.side || m.child_side || "").toUpperCase();
+  if (s.startsWith("L")) return "Left Child ID";
+  if (s.startsWith("R")) return "Right Child ID";
+  return "Child ID";
+}
+const kindRank = m => { const k = idKind(m); return k === "Main ID" ? 0 : k === "Left Child ID" ? 1 : k === "Right Child ID" ? 2 : 3; };
+
+/* all IDs that belong to the same person */
+async function myIdRows() {
+  const cur = activeMe();
+  const {data: {user}} = await sb.auth.getUser();
+  const main = cur.id_type === "child" ? (cur.main_id || cur.user_id) : cur.user_id;
+  const parts = [];
+  if (user) parts.push(`auth_uid.eq.${user.id}`);
+  if (main) { parts.push(`user_id.eq.${main}`); parts.push(`main_id.eq.${main}`); }
+  let rows = [];
+  if (parts.length) {
+    const {data} = await sb.from("members").select("*").or(parts.join(","));
+    rows = data || [];
+  }
+  if (!rows.length && cur && cur.user_id) rows = [cur];
+  const seen = new Set(), out = [];
+  for (const r of rows) { if (r.user_id && !seen.has(r.user_id)) { seen.add(r.user_id); out.push(r); } }
+  out.sort((a, b) => kindRank(a) - kindRank(b));
+  return out;
+}
+
+/* switch to another ID of the same person */
 async function switchToId(code, silent) {
   const {data: m, error} = await sb.from("members").select("*").eq("user_id", code).maybeSingle();
   if (error || !m) { if (!silent) toast("Could not switch ID.", true); return false; }
@@ -51,15 +79,13 @@ async function switchToId(code, silent) {
   const st = m.status !== "Active" ? String(m.status).toLowerCase() : (m.is_activated ? "active" : "pending");
   me = {...(p || {}), ...m, id: authUser ? authUser.id : m.auth_uid, member_code: m.user_id, status: st};
   sessionStorage.setItem(ID_KEY, m.user_id);
-  /* clear everything that belongs to the previous ID */
   cart = {}; treeRoot = null; regPre = null; faPath = [];
-  /* Founder Administration only on the founder's Main ID, never on its Child IDs */
   let adminOk = false;
   try { adminOk = (await sb.rpc("is_admin")).data === true; } catch (_) {}
   isAdmin = adminOk && m.id_type !== "child";
   hist = [];
   if (!silent) {
-    toast("Switched to " + m.user_id + ".");
+    toast("Switched to " + idKind(m) + " " + m.user_id + ".");
     go("portal", false);
   }
   return true;
@@ -79,17 +105,15 @@ async function openSwitchIdModal() {
   document.body.appendChild(m);
   $("#sw_close", m).onclick = () => m.remove();
 
-  const {data: ids, error} = await sb.rpc("my_ids");
-  if (error || !ids || !ids.length) {
-    $("#sw_sub", m).textContent = "No linked IDs found.";
-    return;
-  }
-  const list = [...ids].sort((a, b) => (b.is_main ? 1 : 0) - (a.is_main ? 1 : 0));
-  $("#sw_sub", m).textContent = "Select ID:";
-  $("#sw_list", m).innerHTML = list.map(r => {
-    const active = r.member_code === curKey;
-    const tag = r.is_main ? "Main ID" : "Child ID";
-    return `<button class="btn ${active ? "gold" : "ghost"} sw-btn" data-k="${esc(r.member_code)}" type="button" style="margin-bottom:8px;text-align:left">${tag} - ${esc(r.member_code)} ${active ? "(Active)" : ""}</button>`;
+  const rows = await myIdRows();
+  if (!rows.length) { $("#sw_sub", m).textContent = "No linked IDs found."; return; }
+
+  $("#sw_sub", m).innerHTML = `You are on: <b style="color:#fff">${esc(idKind(cur))} - ${esc(curKey)}</b>`;
+  $("#sw_list", m).innerHTML = rows.map(r => {
+    const active = r.user_id === curKey;
+    return `<button class="btn white sw-btn" data-k="${esc(r.user_id)}" type="button" style="display:flex;justify-content:space-between;align-items:center;text-align:left;margin-bottom:10px;${active ? "box-shadow:0 0 0 3px #7ddc9a;" : ""}">
+      <span>${esc(idKind(r))}<br><b>${esc(r.user_id)}</b></span>
+      ${active ? '<span style="color:#1a7f3c;font-weight:700">&#10003; Current</span>' : ""}</button>`;
   }).join("");
 
   m.querySelectorAll(".sw-btn").forEach(btn => {
@@ -104,6 +128,30 @@ async function openSwitchIdModal() {
 }
 window.openSwitchIdModal = openSwitchIdModal;
 
+/* a small pill on every page that shows which ID you are on */
+function idPill() {
+  if (!me || !me.user_id || !app) return;
+  const label = idKind(me);
+  const bar = app.querySelector(".tb");
+  if (bar) {
+    let p = $("#idpill");
+    if (!p) {
+      p = document.createElement("span");
+      p.id = "idpill";
+      p.style.cssText = "background:#fff;color:#17171b;border-radius:99px;padding:3px 10px;font-size:.72rem;font-weight:700;white-space:nowrap;flex-shrink:0";
+      bar.appendChild(p);
+    }
+    const t = label + " - " + me.user_id;
+    if (p.textContent !== t) p.textContent = t;
+  }
+  const sub = app.querySelector(".pt-sub");
+  if (sub) {
+    const t = "Member Portal - " + label + " - " + me.user_id;
+    if (sub.textContent !== t) sub.textContent = t;
+  }
+}
+new MutationObserver(idPill).observe(app, {childList: true, subtree: true});
+
 async function boot(session) {
   if (!session) { if (typeof welcomeView === "function") welcomeView(); return; }
   if (!window.__octo7Booting) {
@@ -111,7 +159,6 @@ async function boot(session) {
     try { await loadMe(); } finally { window.__octo7Booting = false; }
   }
   if (!me || !authUser) return;
-  /* after a reload, return to the ID that was active before */
   const saved = sessionStorage.getItem(ID_KEY);
   if (saved && saved !== me.member_code) await switchToId(saved, true);
   const p = getSavedPage();
