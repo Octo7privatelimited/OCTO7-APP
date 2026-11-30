@@ -144,10 +144,20 @@ function idPill() {
     const t = label + " - " + me.user_id;
     if (p.textContent !== t) p.textContent = t;
   }
-  const sub = app.querySelector(".pt-sub");
-  if (sub) {
-    const t = "Member Portal - " + label + " - " + me.user_id;
-    if (sub.textContent !== t) sub.textContent = t;
+  /* Member Portal header: only the member's name and, below it, the User ID */
+  const oldSub = app.querySelector(".pt-sub:not(#ptid)");
+  if (oldSub) oldSub.remove();
+  const nm = app.querySelector(".pt-name-wrap h1.nm");
+  if (nm) {
+    let idEl = $("#ptid");
+    if (!idEl) {
+      idEl = document.createElement("span");
+      idEl.id = "ptid";
+      idEl.className = "pt-sub";
+      idEl.style.cssText = "margin-top:3px;margin-bottom:0;font-weight:600;letter-spacing:.02em";
+      nm.after(idEl);
+    }
+    if (idEl.textContent !== me.user_id) idEl.textContent = me.user_id;
   }
 }
 new MutationObserver(idPill).observe(app, {childList: true, subtree: true});
