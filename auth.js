@@ -104,6 +104,12 @@ function regHtml(c) {
 }
 function regLogic(c) {
   const f = $("#rf"); let ctx = null;
+  /* removes the login made by a registration attempt that did not finish, so nothing is left behind */
+  const dropAttempt = async x => {
+    if (!x) return;
+    try { await x.tmp.rpc("cleanup_failed_signup"); } catch (_) {}
+    try { await x.tmp.auth.signOut(); } catch (_) {}
+  };
   $("#so").onclick = e => act(e.target, async () => {
     if (!f.reportValidity()) return;
     const d = Object.fromEntries(new FormData(f)), sp = fullId(d.sp), m = d.otpm, email = (d.email || "").trim(), mob = String(d.mobile).replace(/\D/g, "");
@@ -117,8 +123,8 @@ function regLogic(c) {
     if (st === "full") { toast("This email or mobile already has 3 IDs.", true); return; }
     if (st === "conflict") { toast("This email or mobile belongs to another member.", true); return; }
     if (st !== "new") { toast("This email or mobile number already has an ID.", true); return; }
-    /* remove any leftover of an earlier failed or abandoned attempt, so this email or mobile is free again */
-    if (ctx) { try { await ctx.tmp.rpc("cleanup_failed_signup"); await ctx.tmp.auth.signOut(); } catch (_) {} ctx = null; }
+    /* free this email or mobile from any earlier attempt that did not finish */
+    await dropAttempt(ctx); ctx = null;
     try { await sb.rpc("release_contact", {p_email: email, p_mobile: mob}); } catch (_) {}
     const tmp = supabase.createClient(SB_URL, SB_KEY, {auth: {persistSession: false, autoRefreshToken: false, detectSessionInUrl: false}});
     const cred = m === "email" ? {email} : {phone: "+91" + mob.slice(-10)}, side = c.mode === "slot" ? c.side : d.side;
@@ -127,7 +133,7 @@ function regLogic(c) {
     if (error) { toast(error.message, true); return; }
     if (!data.user || data.user.identities?.length === 0) { toast("This email or mobile number is already registered.", true); return; }
     if (data.session) {
-      try { await tmp.rpc("cleanup_failed_signup"); await tmp.auth.signOut(); } catch (_) {}
+      await dropAttempt({tmp});
       toast("OTP verification is switched off on the server. Please contact the company.", true); return;
     }
     ctx = {tmp, cred, m, side, sp, d, mob, email, parent};
@@ -139,10 +145,10 @@ function regLogic(c) {
     let r = await ctx.tmp.auth.verifyOtp({...ctx.cred, token, type: ctx.m === "email" ? "signup" : "sms"});
     if (r.error && ctx.m === "email") r = await ctx.tmp.auth.verifyOtp({...ctx.cred, token, type: "email"});
     if (r.error || !r.data.user) { toast("The OTP is wrong or has expired." + (r.error ? " (" + r.error.message + ")" : ""), true); return; }
-    /* register_member2 creates the Main ID and its Left and Right Child IDs in order; only an activated sponsor is allowed */
+    /* register_member creates the Main ID and its Left and Right Child IDs in order; only an activated sponsor is allowed */
     let reg;
     try {
-      reg = await ctx.tmp.rpc("register_member2", {
+      reg = await ctx.tmp.rpc("register_member", {
         p_name: ctx.d.name.trim(),
         p_mobile: ctx.mob,
         p_email: ctx.email || null,
@@ -154,12 +160,10 @@ function regLogic(c) {
       reg = {error: {message: ex && ex.message ? ex.message : "Network problem"}};
     }
     if (reg.error) {
-      /* registration failed: delete the new login so nothing is left behind and the email or mobile stays free */
-      try { await ctx.tmp.rpc("cleanup_failed_signup"); } catch (_) {}
-      try { await ctx.tmp.auth.signOut(); } catch (_) {}
-      ctx = null;
-      $("#ob").hidden = true;
-      toast("Registration failed: " + reg.error.message + ". Nothing was saved. Please try again.", true);
+      /* registration failed: delete the new login so the email or mobile stays free */
+      await dropAttempt(ctx); ctx = null;
+      $("#ob").hidden = true; f.otp.value = "";
+      toast("Registration failed: " + reg.error.message + ". Please check the details and try again.", true);
       return;
     }
     await c.done(reg.data, ctx);
@@ -241,4 +245,4 @@ async function activateView() {
   watchPending();
   page = "portal"; hist = [];
   render();
-                     }
+                                                      }
