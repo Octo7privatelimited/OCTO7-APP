@@ -86,16 +86,24 @@ function forgotView() {
   });
 }
 
-/* registration form: public page (mode public) and the menu or Genealogy (mode menu, with the list of vacant places) */
+/* registration form
+   mode "public": public Sign Up page, the sponsor ID is typed and the side is chosen under the sponsor
+   mode "slot": opened from a vacant place in Genealogy; the person registering (for example the leader) types any sponsor ID,
+   the placement ID is the tapped place (only the ID is shown) and the side is taken from that place */
 function regHtml(c) {
-  const menu = c.mode === "menu";
+  const slot = c.mode === "slot";
+  const sponsorField = slot
+    ? idField("sp", "Sponsor ID")
+    : idField("sp", "Sponsor ID", true, idRest(c.sponsor));
+  const placeField = slot
+    ? `<label>Placement ID<input name="pa" value="${esc(c.pre.parent)}" readonly></label><input type="hidden" name="side" value="${esc(c.pre.side)}">`
+    : `<label>Side under your sponsor<select name="side"><option value="L">Left</option><option value="R">Right</option></select></label>`;
   return `<form id="rf" class="card">
     <label>Full name<input name="name" required autocomplete="off"></label>
     <label>Mobile number<input name="mobile" inputmode="tel" required autocomplete="off"></label>
     <label>Email address (optional)<input name="email" type="email" autocomplete="off"></label>
-    ${idField("sp", "Sponsor ID", true, idRest(c.sponsor))}
-    ${menu ? `<label>Placement ID<select name="pa" id="pa">${c.slots.map(x => `<option value="${esc(x.code)}"${c.pre && c.pre.parent === x.code ? " selected" : ""}>${esc(x.code)}${x.name ? " - " + esc(x.name) : ""} (${[x.L ? "Left" : "", x.R ? "Right" : ""].filter(Boolean).join(" / ")} vacant)</option>`).join("")}</select></label>` : ""}
-    <label>${menu ? "Side" : "Side under your sponsor"}<select name="side"><option value="L">Left</option><option value="R">Right</option></select></label>
+    ${sponsorField}
+    ${placeField}
     ${pwf("pw", "New password", "new-password")}${pwf("pw2", "Confirm password", "new-password")}
     <label>Verification<select name="otpm"><option value="" disabled selected>Enter OTP</option><option value="email">Email OTP</option><option value="sms">SMS OTP</option></select></label>
     <button class="btn" type="button" id="so">Send OTP</button>
@@ -244,4 +252,4 @@ async function activateView() {
   watchPending();
   page = "portal"; hist = [];
   render();
-        }
+}
