@@ -1,17 +1,35 @@
 /* OCTO7 | team.js - genealogy tree and new member registration */
+let treeHist = [];     /* the tree tops viewed before the current one, most recent last */
+let treeNote = false;  /* true when Genealogy was opened from the New Member Registration tile */
+
+/* page entry points: the Genealogy tile and the New Member Registration tile both open Genealogy */
+async function treePage() { treeNote = false; await team(); }
+async function newregEntry() { treeNote = true; await team(); }
+
+/* show another member as the top of the tree and remember where we came from */
+function showTree(code) {
+  if (code !== treeRoot) treeHist.push(treeRoot);
+  if (code === me.member_code) treeHist = [];
+  treeRoot = code;
+  team();
+}
+
 async function team() {
   const T = await call(sb.rpc("get_my_team", {p_max_depth: 10})), by = {};
   T.forEach(r => by[r.member_code] = r);
   const kid = (c, sd) => T.find(r => r.parent_code === c && r.side === sd);
-  if (!by[treeRoot]) treeRoot = me.member_code;
+  if (!by[treeRoot]) { treeRoot = me.member_code; treeHist = []; }
+  const away = treeRoot !== me.member_code;
   const cell = (r, parent, sd, span) => r
     ? `<button class="nd" data-c="${esc(r.member_code)}" style="grid-column:span ${span}"><b>${esc((r.full_name || "").split(" ")[0] || "Member")}</b><span>${idStack(r.member_code)}</span><small>${r.status === "active" ? "Active" : "Pending"}</small></button>`
     : `<button class="nd vac" data-p="${esc(parent)}" data-s="${sd}" style="grid-column:span ${span}"><b>+</b><span>${sd === "L" ? "Left" : "Right"}</span><small>vacant</small></button>`;
   const l1 = ["L", "R"].map(sd => kid(treeRoot, sd));
   const l2 = l1.flatMap(p => ["L", "R"].map(sd => p ? cell(kid(p.member_code, sd), p.member_code, sd, 1) : '<div class="nd gap"></div>'));
   const r = by[treeRoot];
-  $("#v").innerHTML = `<form id="sf" class="card">${idField("sq", "Search User ID")}<button class="btn">Search</button></form>
-  <div class="card">${treeRoot !== me.member_code ? '<button class="link" id="up" style="padding-top:0">Up one level</button>' : ""}
+  $("#v").innerHTML = `${treeNote ? '<div class="card"><p class="note" style="margin:0">Tap a vacant place to register a new member.</p></div>' : ""}
+  <form id="sf" class="card">${idField("sq", "Search User ID")}<button class="btn">Search</button>
+  ${away ? '<div style="display:flex;gap:10px;margin-top:10px"><button class="btn" type="button" id="tprev" style="flex:1">Previous</button><button class="btn" type="button" id="thome" style="flex:1">Home Tree</button></div>' : ""}</form>
+  <div class="card">${away ? '<button class="link" id="up" style="padding-top:0">Up one level</button>' : ""}
   <div class="bt"><div class="nd root" style="grid-column:span 4"><b>${esc(r.full_name || "Member")}</b><span>${idStack(r.member_code)}</span></div>
   ${l1.map((p, i) => cell(p, treeRoot, i ? "R" : "L", 2)).join("")}${l2.join("")}</div></div>
   <p class="note">Tap a member to see their team. Tap a vacant place to register a new member there.</p>`;
@@ -20,13 +38,24 @@ async function team() {
     e.preventDefault();
     const code = String(fullId($("#sf").sq.value) || "").toUpperCase();
     if (!by[code]) { toast("This User ID is not in your team.", true); return; }
-    treeRoot = code; team();
+    showTree(code);
   };
-  if ($("#up")) $("#up").onclick = () => { treeRoot = r.parent_code; team(); };
-  $("#v").querySelectorAll("[data-c]").forEach(b => b.onclick = () => { treeRoot = b.dataset.c; team(); });
-  $("#v").querySelectorAll(".vac").forEach(b => b.onclick = () => { regPre = {parent: b.dataset.p, side: b.dataset.s}; go("newreg"); });
+  if (away) {
+    /* Previous: back to the tree top that was viewed just before; Home Tree: straight to the logged in ID */
+    $("#tprev").onclick = () => {
+      while (treeHist.length) {
+        const c = treeHist.pop();
+        if (by[c]) { showTree(c); return; }
+      }
+      showTree(me.member_code);
+    };
+    $("#thome").onclick = () => showTree(me.member_code);
+    $("#up").onclick = () => showTree(r.parent_code);
+  }
+  $("#v").querySelectorAll("[data-c]").forEach(b => b.onclick = () => showTree(b.dataset.c));
+  $("#v").querySelectorAll(".vac").forEach(b => b.onclick = () => { regPre = {parent: b.dataset.p, side: b.dataset.s}; go("reg"); });
 }
-/* registration opens only from a vacant place in Genealogy: the placement ID and side come from the tapped place;
+/* registration form: opens only from a vacant place in Genealogy; the placement ID and side come from the tapped place;
    the sponsor ID starts as the current ID but the person registering can change it to any sponsor ID */
 async function newreg() {
   const pre = regPre; regPre = null;
