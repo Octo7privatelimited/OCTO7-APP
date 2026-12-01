@@ -18,22 +18,23 @@ async function team() {
   $("#v").querySelectorAll("[data-c]").forEach(b => b.onclick = () => { treeRoot = b.dataset.c; team(); });
   $("#v").querySelectorAll(".vac").forEach(b => b.onclick = () => { regPre = {parent: b.dataset.p, side: b.dataset.s}; go("newreg"); });
 }
+/* one registration form for the menu and for the vacant places in Genealogy; a tapped vacant place is only preselected */
 async function newreg() {
   const pre = regPre; regPre = null;
-  let c;
-  if (pre) c = {mode: "slot", sponsor: me.member_code, parent: pre.parent, side: pre.side};
-  else {
-    const T = await call(sb.rpc("get_my_team", {p_max_depth: 10})), occ = {};
-    T.forEach(r => { if (r.parent_code) { occ[r.parent_code] = occ[r.parent_code] || {}; occ[r.parent_code][r.side] = 1; } });
-    const slots = T.map(r => ({code: r.member_code, name: r.full_name, L: !(occ[r.member_code] || {}).L, R: !(occ[r.member_code] || {}).R})).filter(x => x.L || x.R);
-    if (!slots.length) { $("#v").innerHTML = '<div class="card"><p class="mut">There are no vacant places in your team right now.</p></div>'; return; }
-    c = {mode: "menu", sponsor: me.member_code, slots};
-  }
+  const T = await call(sb.rpc("get_my_team", {p_max_depth: 10})), occ = {};
+  T.forEach(r => { if (r.parent_code) { occ[r.parent_code] = occ[r.parent_code] || {}; occ[r.parent_code][r.side] = 1; } });
+  const slots = T.map(r => ({code: r.member_code, name: r.full_name, L: !(occ[r.member_code] || {}).L, R: !(occ[r.member_code] || {}).R})).filter(x => x.L || x.R);
+  if (!slots.length) { $("#v").innerHTML = '<div class="card"><p class="mut">There are no vacant places in your team right now.</p></div>'; return; }
+  const c = {mode: "menu", sponsor: me.member_code, slots, pre};
   $("#v").innerHTML = regHtml(c);
-  if (c.mode === "menu") {
-    const fill = () => { const x = c.slots.find(y => y.code === $("#pa").value) || {}; $("select[name=side]").innerHTML = [["L", "Left"], ["R", "Right"]].filter(([k]) => x[k]).map(([k, l]) => `<option value="${k}">${l}</option>`).join(""); };
-    $("#pa").onchange = fill; fill();
-  }
+  const side = $("select[name=side]");
+  const fill = want => {
+    const x = c.slots.find(y => y.code === $("#pa").value) || {};
+    const keep = want || side.value;
+    side.innerHTML = [["L", "Left"], ["R", "Right"]].filter(([k]) => x[k]).map(([k, l]) => `<option value="${k}"${k === keep ? " selected" : ""}>${l}</option>`).join("");
+  };
+  $("#pa").onchange = () => fill();
+  fill(pre && pre.parent === $("#pa").value ? pre.side : null);
   regLogic({...c, done: async (code, ctx) => {
     await ctx.tmp.auth.signOut();
     $("#rf").outerHTML = okCard(code, "Ask the member to log in with this ID and password. To start, the member needs an activation pin from the company.");
