@@ -47,6 +47,14 @@ let _ptUser = null;
 if (typeof sb !== "undefined" && sb && sb.auth && sb.auth.onAuthStateChange) {
   sb.auth.onAuthStateChange(ev => { if (ev === "SIGNED_OUT") _ptUser = null; });
 }
+/* shrink the name so it always fits on one line next to the Menu button */
+function fitPortalName(box) {
+  const h = box && $("h1.nm", box);
+  if (!h) return;
+  h.style.fontSize = "";
+  let fs = parseFloat(getComputedStyle(h).fontSize);
+  while (h.scrollWidth > h.clientWidth + 1 && fs > 10) { fs -= 0.5; h.style.fontSize = fs + "px"; }
+}
 async function portal() {
   const cur = activeMe();
   const who = String(cur.member_code || cur.user_id || cur.id || "");
@@ -68,13 +76,14 @@ async function portal() {
     </div>
   </div>`;
   $("#mn").onclick = () => go("menu");
-  if (settled) return;
+  if (settled) { fitPortalName($("#ptBox")); return; }
 
   const box = $("#ptBox"), logo = $(".plogo", box), nameWrap = $(".pt-name-wrap", box);
   const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (!box || !logo || !nameWrap || reduced) {
     if (box) { box.classList.remove("entering"); box.classList.add("settled"); }
     _ptUser = who;
+    fitPortalName(box);
     return;
   }
 
@@ -89,6 +98,7 @@ async function portal() {
 
     // LAST: switch to the header layout
     box.classList.add("settled");
+    fitPortalName(box);
     _ptUser = who;
     const logoLast = logo.getBoundingClientRect(), nameLast = nameWrap.getBoundingClientRect();
     const dxL = (logoFirst.left + logoFirst.width / 2) - (logoLast.left + logoLast.width / 2);
