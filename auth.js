@@ -112,17 +112,24 @@ function regLogic(c) {
     if (m === "email" && !email) { toast("Enter an email address to get an email OTP.", true); return; }
     if (mob.length < 10) { toast("Enter a valid mobile number.", true); return; }
     if (!(await call(sb.rpc("check_sponsor", {p_code: sp})))) { toast("Sponsor ID not found. Check it or contact the company.", true); return; }
+    /* only members whose registration fully succeeded count as already registered */
     const st = await call(sb.rpc("contact_status", {p_email: email, p_mobile: mob}));
     if (st === "full") { toast("This email or mobile already has 3 IDs.", true); return; }
     if (st === "conflict") { toast("This email or mobile belongs to another member.", true); return; }
     if (st !== "new") { toast("This email or mobile number already has an ID.", true); return; }
+    /* remove any leftover of an earlier failed or abandoned attempt, so this email or mobile is free again */
+    if (ctx) { try { await ctx.tmp.rpc("cleanup_failed_signup"); await ctx.tmp.auth.signOut(); } catch (_) {} ctx = null; }
+    try { await sb.rpc("release_contact", {p_email: email, p_mobile: mob}); } catch (_) {}
     const tmp = supabase.createClient(SB_URL, SB_KEY, {auth: {persistSession: false, autoRefreshToken: false, detectSessionInUrl: false}});
     const cred = m === "email" ? {email} : {phone: "+91" + mob.slice(-10)}, side = c.mode === "slot" ? c.side : d.side;
     const parent = c.mode === "public" ? null : (c.mode === "slot" ? c.parent : fullId(d.pa));
     const {data, error} = await tmp.auth.signUp({...cred, password: d.pw, options: {data: {full_name: d.name.trim(), mobile: mob}}});
     if (error) { toast(error.message, true); return; }
     if (!data.user || data.user.identities?.length === 0) { toast("This email or mobile number is already registered.", true); return; }
-    if (data.session) { toast("OTP verification is switched off on the server. Please contact the company.", true); return; }
+    if (data.session) {
+      try { await tmp.rpc("cleanup_failed_signup"); await tmp.auth.signOut(); } catch (_) {}
+      toast("OTP verification is switched off on the server. Please contact the company.", true); return;
+    }
     ctx = {tmp, cred, m, side, sp, d, mob, email, parent};
     $("#ob").hidden = false; toast(m === "email" ? "OTP sent to the email address." : "OTP sent by SMS.");
   });
@@ -133,15 +140,28 @@ function regLogic(c) {
     if (r.error && ctx.m === "email") r = await ctx.tmp.auth.verifyOtp({...ctx.cred, token, type: "email"});
     if (r.error || !r.data.user) { toast("The OTP is wrong or has expired." + (r.error ? " (" + r.error.message + ")" : ""), true); return; }
     /* register_member2 creates the Main ID and its Left and Right Child IDs in order; only an activated sponsor is allowed */
-    const reg = await ctx.tmp.rpc("register_member2", {
-      p_name: ctx.d.name.trim(),
-      p_mobile: ctx.mob,
-      p_email: ctx.email || null,
-      p_sponsor: ctx.sp,
-      p_parent: ctx.parent,
-      p_position: ctx.side
-    });
-    if (reg.error) { toast("OTP verified, but registration failed: " + reg.error.message, true); return; }
+    let reg;
+    try {
+      reg = await ctx.tmp.rpc("register_member2", {
+        p_name: ctx.d.name.trim(),
+        p_mobile: ctx.mob,
+        p_email: ctx.email || null,
+        p_sponsor: ctx.sp,
+        p_parent: ctx.parent,
+        p_position: ctx.side
+      });
+    } catch (ex) {
+      reg = {error: {message: ex && ex.message ? ex.message : "Network problem"}};
+    }
+    if (reg.error) {
+      /* registration failed: delete the new login so nothing is left behind and the email or mobile stays free */
+      try { await ctx.tmp.rpc("cleanup_failed_signup"); } catch (_) {}
+      try { await ctx.tmp.auth.signOut(); } catch (_) {}
+      ctx = null;
+      $("#ob").hidden = true;
+      toast("Registration failed: " + reg.error.message + ". Nothing was saved. Please try again.", true);
+      return;
+    }
     await c.done(reg.data, ctx);
   });
 }
@@ -221,4 +241,4 @@ async function activateView() {
   watchPending();
   page = "portal"; hist = [];
   render();
-}
+                     }
