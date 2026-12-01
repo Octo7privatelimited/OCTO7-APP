@@ -76,6 +76,10 @@ async function loadActiveProfileRow() {
   }
 
   const merged = Object.assign({}, cur || {}, profRow || {}, row || {});
+  if (row) {
+    merged.member_code = row.user_id;
+    merged.status = row.status !== "Active" ? String(row.status).toLowerCase() : (row.is_activated ? "active" : "pending");
+  }
   syncActiveMe(merged);
   return merged;
 }
@@ -161,7 +165,7 @@ async function profile() {
 
   if (isChild) {
     let sp = null;
-    try { sp = ((await sb.rpc("get_my_sponsor")).data || [])[0] || null; } catch (_) {}
+    try { sp = ((await sb.rpc("get_sponsor_of", {p_code: String(cur.member_code || cur.user_id || "")})).data || [])[0] || null; } catch (_) {}
     const sponsorCode = pick(sp, ["member_code", "user_id"]) || pick(cur, ["sponsor_id"]);
     const sponsorName = pick(sp, ["full_name", "name"]) || pick(cur, ["sponsor_name"]);
     const joiningDate = fmt(cur.created_at);
@@ -273,7 +277,7 @@ function openVerifyModal(type) {
 async function pdetails() {
   const cur = await loadActiveProfileRow();
   let sp = null;
-  try { sp = ((await sb.rpc("get_my_sponsor")).data || [])[0] || null; } catch (_) {}
+  try { sp = ((await sb.rpc("get_sponsor_of", {p_code: String(cur.member_code || cur.user_id || "")})).data || [])[0] || null; } catch (_) {}
   const isChild = cur.id_type === "child";
 
   const memberCode = pick(cur, ["member_code", "user_id"]);
@@ -308,7 +312,7 @@ async function pdetails() {
   const nomineeMobile = pick(cur, ["nominee_mobile", "nominee_phone", "nominee_mobile_number"]);
   const nomineeEmail = pick(cur, ["nominee_email", "nominee_email_id"]);
   const nomineeAddr = pick(cur, ["nominee_address", "nominee_complete_address"]);
-  const statusVal = cur.status || "Active";
+  const statusVal = ({active: "Active", pending: "Not activated"})[String(cur.status || "active").toLowerCase()] || cur.status || "Active";
 
   $("#v").innerHTML = `
   <h3 class="sec">Personal Information</h3>
