@@ -86,17 +86,16 @@ function forgotView() {
   });
 }
 
-/* registration form, used by the public page, the menu and the vacant places in Genealogy */
+/* registration form: public page (mode public) and the menu or Genealogy (mode menu, with the list of vacant places) */
 function regHtml(c) {
-  const slot = c.mode === "slot";
+  const menu = c.mode === "menu";
   return `<form id="rf" class="card">
     <label>Full name<input name="name" required autocomplete="off"></label>
     <label>Mobile number<input name="mobile" inputmode="tel" required autocomplete="off"></label>
     <label>Email address (optional)<input name="email" type="email" autocomplete="off"></label>
     ${idField("sp", "Sponsor ID", true, idRest(c.sponsor))}
-    ${c.mode === "menu" ? `<label>Placement ID<select name="pa" id="pa">${c.slots.map(x => `<option value="${esc(x.code)}">${esc(x.code)}${x.name ? " - " + esc(x.name) : ""}</option>`).join("")}</select></label>` : ""}
-    ${slot ? `<label>Placement ID<div class="idf"><span>OCTO7</span><input value="${esc(idRest(c.parent))}" readonly></div></label><p class="note" style="margin:-6px 0 12px">The new member is placed on the ${c.side === "R" ? "right" : "left"} under this ID.</p>`
-      : `<label>${c.mode === "menu" ? "Side" : "Side under your sponsor"}<select name="side"><option value="L">Left</option><option value="R">Right</option></select></label>`}
+    ${menu ? `<label>Placement ID<select name="pa" id="pa">${c.slots.map(x => `<option value="${esc(x.code)}"${c.pre && c.pre.parent === x.code ? " selected" : ""}>${esc(x.code)}${x.name ? " - " + esc(x.name) : ""} (${[x.L ? "Left" : "", x.R ? "Right" : ""].filter(Boolean).join(" / ")} vacant)</option>`).join("")}</select></label>` : ""}
+    <label>${menu ? "Side" : "Side under your sponsor"}<select name="side"><option value="L">Left</option><option value="R">Right</option></select></label>
     ${pwf("pw", "New password", "new-password")}${pwf("pw2", "Confirm password", "new-password")}
     <label>Verification<select name="otpm"><option value="" disabled selected>Enter OTP</option><option value="email">Email OTP</option><option value="sms">SMS OTP</option></select></label>
     <button class="btn" type="button" id="so">Send OTP</button>
@@ -127,8 +126,8 @@ function regLogic(c) {
     await dropAttempt(ctx); ctx = null;
     try { await sb.rpc("release_contact", {p_email: email, p_mobile: mob}); } catch (_) {}
     const tmp = supabase.createClient(SB_URL, SB_KEY, {auth: {persistSession: false, autoRefreshToken: false, detectSessionInUrl: false}});
-    const cred = m === "email" ? {email} : {phone: "+91" + mob.slice(-10)}, side = c.mode === "slot" ? c.side : d.side;
-    const parent = c.mode === "public" ? null : (c.mode === "slot" ? c.parent : fullId(d.pa));
+    const cred = m === "email" ? {email} : {phone: "+91" + mob.slice(-10)}, side = d.side;
+    const parent = c.mode === "public" ? null : fullId(d.pa);
     const {data, error} = await tmp.auth.signUp({...cred, password: d.pw, options: {data: {full_name: d.name.trim(), mobile: mob}}});
     if (error) { toast(error.message, true); return; }
     if (!data.user || data.user.identities?.length === 0) { toast("This email or mobile number is already registered.", true); return; }
@@ -245,4 +244,4 @@ async function activateView() {
   watchPending();
   page = "portal"; hist = [];
   render();
-                                                      }
+        }
