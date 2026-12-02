@@ -59,4 +59,7 @@ async function loadSettings() {
 const RANKS = ["No rank", "Bronze", "Silver", "Gold", "Platinum", "Sapphire", "Emerald", "Diamond"];
 const STATUS = {Pending: "Waiting for confirmation", Confirmed: "Confirmed", Cancelled: "Cancelled"};
 const KIND = {binary_income: "Binary income", commission_first_purchase: "First purchase income", commission_repurchase: "Repurchase income",
-  withdrawal: "Withdrawal", withdrawal_refund: "Withdrawal refund", transfer_in: "Transfer in", transfer_out: "Transfer out"};
+  withdrawal: "Withdrawal", withdrawal_refund: "Withdrawal refund", transfer_in: "Transfer in", transfer_out: "Transfer out",
+  income_transfer: "Transferred to Main Wallet"};
+/* the regular income wallets: [income type used in wallet_ledger and income_wallets, label] */
+const INCOME_WALLETS = [["binary_income", "Binary Income"], ["commission_first_purchase", "First Purchase Income"], ["commission_repurchase", "Repurchase Income"]];
