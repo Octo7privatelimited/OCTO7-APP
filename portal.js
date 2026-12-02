@@ -238,10 +238,16 @@ async function notes() {
   const n = await call(sb.from("notifications").select("*").or(`user_id.eq.${cur.member_code},user_id.is.null`).order("created_at", {ascending: false}).limit(50));
   $("#v").innerHTML = `<div class="card">${n.map(x => `<div class="row"><div><b>${esc(x.title)}</b><br><span class="note">${esc(x.body)}</span></div><span class="note">${day(x.created_at)}</span></div>`).join("") || '<p class="mut">Nothing new yet.</p>'}</div>`;
 }
+/* the coupon that activated this ID: only its image is shown, never the pin */
+const COUPON_IMG = {Redeem: "coupon-redeem.webp", Discount: "coupon-discount.webp"};
 async function coupons() {
   const cur = activeMe();
-  const c = await call(sb.from("member_coupons").select("*").eq("user_id", cur.member_code).order("used_at", {ascending: false}).limit(100));
-  $("#v").innerHTML = `<div class="card">${c.map(x => `<div class="row"><span><b>${esc(x.pin)}</b><br><span class="note">${inr(x.value)}, ${day(x.used_at)}</span></span><span class="tag">Used</span></div>`).join("") || '<p class="mut">Pins you have used appear here.</p>'}</div>`;
+  const c = await call(sb.from("member_coupons").select("*").eq("user_id", cur.member_code).order("used_at", {ascending: false}).limit(1));
+  const x = c[0], src = x ? COUPON_IMG[x.coupon_type] : null;
+  $("#v").innerHTML = `<div class="card">${src
+    ? `<img src="${src}" alt="${esc(x.coupon_type)} coupon" style="display:block;width:100%;height:auto;border-radius:12px">`
+    : x ? '<p class="mut">This ID was activated with a coupon.</p>'
+      : '<p class="mut">Your coupon appears here after your ID is activated.</p>'}</div>`;
 }
 function help() {
   const ph = cfg.help_phone, em = cfg.help_email, hr = cfg.help_hours;
@@ -270,6 +276,7 @@ async function home() {
     sb.rpc("my_direct_count")]);
   const L = +(b.data?.left_bv || 0), R = +(b.data?.right_bv || 0);
   $("#v").innerHTML = `<section class="hero"><p>Wallet balance</p><div class="bal">${inr(w.data?.wallet_balance)}</div></section>
+  <section class="card"><button class="btn" id="wdb" type="button">Withdraw</button></section>
   <section class="card"><h2>Your two legs</h2>
     <div class="bar"><i style="flex:${L || 0.0001}"></i><i class="r" style="flex:${R || 0.0001}"></i></div>
     <div class="lr"><span>Left ${L} BV</span><span>Right ${R} BV</span></div>
@@ -278,4 +285,5 @@ async function home() {
     <div class="row"><span>Direct associates</span><b>${dc.data ?? 0}</b></div>
     <div class="row"><span>Rank</span><b>${esc(RANKS[w.data?.rank_level || 0])}</b></div></section>
   <section class="card"><h2>Notifications</h2>${(n.data || []).map(x => `<div class="row"><div><b>${esc(x.title)}</b><br><span class="note">${esc(x.body)}</span></div><span class="note">${day(x.created_at)}</span></div>`).join("") || '<p class="mut">Nothing new. Updates about orders, pins and payouts appear here.</p>'}</section>`;
+  $("#wdb").onclick = () => go("wallet");
 }
