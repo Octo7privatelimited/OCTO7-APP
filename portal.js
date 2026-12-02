@@ -304,7 +304,6 @@ async function home() {
     sb.rpc("my_direct_count")]);
   const L = +(b.data?.left_bv || 0), R = +(b.data?.right_bv || 0);
   $("#v").innerHTML = `<section class="hero"><p>Wallet balance</p><div class="bal">${inr(w.data?.wallet_balance)}</div></section>
-  <section class="card"><button class="btn" id="wdb" type="button">Withdraw</button></section>
   <section class="card"><h2>Your two legs</h2>
     <div class="bar"><i style="flex:${L || 0.0001}"></i><i class="r" style="flex:${R || 0.0001}"></i></div>
     <div class="lr"><span>Left ${L} BV</span><span>Right ${R} BV</span></div>
@@ -313,5 +312,4 @@ async function home() {
     <div class="row"><span>Direct associates</span><b>${dc.data ?? 0}</b></div>
     <div class="row"><span>Rank</span><b>${esc(RANKS[w.data?.rank_level || 0])}</b></div></section>
   <section class="card"><h2>Notifications</h2>${(n.data || []).map(x => `<div class="row"><div><b>${esc(x.title)}</b><br><span class="note">${esc(x.body)}</span></div><span class="note">${day(x.created_at)}</span></div>`).join("") || '<p class="mut">Nothing new. Updates about orders, pins and payouts appear here.</p>'}</section>`;
-  $("#wdb").onclick = () => go("wallet");
 }
