@@ -18,6 +18,7 @@ async function mmap(ids) {
   return Object.fromEntries((data || []).map(m => [m.user_id, m]));
 }
 const mc = (m, id) => m ? `${esc(m.user_id)} ${esc(m.full_name || "")}` : esc(id || "");
+const ctype = x => x.coupon_type ? `${esc(x.coupon_type)}, ` : "";
 const btns = (id, list) => list.map(([a, l]) => `<button class="btn" data-id="${id}" data-a="${a}">${l}</button>`).join("");
 function bindAct(reload, run) {
   $("#v").querySelectorAll("[data-a]").forEach(b => b.onclick = () => act(b, async () => {
@@ -41,19 +42,20 @@ async function cpd() {
   const p = await call(sb.from("coupon_pins").select("*").order("created_at", {ascending: false}).limit(1000));
   const M = await mmap(p.map(x => x.used_by));
   $("#v").innerHTML = `<div class="card"><h2>Pin overview</h2><div class="row"><span>Pins created</span><b>${p.length}</b></div><div class="row"><span>Unused</span><b>${p.filter(x => x.status === "Unused").length}</b></div><div class="row"><span>Used</span><b>${p.filter(x => x.status === "Used").length}</b></div></div>
-  <div class="card"><h2>Recently used</h2>${p.filter(x => x.used_by).slice(0, 10).map(x => `<div class="row"><span>${mc(M[x.used_by], x.used_by)}<br><span class="note">${esc(x.pin)}, ${inr(x.value)}</span></span><span class="note">${x.used_at ? day(x.used_at) : ""}</span></div>`).join("") || '<p class="mut">No pin has been used yet.</p>'}</div>`;
+  <div class="card"><h2>Recently used</h2>${p.filter(x => x.used_by).slice(0, 10).map(x => `<div class="row"><span>${mc(M[x.used_by], x.used_by)}<br><span class="note">${esc(x.pin)}, ${ctype(x)}${inr(x.value)}</span></span><span class="note">${x.used_at ? day(x.used_at) : ""}</span></div>`).join("") || '<p class="mut">No pin has been used yet.</p>'}</div>`;
 }
 async function cpg() {
   adm();
   $("#v").innerHTML = `<form id="gf" class="card"><h2>Generate pins</h2>
   <label>Number of pins<input name="n" type="number" min="1" max="100" value="1" inputmode="numeric" required></label>
+  <label>Coupon type<select name="t" required><option value="">Choose type</option><option value="Redeem">Redeem coupon</option><option value="Discount">Discount coupon</option></select></label>
   <label>Pin value (₹) = first purchase amount<input name="v" type="number" min="1" step="1" inputmode="decimal" required></label>
   <button class="btn">Generate pins</button></form><div id="out"></div>`;
   $("#gf").onsubmit = e => {
     e.preventDefault(); const f = new FormData(e.target);
     act($(".btn"), async () => {
-      const pins = await call(sb.rpc("create_coupon_pins", {p_count: +f.get("n"), p_value: +f.get("v")}));
-      $("#out").innerHTML = `<div class="card"><h2>New pins (${pins.length})</h2><p class="note">Give each pin to a member. Copy them now.</p>${pins.map(x => `<div class="row"><b>${esc(x)}</b><span class="note">${inr(f.get("v"))}</span></div>`).join("")}</div>`;
+      const pins = await call(sb.rpc("create_coupon_pins", {p_count: +f.get("n"), p_value: +f.get("v"), p_type: f.get("t")}));
+      $("#out").innerHTML = `<div class="card"><h2>New pins (${pins.length})</h2><p class="note">Give each pin to a member. Copy them now.</p>${pins.map(x => `<div class="row"><b>${esc(x)}</b><span class="note">${esc(f.get("t"))}, ${inr(f.get("v"))}</span></div>`).join("")}</div>`;
       toast("Pins generated.");
     });
   };
@@ -62,7 +64,7 @@ async function cph() {
   adm();
   const p = await call(sb.from("coupon_pins").select("*").order("created_at", {ascending: false}).limit(200));
   const M = await mmap(p.map(x => x.used_by));
-  $("#v").innerHTML = `<div class="card">${p.map(x => `<div class="row"><span><b>${esc(x.pin)}</b><br><span class="note">${inr(x.value)}, ${day(x.created_at)}${x.used_by ? ", used by " + mc(M[x.used_by], x.used_by) : ""}</span></span><span class="tag">${x.status}</span></div>`).join("") || '<p class="mut">No pins have been created yet.</p>'}</div>`;
+  $("#v").innerHTML = `<div class="card">${p.map(x => `<div class="row"><span><b>${esc(x.pin)}</b><br><span class="note">${ctype(x)}${inr(x.value)}, ${day(x.created_at)}${x.used_by ? ", used by " + mc(M[x.used_by], x.used_by) : ""}</span></span><span class="tag">${x.status}</span></div>`).join("") || '<p class="mut">No pins have been created yet.</p>'}</div>`;
 }
 
 /* ---- withdrawals, orders, KYC ---- */
