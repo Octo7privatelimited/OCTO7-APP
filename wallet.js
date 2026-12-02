@@ -14,13 +14,6 @@ async function wallet() {
 
   const bal = Object.fromEntries((iw || []).map(r => [r.income_type, +r.balance]));
 
-  const incomeCards = INCOME_WALLETS.map(([t, label]) => {
-    const b = bal[t] || 0, ok = b >= minT;
-    return `<div class="card"><div class="row" style="border:0"><span><b>${esc(label)}</b></span><b>${inr(b)}</b></div>
-      <button class="btn" data-t="${t}"${ok ? "" : " disabled"}>Transfer to Main Wallet</button>
-      ${ok ? "" : `<p class="note" style="margin-top:8px">Minimum ${inr(minT)} required to transfer</p>`}</div>`;
-  }).join("");
-
   const history = [
     ...(tx || []).map(x => ({at: x.created_at, label: x.note || "Transferred to Main Wallet", amt: +x.amount, tag: "Done"})),
     ...(wd || []).map(x => ({at: x.created_at, label: "Withdrawal request", amt: +x.amount, tag: x.status}))]
@@ -36,8 +29,10 @@ async function wallet() {
     <p class="note" id="pv">Admin charge ${pct}% and TDS as per the income tax rules are deducted. KYC must be approved.</p>
     <button class="btn">Withdraw</button></form>`}
   <button class="btn" id="pd">Payout Details</button>
-  <h2>Regular Income Wallets</h2>${incomeCards}
-  <h2>Recent Transactions</h2><div class="card">${history.map(x => `<div class="row"><span>${esc(x.label)}<br><span class="note">${day(x.at)}</span></span><span class="tag">${esc(x.tag)}</span><b>${inr(x.amt)}</b></div>`).join("") || '<p class="mut">Your transfers and withdrawal requests will be listed here.</p>'}</div>`;
+  ${incomeCard(bal, minT, true)}
+  ${lifestyleCard(true)}
+  ${royaltyCard()}
+  <h2 style="margin-top:22px">Recent Transactions</h2><div class="card">${history.map(x => `<div class="row"><span>${esc(x.label)}<br><span class="note">${day(x.at)}</span></span><span class="tag">${esc(x.tag)}</span><b>${inr(x.amt)}</b></div>`).join("") || '<p class="mut">Your transfers and withdrawal requests will be listed here.</p>'}</div>`;
 
   $("#pd").onclick = () => go("payouts");
 
@@ -48,6 +43,9 @@ async function wallet() {
     toast("Transferred to Main Wallet.");
     await wallet();
   }));
+
+  /* lifestyle fund claims are not connected to the database yet */
+  $("#v").querySelectorAll("[data-claim]").forEach(b => b.onclick = () => toast("Claim will be available soon."));
 
   if (isChild) {
     $("#tf").onsubmit = e => {
