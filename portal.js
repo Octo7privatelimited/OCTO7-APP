@@ -238,16 +238,44 @@ async function notes() {
   const n = await call(sb.from("notifications").select("*").or(`user_id.eq.${cur.member_code},user_id.is.null`).order("created_at", {ascending: false}).limit(50));
   $("#v").innerHTML = `<div class="card">${n.map(x => `<div class="row"><div><b>${esc(x.title)}</b><br><span class="note">${esc(x.body)}</span></div><span class="note">${day(x.created_at)}</span></div>`).join("") || '<p class="mut">Nothing new yet.</p>'}</div>`;
 }
-/* the coupon that activated this ID: only its image is shown, never the pin */
+/* coupons: pin numbers are never shown, only R***** (Redeem) or D***** (Discount) */
 const COUPON_IMG = {Redeem: "coupon-redeem.webp", Discount: "coupon-discount.webp"};
+const couponImg = t => COUPON_IMG[t] ? `<img src="${COUPON_IMG[t]}" alt="${esc(t)} coupon" style="display:block;width:100%;height:auto">` : "";
+const couponMask = t => `${String(t || "?")[0]}*****`;
 async function coupons() {
   const cur = activeMe();
-  const c = await call(sb.from("member_coupons").select("*").eq("user_id", cur.member_code).order("used_at", {ascending: false}).limit(1));
-  const x = c[0], src = x ? COUPON_IMG[x.coupon_type] : null;
-  $("#v").innerHTML = `<div class="card">${src
-    ? `<img src="${src}" alt="${esc(x.coupon_type)} coupon" style="display:block;width:100%;height:auto;border-radius:12px">`
-    : x ? '<p class="mut">This ID was activated with a coupon.</p>'
-      : '<p class="mut">Your coupon appears here after your ID is activated.</p>'}</div>`;
+  const [c, stock] = await Promise.all([
+    call(sb.from("member_coupons").select("*").eq("user_id", cur.member_code).order("used_at", {ascending: false}).limit(1)),
+    call(sb.rpc("my_coupon_stock"))]);
+  const used = c[0], qty = stock.reduce((n, x) => n + x.out_qty, 0);
+  let h = "";
+  if (!used) {
+    h = stock.map(x => `<div class="card"><div class="row" style="border:0"><span><b>${esc(cur.member_code)}</b><br><span class="note">${couponMask(x.out_type)}${x.out_qty > 1 ? " x " + x.out_qty : ""}</span></span><button class="btn" data-t="${esc(x.out_type)}">Activate</button></div></div>`).join("")
+      || '<div class="card"><p class="mut">Your coupon appears here after the company transfers it to your ID.</p></div>';
+  } else {
+    h = `<div class="card">${couponImg(used.coupon_type) || '<p class="mut">This ID was activated with a coupon.</p>'}</div>`;
+    if (qty) h += `<div class="card"><h2>Coupons you can transfer</h2>${stock.map(x => `<div class="row"><span>${couponMask(x.out_type)}</span><b>${x.out_qty}</b></div>`).join("")}</div>
+    <form id="tf" class="card">
+      <label>Member User ID<input name="u" autocapitalize="characters" autocomplete="off" required></label>
+      <label>Discount coupon quantity<input name="d" type="number" min="0" value="0" inputmode="numeric" required></label>
+      <label>Redeem coupon quantity<input name="r" type="number" min="0" value="0" inputmode="numeric" required></label>
+      <button class="btn">Transfer coupons</button></form>`;
+  }
+  $("#v").innerHTML = h;
+  $("#v").querySelectorAll("[data-t]").forEach(b => b.onclick = () => act(b, async () => {
+    await call(sb.rpc("activate_with_coupon", {p_type: b.dataset.t}));
+    toast("Your ID is now active.");
+    await switchToId(cur.member_code, true);
+    go("coupons", false);
+  }));
+  if ($("#tf")) $("#tf").onsubmit = e => {
+    e.preventDefault(); const f = new FormData(e.target);
+    act($("#tf .btn"), async () => {
+      await call(sb.rpc("transfer_pins", {p_user: String(f.get("u")).trim().toUpperCase(), p_discount_qty: +f.get("d"), p_redeem_qty: +f.get("r")}));
+      toast("Coupons transferred.");
+      await coupons();
+    });
+  };
 }
 function help() {
   const ph = cfg.help_phone, em = cfg.help_email, hr = cfg.help_hours;
