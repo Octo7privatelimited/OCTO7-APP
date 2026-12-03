@@ -297,18 +297,19 @@ function password() {
 }
 async function home() {
   const cur = activeMe();
-  const [w, b, n, dc, iw] = await Promise.all([
+  const [w, b, n, dc, iw, lf] = await Promise.all([
     sb.from("members").select("wallet_balance,rank_level").eq("user_id", cur.member_code).maybeSingle(),
     sb.from("binary_state").select("*").eq("user_id", cur.member_code).maybeSingle(),
     sb.from("notifications").select("*").or(`user_id.eq.${cur.member_code},user_id.is.null`).order("created_at", {ascending: false}).limit(5),
     sb.rpc("my_direct_count"),
-    sb.rpc("my_income_wallets", {p_user: cur.member_code})]);
+    sb.rpc("my_income_wallets", {p_user: cur.member_code}),
+    myLifestyle(cur.member_code)]);
   const L = +(b.data?.left_bv || 0), R = +(b.data?.right_bv || 0);
   const incBal = Object.fromEntries((iw.data || []).map(r => [r.income_type, +r.balance]));
   $("#v").innerHTML = `<section class="hero"><p>Wallet balance</p><div class="bal">${inr(w.data?.wallet_balance)}</div></section>
   ${incomeCard(incBal, 0, false)}
-  ${lifestyleCard(false)}
-  ${royaltyCard()}
+  ${lifestyleCard(lf, false)}
+  ${royaltyCard(incBal, 0, false)}
   <div style="height:18px"></div>
   <section class="card"><h2>Your two legs</h2>
     <div class="bar"><i style="flex:${L || 0.0001}"></i><i class="r" style="flex:${R || 0.0001}"></i></div>
