@@ -6,11 +6,12 @@ async function wallet() {
   const min = +cfg.min_withdraw || 0, pct = +cfg.admin_charge_percent || 0, tds = +cfg.tds_percent || 0;
   const minT = +cfg.min_income_transfer || 500;
 
-  const [w, iw, wd, tx] = await Promise.all([
+  const [w, iw, wd, tx, lf] = await Promise.all([
     call(sb.from("members").select("wallet_balance").eq("user_id", code).maybeSingle()),
     call(sb.rpc("my_income_wallets", {p_user: code})),
     call(sb.from("withdrawals").select("*").eq("user_id", code).order("created_at", {ascending: false}).limit(10)),
-    call(sb.from("wallet_ledger").select("*").eq("user_id", code).eq("type", "income_transfer").order("created_at", {ascending: false}).limit(10))]);
+    call(sb.from("wallet_ledger").select("*").eq("user_id", code).in("type", ["income_transfer", "lifestyle_claim"]).order("created_at", {ascending: false}).limit(10)),
+    myLifestyle(code)]);
 
   const bal = Object.fromEntries((iw || []).map(r => [r.income_type, +r.balance]));
 
@@ -30,22 +31,27 @@ async function wallet() {
     <button class="btn">Withdraw</button></form>`}
   <button class="btn" id="pd">Payout Details</button>
   ${incomeCard(bal, minT, true)}
-  ${lifestyleCard(true)}
-  ${royaltyCard()}
+  ${lifestyleCard(lf, true)}
+  ${royaltyCard(bal, minT, true)}
   <h2 style="margin-top:22px">Recent Transactions</h2><div class="card">${history.map(x => `<div class="row"><span>${esc(x.label)}<br><span class="note">${day(x.at)}</span></span><span class="tag">${esc(x.tag)}</span><b>${inr(x.amt)}</b></div>`).join("") || '<p class="mut">Your transfers and withdrawal requests will be listed here.</p>'}</div>`;
 
   $("#pd").onclick = () => go("payouts");
 
   $("#v").querySelectorAll("[data-t]").forEach(b => b.onclick = () => act(b, async () => {
-    const t = b.dataset.t, amt = bal[t] || 0, label = (INCOME_WALLETS.find(x => x[0] === t) || [t, t])[1];
+    const t = b.dataset.t, amt = bal[t] || 0, label = INCOME_LABEL[t] || t;
     if (!confirm(`Transfer ${inr(amt)} from ${label} to Main Wallet?`)) return;
     await call(sb.rpc("transfer_income_to_main_wallet", {p_user: code, p_income_type: t, p_amount: amt}));
     toast("Transferred to Main Wallet.");
     await wallet();
   }));
 
-  /* lifestyle fund claims are not connected to the database yet */
-  $("#v").querySelectorAll("[data-claim]").forEach(b => b.onclick = () => toast("Claim will be available soon."));
+  $("#v").querySelectorAll("[data-claim]").forEach(b => b.onclick = () => act(b, async () => {
+    const f = lf.find(x => x.key === b.dataset.claim);
+    if (!f || !confirm(`Send a claim request for ${inr(f.target)} from the ${f.label}? The company will approve it.`)) return;
+    await call(sb.rpc("request_lifestyle_claim", {p_user: code, p_fund: f.key}));
+    toast("Claim request sent for approval.");
+    await wallet();
+  }));
 
   if (isChild) {
     $("#tf").onsubmit = e => {
