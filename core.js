@@ -60,42 +60,52 @@ const RANKS = ["No rank", "Bronze", "Silver", "Gold", "Platinum", "Sapphire", "E
 const STATUS = {Pending: "Waiting for confirmation", Confirmed: "Confirmed", Cancelled: "Cancelled"};
 const KIND = {binary_income: "Binary income", commission_first_purchase: "First purchase income", commission_repurchase: "Repurchase income",
   withdrawal: "Withdrawal", withdrawal_refund: "Withdrawal refund", transfer_in: "Transfer in", transfer_out: "Transfer out",
-  income_transfer: "Transferred to Main Wallet"};
+  income_transfer: "Transferred to Main Wallet", pool_income: "Pool income", lifestyle_claim: "Lifestyle fund claim"};
 /* the regular income wallets: [income type used in wallet_ledger and income_wallets, label] */
 const INCOME_WALLETS = [["binary_income", "Binary Income"], ["commission_first_purchase", "First Purchase Income"], ["commission_repurchase", "Repurchase Income"]];
 
-/* Lifestyle funds: [key, label, claim limit, current amount].
-   The current amount stays 0 until the fund rules and tables are added to the database. */
-const LIFESTYLE_FUNDS = [
-  ["two_wheeler", "Accumulated Two Wheeler Fund", 15000, 0],
-  ["car", "Accumulated Car Fund", 150000, 0],
-  ["home", "Accumulated Home Fund", 300000, 0]];
-/* Royalty and achievements: [key, label, amount]. Amounts stay 0 until the rules are added. */
-const ROYALTY_ITEMS = [["rank_bonus", "Rank Bonus", 0], ["rank_income", "Rank Income", 0], ["pool_income", "Pool Income", 0]];
+/* Lifestyle funds: [key, label]. Balance and target of each ID come from my_lifestyle_funds (targets are in app_settings). */
+const LIFESTYLE_FUNDS = [["two_wheeler", "Accumulated Two Wheeler Fund"], ["car", "Accumulated Car Fund"], ["home", "Accumulated Home Fund"]];
+const LIFESTYLE_TARGET_DEFAULT = {two_wheeler: 15000, car: 150000, home: 300000};
+/* labels of every income wallet, used by the transfer button */
+const INCOME_LABEL = Object.fromEntries([...INCOME_WALLETS, ["pool_income", "Pool Income"]]);
+/* Rank Bonus and Rank Income have no rules yet, so they stay at 0 */
+const ROYALTY_ZERO = [["rank_bonus", "Rank Bonus"], ["rank_income", "Rank Income"]];
+
+async function myLifestyle(code) {
+  const {data} = await sb.rpc("my_lifestyle_funds", {p_user: code});
+  const m = Object.fromEntries((data || []).map(r => [r.fund_key, r]));
+  return LIFESTYLE_FUNDS.map(([k, label]) => {
+    const r = m[k] || {};
+    return {key: k, label, balance: +(r.balance || 0), target: +(r.target || LIFESTYLE_TARGET_DEFAULT[k]), canClaim: !!r.can_claim, pending: !!r.pending};
+  });
+}
 
 /* shared tile builders: the Dashboard and the Wallet page use the same code */
 const tileHead = t => `<h2 style="font-size:1.5rem;margin:0 0 6px">${t}</h2>`;
 const tileSep = i => i ? "border-top:1px solid rgba(255,255,255,.1);" : "";
+const transferBtn = (t, b, minT) => {
+  const ok = b >= minT;
+  return `<button class="btn" data-t="${t}" style="margin-top:10px"${ok ? "" : " disabled"}>Transfer to Main Wallet</button>${ok ? "" : `<p class="note" style="margin:8px 0 0">Minimum ${inr(minT)} required to transfer</p>`}`;
+};
 function incomeCard(bal, minT, withTransfer) {
-  return `<section class="card" style="margin-top:18px">${tileHead("Regular Income Wallets")}${INCOME_WALLETS.map(([t, label], i) => {
-    const b = bal[t] || 0, ok = b >= minT;
-    return `<div style="padding:14px 0;${tileSep(i)}"><div class="row" style="border:0;padding:0"><b>${esc(label)}</b><b>${inr(b)}</b></div>${withTransfer
-      ? `<button class="btn" data-t="${t}" style="margin-top:10px"${ok ? "" : " disabled"}>Transfer to Main Wallet</button>${ok ? "" : `<p class="note" style="margin:8px 0 0">Minimum ${inr(minT)} required to transfer</p>`}`
-      : ""}</div>`;
-  }).join("")}</section>`;
+  return `<section class="card" style="margin-top:18px">${tileHead("Regular Income Wallets")}${INCOME_WALLETS.map(([t, label], i) =>
+    `<div style="padding:14px 0;${tileSep(i)}"><div class="row" style="border:0;padding:0"><b>${esc(label)}</b><b>${inr(bal[t] || 0)}</b></div>${withTransfer ? transferBtn(t, bal[t] || 0, minT) : ""}</div>`).join("")}</section>`;
 }
-function lifestyleCard(withClaim) {
-  return `<section class="card" style="margin-top:18px">${tileHead("Lifestyle Funds")}${LIFESTYLE_FUNDS.map(([k, label, limit, amt], i) => {
-    const pct = Math.min(100, Math.floor(amt / limit * 100)), rem = Math.max(0, limit - amt), ok = amt >= limit;
-    return `<div style="padding:14px 0;${tileSep(i)}"><b>${esc(label)}</b>
-      <div class="row" style="border:0;padding:6px 0 0"><span>Claim limit</span><b>${inr(limit)}</b></div>
-      <div class="row" style="border:0;padding:6px 0 0"><span>Current amount</span><b>${inr(amt)}</b></div>
+function lifestyleCard(rows, withClaim) {
+  return `<section class="card" style="margin-top:18px">${tileHead("Lifestyle Funds")}${rows.map((f, i) => {
+    const pct = Math.min(100, Math.floor(f.balance / f.target * 100)), rem = Math.max(0, f.target - f.balance), ok = f.balance >= f.target;
+    return `<div style="padding:14px 0;${tileSep(i)}"><b>${esc(f.label)}</b>
+      <div class="row" style="border:0;padding:6px 0 0"><span>Claim limit</span><b>${inr(f.target)}</b></div>
+      <div class="row" style="border:0;padding:6px 0 0"><span>Current amount</span><b>${inr(f.balance)}</b></div>
       <div style="height:10px;border-radius:99px;background:rgba(255,255,255,.14);margin:12px 0 6px;overflow:hidden"><div style="height:100%;width:${pct}%;background:#7ddc9a"></div></div>
-      <p class="note" style="margin:0">Eligible ${pct}% · ${ok ? "Ready to claim" : amt > 0 ? inr(rem) + " more to claim" : inr(limit) + " to claim"}</p>
-      ${withClaim ? `<button class="btn" data-claim="${k}" style="margin-top:10px"${ok ? "" : " disabled"}>Claim to Main Wallet</button>` : ""}</div>`;
+      <p class="note" style="margin:0">Eligible ${pct}% · ${f.pending ? "Claim request pending approval" : ok ? "Ready to claim" : f.balance > 0 ? inr(rem) + " more to claim" : inr(f.target) + " to claim"}</p>
+      ${withClaim ? `<button class="btn" data-claim="${f.key}" style="margin-top:10px"${f.canClaim ? "" : " disabled"}>Claim to Main Wallet</button>` : ""}</div>`;
   }).join("")}</section>`;
 }
-function royaltyCard() {
-  return `<section class="card" style="margin-top:18px">${tileHead("Royalty &amp; Achievements")}${ROYALTY_ITEMS.map(([k, label, amt], i) =>
-    `<div class="row" style="border:0;padding:14px 0;${tileSep(i)}"><b>${esc(label)}</b><b>${inr(amt)}</b></div>`).join("")}</section>`;
+function royaltyCard(bal, minT, withTransfer) {
+  const pool = bal.pool_income || 0;
+  return `<section class="card" style="margin-top:18px">${tileHead("Royalty &amp; Achievements")}${ROYALTY_ZERO.map(([k, label], i) =>
+    `<div class="row" style="border:0;padding:14px 0;${tileSep(i)}"><b>${esc(label)}</b><b>${inr(0)}</b></div>`).join("")}
+    <div style="padding:14px 0;${tileSep(1)}"><div class="row" style="border:0;padding:0"><b>Pool Income</b><b>${inr(pool)}</b></div>${withTransfer ? transferBtn("pool_income", pool, minT) : ""}</div></section>`;
 }
