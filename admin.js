@@ -1,8 +1,8 @@
 /* OCTO7 | admin.js - Founder Administration */
-const FA = [["Human Resource (HR)"], ["Administration", [["Website Pages", "pubedit"]]],
+const FA = [["Human Resource (HR)", [["Add New Staff", "hrnew"], ["Staff List", "hrlist"]]], ["Administration", [["Website Pages", "pubedit"]]],
   ["Accounts & Finance", [["Member Joining Accounts"],
     ["BV Calculation & Matching", [["All Members BV Summary"], ["BV Matching & Expiry", "bvrun"], ["Left BV & Right BV"], ["First Match 2:1 / 1:2"], ["Subsequent Matching 1:1"], ["Matched BV"], ["Unmatched BV"], ["Carry Forward BV"], ["Forfeited BV"], ["Daily Capping"], ["Eligible BV For Commission"]]],
-    ["Payment Verification"], ["Bank Transfer Management"], ["Member Wallet"], ["Commission Calculation"], ["Withdrawal Management", "wdm"], ["Child ID to Main ID Transfers"],
+    ["Payment Verification"], ["Bank Transfer Management"], ["Member Wallet"], ["Commission Calculation"], ["Withdrawal Management", "wdm"], ["Pool & Lifestyle Fund", "poolfund"], ["Lifestyle Fund Claims", "lfclaims"], ["Child ID to Main ID Transfers"],
     ["Refund Management"], ["Daily Accounts"], ["Financial Reports"], ["Tax & Compliance Accounts"], ["Audit & Reconciliation"]]],
   ["Coupons & Pins Management", [["Coupon & Pin Dashboard", "cpd"], ["Generate Pin & Distribution", "cpg"], ["Coupon & Pin History", "cph"]]],
   ["Sales Department", [["Orders & Delivery", "ords"]]], ["Marketing Department"], ["Member Relations", [["KYC Review", "kycr"]]], ["Network Department"], ["Customer Support"], ["IT & Software"],
@@ -11,10 +11,34 @@ const FAI = {"Human Resource (HR)": "briefcase", "Administration": "tool", "Acco
   "Member Relations": "smile", "Network Department": "globe", "Customer Support": "headset", "IT & Software": "monitor", "Product Management": "package", "Purchase & Procurement": "clipboard",
   "Inventory & Warehouse": "archive", "Logistics & Distribution": "truck", "Legal & Compliance": "scale", "Quality Control": "search", "Training & Development": "book",
   "BV Calculation & Matching": "chart", "Withdrawal Management": "card", "Member Wallet": "wallet"};
-const adm = () => { if (!isAdmin) { go("portal", false); throw new Error("not allowed"); } };
+
+/* tile permission keys: the same keys as staff_departments.tile in the database */
+const FA_TILE_KEY = {"Human Resource (HR)": "hr", "Administration": "administration", "Accounts & Finance": "accounts_finance", "Coupons & Pins Management": "coupons_pins",
+  "Sales Department": "sales", "Marketing Department": "marketing", "Member Relations": "member_relations", "Network Department": "network", "Customer Support": "customer_support",
+  "IT & Software": "it_software", "Product Management": "product_management", "Purchase & Procurement": "purchase", "Inventory & Warehouse": "inventory",
+  "Logistics & Distribution": "logistics", "Legal & Compliance": "legal", "Quality Control": "quality", "Training & Development": "training"};
+/* page key -> the tile it belongs to */
+const PAGE_TILE = {};
+(function walk(list, tile) {
+  for (const m of list) {
+    const t = tile || FA_TILE_KEY[m[0]];
+    if (Array.isArray(m[1])) walk(m[1], t); else if (m[1]) PAGE_TILE[m[1]] = t;
+  }
+})(FA, null);
+/* a staff may open a page only when its tile was given to him (the Human Resource tile is for the founder only) */
+function staffCanOpen(p) {
+  if (p === "fa" || p === "soon") return true;
+  const t = PAGE_TILE[p];
+  return !!t && t !== "hr" && !!staffInfo && staffInfo.tiles.includes(t);
+}
+const adm = () => {
+  const t = PAGE_TILE[page];
+  const ok = isAdmin || (!!staffInfo && !!t && t !== "hr" && staffInfo.tiles.includes(t));
+  if (!ok) { go(staffInfo ? "fa" : "portal", false); throw new Error("not allowed"); }
+};
 async function mmap(ids) {
   const u = [...new Set(ids)].filter(Boolean); if (!u.length) return {};
-  const {data} = await sb.from("members").select("user_id,full_name").in("user_id", u);
+  const {data} = await sb.rpc("member_names", {p_ids: u});
   return Object.fromEntries((data || []).map(m => [m.user_id, m]));
 }
 const mc = (m, id) => m ? `${esc(m.user_id)} ${esc(m.full_name || "")}` : esc(id || "");
@@ -28,13 +52,122 @@ function bindAct(reload, run) {
   }));
 }
 async function fa() {
-  adm();
   let list = FA; for (const i of faPath) list = list[i][1];
-  tiles(list.map(m => [FAI[m[0]] || (Array.isArray(m[1]) ? "folder" : "file"), m[0]]), i => {
-    const m = list[i];
-    if (Array.isArray(m[1])) { faPath.push(i); render(); }
+  /* a staff sees only the tiles he was given; the original index is kept so that the path stays correct */
+  const idx = list.map((m, i) => i).filter(i => !staffInfo || faPath.length || (FA_TILE_KEY[list[i][0]] !== "hr" && staffInfo.tiles.includes(FA_TILE_KEY[list[i][0]])));
+  if (!isAdmin && !staffInfo) { go("portal", false); return; }
+  tiles(idx.map(i => [FAI[list[i][0]] || (Array.isArray(list[i][1]) ? "folder" : "file"), list[i][0]]), k => {
+    const m = list[idx[k]];
+    if (Array.isArray(m[1])) { faPath.push(idx[k]); render(); }
     else { soonT = m[0]; hist.push("fa"); go(m[1] || "soon", false); }
   });
+  if (staffInfo && !idx.length) $("#v").innerHTML = '<div class="card"><p class="mut">No tile has been given to you yet. Please contact the company.</p></div>';
+}
+
+/* ---- human resource: staff ---- */
+async function hrnew() {
+  adm();
+  const deps = await call(sb.rpc("list_staff_departments"));
+  const tl = deps.filter(d => d.tile !== "hr");
+  $("#v").innerHTML = `<form id="sf" class="card"><h2>Add new staff</h2>
+    <label>Full name<input name="name" required autocomplete="off"></label>
+    <label>Phone number<input name="phone" inputmode="tel" required autocomplete="off"></label>
+    <label>Department<select name="dept" required>${deps.map(d => `<option value="${esc(d.code)}">${esc(d.name)} (OCTO7${esc(d.code)}1, 2, 3 ...)</option>`).join("")}</select></label>
+    ${pwf("pw", "Password for this staff", "new-password")}
+    <p class="note" style="margin:12px 0 4px">Tiles this staff may use</p>
+    ${tl.map(d => `<label style="display:flex;align-items:center;gap:10px;margin:8px 0"><input type="checkbox" name="tile" value="${esc(d.tile)}" style="width:auto;flex:none"><span>${esc(d.name)}</span></label>`).join("")}
+    <button class="btn">Create staff</button></form><div id="out"></div>`;
+  $("#sf").onsubmit = e => {
+    e.preventDefault();
+    const f = e.target, picked = [...f.querySelectorAll('input[name="tile"]:checked')].map(x => x.value);
+    if (!picked.length) { toast("Tick at least one tile.", true); return; }
+    act($(".btn", f), async () => {
+      const id = await call(sb.rpc("create_staff", {p_name: f.elements["name"].value, p_phone: f.elements["phone"].value, p_dept: f.elements["dept"].value, p_password: f.elements["pw"].value, p_tiles: picked}));
+      toast("Staff created.");
+      $("#out").innerHTML = `<div class="card ctr"><h2 class="pos">Staff created</h2><p class="note">Staff ID</p><p class="id" style="font-size:1.6rem">${esc(id)}</p><p class="note">The staff logs in with this ID and the password you set, on the normal Sign In screen.</p></div>`;
+      f.reset();
+    });
+  };
+}
+async function hrlist() {
+  adm();
+  const [list, deps] = await Promise.all([call(sb.rpc("list_staff")), call(sb.rpc("list_staff_departments"))]);
+  const tname = Object.fromEntries(deps.map(d => [d.tile, d.name])), dname = Object.fromEntries(deps.map(d => [d.code, d.name]));
+  $("#v").innerHTML = list.map(s => `<div class="card"><div class="row" style="border:0"><span><b>${esc(s.full_name)}</b><br><span class="note">${esc(s.staff_id)}, ${esc(dname[s.department] || s.department)}<br>${esc(s.phone)}</span></span><span class="tag">${s.is_active ? "Active" : "Inactive"}</span></div>
+    <p class="note">Tiles: ${(s.tiles || []).map(t => esc(tname[t] || t)).join(", ") || "none"}</p>
+    <button class="btn" data-s="${esc(s.staff_id)}" data-a="${s.is_active ? "off" : "on"}">${s.is_active ? "Make Inactive" : "Make Active"}</button>
+    <button class="btn" data-s="${esc(s.staff_id)}" data-a="tiles">Change tiles</button>
+    <button class="btn" data-s="${esc(s.staff_id)}" data-a="pw">Set new password</button></div>`).join("") || '<p class="mut">No staff has been added yet.</p>';
+  $("#v").querySelectorAll("[data-s]").forEach(b => b.onclick = () => act(b, async () => {
+    const id = b.dataset.s, a = b.dataset.a, s = list.find(x => x.staff_id === id);
+    if (a === "off" || a === "on") {
+      if (a === "off" && !confirm("Make " + id + " Inactive? The login will be blocked at once.")) return;
+      await call(sb.rpc("set_staff_active", {p_staff: id, p_active: a === "on"}));
+      toast("Updated."); await hrlist();
+    } else if (a === "pw") {
+      const pw = prompt("New password for " + id + " (at least 6 characters)");
+      if (!pw) return;
+      await call(sb.rpc("reset_staff_password", {p_staff: id, p_password: pw}));
+      toast("Password changed.");
+    } else {
+      const m = document.createElement("div"); m.className = "modal";
+      m.innerHTML = `<div class="sheet" style="text-align:left"><h2>Tiles for ${esc(id)}</h2><form id="tf2">${deps.filter(d => d.tile !== "hr").map(d => `<label style="display:flex;align-items:center;gap:10px;margin:8px 0"><input type="checkbox" name="tile" value="${esc(d.tile)}" style="width:auto;flex:none"${(s.tiles || []).includes(d.tile) ? " checked" : ""}><span>${esc(d.name)}</span></label>`).join("")}<button class="btn">Save tiles</button></form><button class="link" id="tc" type="button">Cancel</button></div>`;
+      document.body.appendChild(m);
+      $("#tc", m).onclick = () => m.remove();
+      $("#tf2", m).onsubmit = e => {
+        e.preventDefault();
+        const picked = [...e.target.querySelectorAll('input[name="tile"]:checked')].map(x => x.value);
+        if (!picked.length) { toast("Tick at least one tile.", true); return; }
+        act($(".btn", m), async () => { await call(sb.rpc("set_staff_tiles", {p_staff: id, p_tiles: picked})); m.remove(); toast("Tiles saved."); await hrlist(); });
+      };
+    }
+  }));
+}
+
+/* ---- pool fund, lifestyle fund ---- */
+const POOL_BUCKETS = [["pool_hold", "Pool hold"], ["pool_platinum", "Pool for Platinum"], ["pool_sapphire", "Pool for Sapphire"], ["pool_emerald", "Pool for Emerald"], ["pool_diamond", "Pool for Diamond"]];
+async function poolfund() {
+  adm();
+  const rows = await call(sb.rpc("fund_overview"));
+  const B = Object.fromEntries(rows.map(x => [x.bucket, +x.balance]));
+  const opt = POOL_BUCKETS.map(([k, l]) => `<option value="${k}">${l}</option>`).join("");
+  $("#v").innerHTML = `<div class="card"><h2>Pool fund</h2>${POOL_BUCKETS.map(([k, l]) => `<div class="row"><span>${l}</span><b>${inr(B[k])}</b></div>`).join("")}
+    <p class="note">The hold is kept as a buffer. The rank amounts are paid out once a month.</p></div>
+  <div class="card"><h2>Lifestyle fund hold</h2><div class="row"><span>Hold balance</span><b>${inr(B.lifestyle_hold)}</b></div></div>
+  ${isAdmin ? `<div class="card"><h2>Monthly pool payout</h2><p class="note">Each rank amount is shared equally among the IDs that hold that rank now and is credited to their Pool Income. A rank with nobody in it keeps its amount.</p><button class="btn" id="dp">Distribute this month's pool</button></div>
+  <form id="mf" class="card"><h2>Increase or decrease a rank amount</h2><p class="note">Moves money between the hold and a rank. For example, move money from the hold to a rank in a month with low sales.</p>
+    <label>Take from<select name="from">${opt}</select></label><label>Give to<select name="to">${opt}</select></label>
+    <label>Amount (₹)<input name="amt" type="number" min="1" step="0.01" inputmode="decimal" required></label><label>Reason<input name="why" required></label><button class="btn">Move amount</button></form>
+  <form id="rf2" class="card"><h2>Release lifestyle hold</h2><p class="note">Shares an amount from the lifestyle hold equally among the IDs of the rank that belongs to the chosen fund.</p>
+    <label>Fund<select name="fund">${LIFESTYLE_FUNDS.map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join("")}</select></label>
+    <label>Amount (₹)<input name="amt" type="number" min="1" step="0.01" inputmode="decimal" required></label><label>Reason<input name="why" required></label><button class="btn">Release amount</button></form>` : ""}`;
+  if (!isAdmin) return;
+  $("#dp").onclick = e => act(e.target, async () => {
+    if (!confirm("Distribute this month's pool to the rank holders now?")) return;
+    await call(sb.rpc("distribute_monthly_pool"));
+    toast("Pool distributed."); await poolfund();
+  });
+  $("#mf").onsubmit = e => {
+    e.preventDefault(); const f = e.target;
+    act($(".btn", f), async () => {
+      await call(sb.rpc("move_company_fund", {p_from: f.from.value, p_to: f.to.value, p_amount: +f.amt.value, p_reason: f.why.value}));
+      toast("Amount moved."); await poolfund();
+    });
+  };
+  $("#rf2").onsubmit = e => {
+    e.preventDefault(); const f = e.target;
+    act($(".btn", f), async () => {
+      await call(sb.rpc("release_lifestyle_hold", {p_fund: f.fund.value, p_amount: +f.amt.value, p_reason: f.why.value}));
+      toast("Amount released."); await poolfund();
+    });
+  };
+}
+async function lfclaims() {
+  adm();
+  const c = await call(sb.rpc("list_lifestyle_claims"));
+  const flabel = Object.fromEntries(LIFESTYLE_FUNDS);
+  $("#v").innerHTML = c.map(x => `<div class="card"><div class="row" style="border:0"><span>${esc(x.user_id)} ${esc(x.full_name || "")}<br><span class="note">${esc(flabel[x.fund_key] || x.fund_key)}, ${day(x.created_at)}</span></span><span><b>${inr(x.amount)}</b><br><span class="tag">${esc(x.status)}</span></span></div>${x.status === "Pending" ? btns(x.id, [["approve", "Approve and send to main wallet"], ["reject", "Reject and return to fund"]]) : ""}</div>`).join("") || '<p class="mut">No claim requests yet.</p>';
+  bindAct(lfclaims, (id, a) => call(sb.rpc("review_lifestyle_claim", {p_claim: id, p_approve: a === "approve"})));
 }
 
 /* ---- coupons and pins ---- */
@@ -96,18 +229,26 @@ async function kycr() {
 }
 
 /* ---- products, BV, website pages ---- */
+const POOL_CATS = [50, 100, 150, 200, 250];
 async function prodm() {
   adm();
   const p = await call(sb.from("products").select("*").order("created_at", {ascending: false}));
+  const catOpts = sel => `<option value="">No category</option>${POOL_CATS.map(c => `<option value="${c}"${+sel === c ? " selected" : ""}>Category ${c}</option>`).join("")}`;
   $("#v").innerHTML = `<form id="pf2" class="card"><h2>Add a product</h2><label>Name<input name="name" required></label><label>Description<input name="description"></label>
     <label>Price (₹)<input name="price" type="number" min="1" step="0.01" required inputmode="decimal"></label><label>BV (business volume)<input name="pv" type="number" min="0" step="0.01" value="0" required inputmode="decimal"></label>
+    <label>Pool category<select name="cat" required><option value="" disabled selected>Choose category</option>${POOL_CATS.map(c => `<option value="${c}">Category ${c}</option>`).join("")}</select></label>
     <button class="btn">Add product</button></form>
-  ${p.map(x => `<div class="card"><div class="row" style="border:0"><span><b>${esc(x.name)}</b><br><span class="note">${inr(x.price)}, ${+x.pv} BV</span></span><button class="link" data-id="${x.id}" data-a="${x.active ? 0 : 1}">${x.active ? "Hide" : "Show"}</button></div></div>`).join("")}`;
+  ${p.map(x => `<div class="card"><div class="row" style="border:0"><span><b>${esc(x.name)}</b><br><span class="note">${inr(x.price)}, ${+x.pv} BV${x.pool_category ? ", Category " + x.pool_category : ", no pool category: no level income on repurchase"}</span></span><button class="link" data-id="${x.id}" data-a="${x.active ? 0 : 1}">${x.active ? "Hide" : "Show"}</button></div>
+    <label>Pool category<select data-cat="${x.id}">${catOpts(x.pool_category)}</select></label></div>`).join("")}`;
   $("#pf2").onsubmit = e => {
     e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
-    act($(".btn"), async () => { await call(sb.from("products").insert({name: f.name.trim(), description: f.description.trim() || null, price: +f.price, pv: +f.pv})); toast("Product added."); await prodm(); });
+    act($(".btn"), async () => { await call(sb.from("products").insert({name: f.name.trim(), description: f.description.trim() || null, price: +f.price, pv: +f.pv, pool_category: +f.cat})); toast("Product added."); await prodm(); });
   };
   $("#v").querySelectorAll("[data-a]").forEach(b => b.onclick = () => act(b, async () => { await call(sb.from("products").update({active: b.dataset.a === "1"}).eq("id", b.dataset.id)); await prodm(); }));
+  $("#v").querySelectorAll("[data-cat]").forEach(s => s.onchange = () => act(s, async () => {
+    await call(sb.rpc("set_product_pool_category", {p_product: s.dataset.cat, p_category: s.value ? +s.value : null}));
+    toast("Category saved."); await prodm();
+  }));
 }
 async function bvrun() {
   adm();
@@ -127,6 +268,6 @@ async function pubedit() {
     <label>Contact hours<input name="help_hours" value="${esc(i.help_hours)}"></label><button class="btn">Save</button></form>`;
   $("#pe").onsubmit = e => {
     e.preventDefault(); const d = Object.fromEntries(new FormData(e.target));
-    act($(".btn"), async () => { for (const [k, v] of Object.entries(d)) await call(sb.rpc("set_setting", {p_key: k, p_value: v.trim()})); Object.assign(cfg, d); toast("Saved."); });
+    act($(".btn"), async () => { for (const [k, v] of Object.entries(d)) await call(sb.rpc("set_public_page", {p_key: k, p_value: v.trim()})); Object.assign(cfg, d); toast("Saved."); });
   };
 }
