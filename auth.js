@@ -191,6 +191,10 @@ function regView() {
 async function loadMe() {
   const {data: {user}} = await sb.auth.getUser();
   if (!user) return welcomeView();
+  /* a staff login has no member profile: it opens the Founder Administration tiles that were given to him */
+  const sa = (await sb.rpc("my_staff_access")).data;
+  if (sa && sa.staff_id) return loadStaff(user, sa);
+  staffInfo = null;
   const m = await fetchMe(user);
   if (!m) { toast("Your member profile was not found. Please contact the company.", true); await sb.auth.signOut(); return welcomeView(); }
   me = m; await loadSettings();
@@ -201,13 +205,45 @@ async function loadMe() {
   page = "portal"; hist = [];
   render();
 }
+
+/* staff: no member menu, only the tiles that the founder allowed */
+let staffCheckedAt = 0, staffChecking = false;
+async function loadStaff(user, s) {
+  if (!s.is_active) {
+    staffInfo = null;
+    toast("Your staff access has been stopped. Please contact the company.", true);
+    await sb.auth.signOut();
+    return welcomeView();
+  }
+  await loadSettings();
+  staffInfo = s; staffCheckedAt = Date.now();
+  me = {user_id: s.staff_id, member_code: s.staff_id, full_name: s.full_name, id_type: "staff", status: "active"};
+  authUser = user; isAdmin = false;
+  page = "fa"; faPath = []; hist = [];
+  render();
+}
+/* checked on every page change: an Inactive staff is logged out at once, changed tiles apply at once */
+async function staffRecheck() {
+  if (!staffInfo || staffChecking || Date.now() - staffCheckedAt < 10000) return;
+  staffChecking = true;
+  try {
+    const {data, error} = await sb.rpc("my_staff_access");
+    if (error) {
+      if (error.code === "PGRST301" || /jwt|token|session/i.test(error.message || "")) { toast("Please log in again.", true); await logout(); }
+      return;
+    }
+    staffCheckedAt = Date.now();
+    if (!data || !data.is_active) { toast("Your staff access has been stopped.", true); await logout(); return; }
+    staffInfo = data;
+  } finally { staffChecking = false; }
+}
 function gate(title, text, again) {
   app.innerHTML = `<main class="auth"><h1>${esc(title)}</h1><p class="mut">${esc(text)}</p>
   ${again ? '<button class="btn" id="ag">Check again</button>' : ""}<button class="link" id="lo">Log out</button></main>`;
   $("#lo").onclick = logout;
   if (again) $("#ag").onclick = () => loadMe();
 }
-async function logout() { await sb.auth.signOut(); me = null; page = "portal"; hist = []; welcomeView(); }
+async function logout() { await sb.auth.signOut(); me = null; staffInfo = null; isAdmin = false; page = "portal"; hist = []; welcomeView(); }
 
 /* not-yet-active members use the whole portal; a small bar on every page lets them activate with their pin */
 let pendingWatch = false;
