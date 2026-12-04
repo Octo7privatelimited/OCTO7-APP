@@ -9,7 +9,9 @@ const PAGES = {
   bank: {t: "Bank Details & KYC", f: bank}, kycdocs: {t: "KYC Documents", f: kycdocs}, fa: {t: "", f: fa},
   cpd: {t: "Coupon & Pin Dashboard", f: cpd}, cpg: {t: "Generate Pin & Distribution", f: cpg}, cph: {t: "Coupon & Pin History", f: cph},
   wdm: {t: "Withdrawal Management", f: wdm}, kycr: {t: "KYC Review", f: kycr}, ords: {t: "Orders & Delivery", f: ords},
-  prodm: {t: "Products", f: prodm}, bvrun: {t: "BV Matching & Expiry", f: bvrun}, pubedit: {t: "Website Pages", f: pubedit}
+  prodm: {t: "Products", f: prodm}, bvrun: {t: "BV Matching & Expiry", f: bvrun}, pubedit: {t: "Website Pages", f: pubedit},
+  hrnew: {t: "Add New Staff", f: hrnew}, hrlist: {t: "Staff List", f: hrlist},
+  poolfund: {t: "Pool & Lifestyle Fund", f: poolfund}, lfclaims: {t: "Lifestyle Fund Claims", f: lfclaims}
 };
 
 const ID_KEY = "octo7_active_member_id";
@@ -41,8 +43,9 @@ if (typeof window.go === "function" && !window.__octo7Go) {
   window.__octo7Go = true;
 }
 
-/* ---------- ID names: Main ID / Left Child ID / Right Child ID ---------- */
+/* ---------- ID names: Main ID / Left Child ID / Right Child ID / Staff ID ---------- */
 function idKind(m) {
+  if (m && m.id_type === "staff") return "Staff ID";
   if (!m || m.id_type !== "child") return "Main ID";
   const s = String(m.position || m.side || m.child_side || "").toUpperCase();
   if (s.startsWith("L")) return "Left Child ID";
@@ -170,13 +173,14 @@ async function boot(session) {
   }
   if (!me || !authUser) return;
   const saved = sessionStorage.getItem(ID_KEY);
-  if (saved && saved !== me.member_code) await switchToId(saved, true);
+  if (!staffInfo && saved && saved !== me.member_code) await switchToId(saved, true);
   const p = getSavedPage();
   if (p && typeof go === "function") await go(p, false);
 }
 
 sb.auth.onAuthStateChange(ev => {
   if (ev === "SIGNED_OUT") {
+    staffInfo = null;
     sessionStorage.removeItem(ID_KEY);
     sessionStorage.removeItem(PAGE_KEY);
     if (typeof welcomeView === "function") welcomeView();
