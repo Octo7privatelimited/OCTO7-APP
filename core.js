@@ -20,7 +20,7 @@ const day = d => new Date(d).toLocaleDateString("en-IN", {day: "numeric", month:
 
 /* shared state */
 let me = null, cfg = {}, cart = {};
-let treeRoot = null, regPre = null, faPath = [], page = "portal", hist = [], isAdmin = false, authUser = null, soonT = "";
+let treeRoot = null, regPre = null, faPath = [], page = "portal", hist = [], isAdmin = false, authUser = null, soonT = "", staffInfo = null;
 
 function toast(msg, bad) {
   const t = $("#toast");
