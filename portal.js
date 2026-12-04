@@ -1,5 +1,7 @@
 /* OCTO7 | portal.js - navigation, menu, home, dashboard, small pages */
 const NAV = [["portal", "Home"], ["shop", "Shop"], ["wallet", "Wallet"], ["profile", "Profile"]];
+/* staff see no member menu: only their tiles and Logout */
+const NAV_STAFF = [["fa", "Home"], ["logout", "Logout"]];
 const MENU = [["grid", "Home", "portal"], ["shield", "Founder Administration", "fa", 1], ["grid", "Dashboard", "dash"], ["user", "My Profile", "profile"],
   ["share", "Genealogy", "tree"], ["userplus", "New Member Registration", "newreg"], ["package", "Products & Catalog", "shop"], ["cart", "My Purchases / Orders", "orders"],
   ["wallet", "Wallet & Withdrawals", "wallet"], ["bank", "Bank Details & KYC", "bank"], ["ticket", "My Coupons & Pins", "coupons"], ["users", "Team Members", "team"],
@@ -25,13 +27,18 @@ function go(p, push = true) {
 }
 function faTitle() { let l = FA, t = "Founder Administration"; for (const i of faPath) { t = l[i][0]; l = l[i][1]; } return t; }
 function render() {
+  /* page guard for staff: a page that is not one of his tiles opens the tile list instead, even from a direct link */
+  if (staffInfo) { if (!staffCanOpen(page)) { page = "fa"; faPath = []; } staffRecheck(); }
   const P = PAGES[page], T = page === "fa" ? faTitle() : page === "soon" ? soonT : (P?.t || "");
   const topBar = page === "portal" ? "" : `<div class="tb"><button class="bk" id="bk" aria-label="Back">←</button><b>${esc(T)}</b></div>`;
   app.innerHTML = `${topBar}
   <main id="v"><p class="mut">Loading…</p></main>
-  <nav>${NAV.map(([k, l]) => `<button data-p="${k}" class="${k === page ? "on" : ""}">${l}</button>`).join("")}</nav>`;
-  if ($("#bk")) $("#bk").onclick = () => { if (page === "fa" && faPath.length) { faPath.pop(); render(); } else go(hist.pop() || "portal", false); };
-  app.querySelectorAll("nav button").forEach(b => b.onclick = () => { hist = b.dataset.p === "portal" ? [] : ["portal"]; go(b.dataset.p, false); });
+  <nav>${(staffInfo ? NAV_STAFF : NAV).map(([k, l]) => `<button data-p="${k}" class="${k === page ? "on" : ""}">${l}</button>`).join("")}</nav>`;
+  if ($("#bk")) $("#bk").onclick = () => { if (page === "fa" && faPath.length) { faPath.pop(); render(); } else go(hist.pop() || (staffInfo ? "fa" : "portal"), false); };
+  app.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+    if (staffInfo) { if (b.dataset.p === "logout") return logout(); hist = []; faPath = []; return go("fa", false); }
+    hist = b.dataset.p === "portal" ? [] : ["portal"]; go(b.dataset.p, false);
+  });
   if (!P || typeof P.f !== "function") {
     $("#v").innerHTML = `<div class="card"><p class="mut">Page not found (${esc(page)}).</p></div>`;
     return;
