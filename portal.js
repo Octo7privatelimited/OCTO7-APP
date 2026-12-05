@@ -54,14 +54,20 @@ let _ptUser = null;
 if (typeof sb !== "undefined" && sb && sb.auth && sb.auth.onAuthStateChange) {
   sb.auth.onAuthStateChange(ev => { if (ev === "SIGNED_OUT") _ptUser = null; });
 }
-/* shrink the name so it always fits on one line next to the Menu button */
+/* shrink the name so it always stays on one line and never goes under the Menu button */
 function fitPortalName(box) {
   const h = box && $("h1.nm", box);
   if (!h) return;
+  const btn = $("#mn", box);
+  h.style.whiteSpace = "nowrap";
   h.style.fontSize = "";
   let fs = parseFloat(getComputedStyle(h).fontSize);
-  while (h.scrollWidth > h.clientWidth + 1 && fs > 10) { fs -= 0.5; h.style.fontSize = fs + "px"; }
+  const limit = () => (btn ? btn.getBoundingClientRect().left : window.innerWidth) - 12;
+  const over = () => h.getBoundingClientRect().left + h.scrollWidth > limit();
+  while (over() && fs > 9) { fs -= 0.5; h.style.fontSize = fs + "px"; }
 }
+window.addEventListener("resize", () => fitPortalName($("#ptBox")));
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitPortalName($("#ptBox")));
 async function portal() {
   const cur = activeMe();
   const who = String(cur.member_code || cur.user_id || cur.id || "");
@@ -83,6 +89,14 @@ async function portal() {
     </div>
   </div>`;
   $("#mn").onclick = () => go("menu");
+  /* bring the name close to the logo so that a long name gets more room */
+  const pl = $(".pt-left", $("#ptBox")), nw0 = $(".pt-name-wrap", $("#ptBox")), lg0 = $(".plogo", $("#ptBox"));
+  if (pl) pl.style.gap = "6px";
+  if (lg0) lg0.style.marginRight = "0";
+  if (nw0) nw0.style.marginLeft = "0";
+  /* the logo decides where the name starts: fit again when it has loaded */
+  const lg = $(".plogo", $("#ptBox"));
+  if (lg && !lg.complete) lg.addEventListener("load", () => fitPortalName($("#ptBox")));
   if (settled) { fitPortalName($("#ptBox")); return; }
 
   const box = $("#ptBox"), logo = $(".plogo", box), nameWrap = $(".pt-name-wrap", box);
