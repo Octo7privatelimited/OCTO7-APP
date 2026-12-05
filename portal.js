@@ -61,7 +61,9 @@ const INTRO_NAME_SIZE = "clamp(1.8rem, 8vw, 2.6rem)";
 const INTRO_LAYOUT = [
   [".pt-brand-row", {position: ["relative", ""], display: ["flex", ""], flexDirection: ["column", ""], alignItems: ["center", ""], justifyContent: ["center", ""], width: ["100%", ""]}],
   [".pt-left", {display: ["flex", ""], flexDirection: ["column", ""], alignItems: ["center", ""], justifyContent: ["center", ""], gap: ["20px", "6px"], width: ["100%", ""]}],
-  [".plogo", {display: ["block", ""], width: ["min(42vw, 170px)", ""], height: ["auto", ""], marginLeft: ["auto", ""], marginRight: ["auto", "0"]}],
+  /* the "7" and its flare reach out to the right of the silver ring, so the picture is shifted right by 8.7% of its width:
+     then the centre of the silver ring (not of the whole picture) is the centre of the screen and of the text */
+  [".plogo", {display: ["block", ""], width: ["min(42vw, 170px)", ""], height: ["auto", ""], marginLeft: ["auto", ""], marginRight: ["auto", "0"], translate: ["8.7% 0", ""]}],
   [".pt-name-wrap", {display: ["flex", ""], flexDirection: ["column", ""], alignItems: ["center", ""], gap: ["10px", ""], width: ["100%", ""], textAlign: ["center", ""]}],
   [".wl", {fontSize: ["clamp(2.1rem, 10vw, 3.1rem)", ""], lineHeight: ["1.1", ""], textAlign: ["center", ""]}],
   ["h1.nm", {fontSize: [INTRO_NAME_SIZE, ""], lineHeight: ["1.15", ""], whiteSpace: ["nowrap", ""], textAlign: ["center", ""]}],
