@@ -55,9 +55,38 @@ if (typeof sb !== "undefined" && sb && sb.auth && sb.auth.onAuthStateChange) {
   sb.auth.onAuthStateChange(ev => { if (ev === "SIGNED_OUT") _ptUser = null; });
 }
 /* shrink the name so it always stays on one line and never goes under the Menu button */
+const INTRO_NAME_SIZE = "clamp(1.8rem, 8vw, 2.6rem)";
+/* the introduction (first moments after login): Welcome, logo and name are centred and large.
+   Each entry is [element, {property: [value while introducing, value afterwards]}]; afterwards = the normal header layout. */
+const INTRO_LAYOUT = [
+  [".pt-brand-row", {position: ["relative", ""], display: ["flex", ""], flexDirection: ["column", ""], alignItems: ["center", ""], justifyContent: ["center", ""], width: ["100%", ""]}],
+  [".pt-left", {display: ["flex", ""], flexDirection: ["column", ""], alignItems: ["center", ""], justifyContent: ["center", ""], gap: ["20px", "6px"], width: ["100%", ""]}],
+  [".plogo", {display: ["block", ""], width: ["min(42vw, 170px)", ""], height: ["auto", ""], marginLeft: ["auto", ""], marginRight: ["auto", "0"]}],
+  [".pt-name-wrap", {display: ["flex", ""], flexDirection: ["column", ""], alignItems: ["center", ""], gap: ["10px", ""], width: ["100%", ""], textAlign: ["center", ""]}],
+  [".wl", {fontSize: ["clamp(2.1rem, 10vw, 3.1rem)", ""], lineHeight: ["1.1", ""], textAlign: ["center", ""]}],
+  ["h1.nm", {fontSize: [INTRO_NAME_SIZE, ""], lineHeight: ["1.15", ""], whiteSpace: ["nowrap", ""], textAlign: ["center", ""]}],
+  [".pt-sub", {textAlign: ["center", ""]}],
+  ["#mn", {position: ["absolute", ""], top: ["0", ""], right: ["0", ""]}]];
+function introLayout(box, on) {
+  for (const [sel, props] of INTRO_LAYOUT) {
+    const el = $(sel, box);
+    if (el) for (const k in props) el.style[k] = props[k][on ? 0 : 1];
+  }
+  if (on) fitIntroName(box);
+}
+/* the name must fit the screen width, with the same space on the left and on the right */
+function fitIntroName(box) {
+  const h = $("h1.nm", box);
+  if (!h) return;
+  h.style.fontSize = INTRO_NAME_SIZE;
+  let fs = parseFloat(getComputedStyle(h).fontSize);
+  const max = box.clientWidth - 32;
+  while (h.scrollWidth > max && fs > 14) { fs -= 1; h.style.fontSize = fs + "px"; }
+}
 function fitPortalName(box) {
   const h = box && $("h1.nm", box);
   if (!h) return;
+  if (!box.classList.contains("settled")) { fitIntroName(box); return; }
   const btn = $("#mn", box);
   h.style.whiteSpace = "nowrap";
   h.style.fontSize = "";
@@ -107,6 +136,7 @@ async function portal() {
     fitPortalName(box);
     return;
   }
+  introLayout(box, true);
 
   setTimeout(() => {
     if (!document.body.contains(box)) return;
@@ -114,10 +144,12 @@ async function portal() {
 
     // FIRST: where the centred welcome sits now
     const logoFirst = logo.getBoundingClientRect(), nameFirst = nameWrap.getBoundingClientRect();
+    const hEl = $("h1.nm", box), hFirst = hEl.getBoundingClientRect();
     const wl = $(".wl", box);
     if (wl) { wl.style.opacity = "0"; wl.style.maxHeight = "0"; wl.style.marginBottom = "0"; }
 
-    // LAST: switch to the header layout
+    // LAST: leave the introduction layout and switch to the header layout
+    introLayout(box, false);
     box.classList.add("settled");
     fitPortalName(box);
     _ptUser = who;
@@ -125,13 +157,16 @@ async function portal() {
     const dxL = (logoFirst.left + logoFirst.width / 2) - (logoLast.left + logoLast.width / 2);
     const dyL = (logoFirst.top + logoFirst.height / 2) - (logoLast.top + logoLast.height / 2);
     const sc = logoLast.width ? logoFirst.width / logoLast.width : 1;
-    const dxN = nameFirst.left - nameLast.left, dyN = nameFirst.top - nameLast.top;
+    const hLast = hEl.getBoundingClientRect();
+    const sN = hLast.width ? hFirst.width / hLast.width : 1;
+    const ox = hLast.left - nameLast.left, oy = hLast.top - nameLast.top;
+    const dxN = hFirst.left - nameLast.left - sN * ox, dyN = hFirst.top - nameLast.top - sN * oy;
 
     // INVERT: hold the logo and name at the old spot
     logo.style.transition = "none"; nameWrap.style.transition = "none";
     logo.style.transformOrigin = "center center"; nameWrap.style.transformOrigin = "top left";
     logo.style.transform = `translate3d(${dxL}px, ${dyL}px, 0) scale(${sc})`;
-    nameWrap.style.transform = `translate3d(${dxN}px, ${dyN}px, 0)`;
+    nameWrap.style.transform = `translate3d(${dxN}px, ${dyN}px, 0) scale(${sN})`;
 
     // PLAY: glide into the header
     requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -139,7 +174,7 @@ async function portal() {
       logo.style.transition = "transform 1.15s cubic-bezier(.22,1,.36,1)";
       nameWrap.style.transition = "transform 1.15s cubic-bezier(.22,1,.36,1)";
       logo.style.transform = "translate3d(0, 0, 0) scale(1)";
-      nameWrap.style.transform = "translate3d(0, 0, 0)";
+      nameWrap.style.transform = "translate3d(0, 0, 0) scale(1)";
       setTimeout(() => {
         box.classList.remove("animating");
         [logo, nameWrap].forEach(el => { el.style.transition = ""; el.style.transform = ""; el.style.transformOrigin = ""; });
