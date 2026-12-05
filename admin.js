@@ -3,7 +3,8 @@ const FA = [["Human Resource (HR)", [["Add New Staff", "hrnew"], ["Staff List", 
   ["Accounts & Finance", [["Member Joining Accounts"],
     ["BV Calculation & Matching", [["All Members BV Summary"], ["BV Matching & Expiry", "bvrun"], ["Left BV & Right BV"], ["First Match 2:1 / 1:2"], ["Subsequent Matching 1:1"], ["Matched BV"], ["Unmatched BV"], ["Carry Forward BV"], ["Forfeited BV"], ["Daily Capping"], ["Eligible BV For Commission"]]],
     ["Payment Verification"], ["Bank Transfer Management"], ["Member Wallet"], ["Commission Calculation"], ["Withdrawal Management", "wdm"], ["Pool & Lifestyle Fund", "poolfund"], ["Lifestyle Fund Claims", "lfclaims"], ["Child ID to Main ID Transfers"],
-    ["Refund Management"], ["Daily Accounts"], ["Financial Reports"], ["Tax & Compliance Accounts"], ["Audit & Reconciliation"]]],
+    ["Refund Management"], ["Daily Accounts"], ["Financial Reports"], ["Tax & Compliance Accounts", [["Sales & Invoices Report", "taxsales"], ["Commission Earned Report", "taxcomm"], ["Payouts Report", "taxpay"], ["TDS Summary Report", "taxtds"]]],
+    ["Audit & Reconciliation", [["Wallet Liability Snapshot", "auditliab"], ["Period Financial Summary", "auditsum"]]]]],
   ["Coupons & Pins Management", [["Coupon & Pin Dashboard", "cpd"], ["Generate Pin & Distribution", "cpg"], ["Coupon & Pin History", "cph"]]],
   ["Sales Department", [["Orders & Delivery", "ords"]]], ["Marketing Department"], ["Member Relations", [["KYC Review", "kycr"]]], ["Network Department"], ["Customer Support"], ["IT & Software"],
   ["Product Management", [["Products", "prodm"]]], ["Purchase & Procurement"], ["Inventory & Warehouse"], ["Logistics & Distribution"], ["Legal & Compliance"], ["Quality Control"], ["Training & Development"]];
@@ -207,15 +208,31 @@ async function wdm() {
   adm();
   const w = await call(sb.from("withdrawals").select("*").order("created_at", {ascending: false}).limit(100));
   const M = await mmap(w.map(x => x.user_id));
-  $("#v").innerHTML = w.map(x => `<div class="card"><div class="row" style="border:0"><span>${mc(M[x.user_id], x.user_id)}<br><span class="note">${day(x.created_at)}, pay ${inr(x.net_amount)} of ${inr(x.amount)}<br>Admin charge ${inr(x.admin_charge)}, TDS ${inr(x.tds)}</span></span><span class="tag">${x.status}</span></div>${x.status === "Pending" ? btns(x.id, [["Paid", "Mark as paid"], ["Rejected", "Reject and refund"]]) : ""}</div>`).join("") || '<p class="mut">No withdrawal requests.</p>';
-  bindAct(wdm, (id, a) => call(sb.rpc("process_withdrawal", {p_id: id, p_status: a})));
+  $("#v").innerHTML = w.map(x => `<div class="card"><div class="row" style="border:0"><span>${mc(M[x.user_id], x.user_id)}<br><span class="note">${day(x.created_at)}, pay ${inr(x.net_amount)} of ${inr(x.amount)}<br>Admin charge ${inr(x.admin_charge)}, TDS ${inr(x.tds)}${x.utr ? "<br>UTR " + esc(x.utr) : ""}</span></span><span class="tag">${x.status}</span></div>${x.status === "Pending" ? btns(x.id, [["Paid", "Mark as paid"], ["Rejected", "Reject and refund"]]) : ""}</div>`).join("") || '<p class="mut">No withdrawal requests.</p>';
+  bindAct(wdm, (id, a) => {
+    if (a === "Paid") {
+      const utr = (prompt("UTR / bank reference number of the payment") || "").trim();
+      if (!utr) { toast("UTR / bank reference number is required.", true); throw new Error("cancelled"); }
+      return call(sb.rpc("process_withdrawal", {p_id: id, p_status: a, p_utr: utr, p_mode: "Bank Transfer"}));
+    }
+    return call(sb.rpc("process_withdrawal", {p_id: id, p_status: a}));
+  });
 }
 async function ords() {
   adm();
   const o = await call(sb.from("orders").select("*").order("created_at", {ascending: false}).limit(50));
   const M = await mmap(o.map(x => x.user_id));
   $("#v").innerHTML = o.map(x => `<div class="card"><div class="row" style="border:0"><span>${mc(M[x.user_id], x.user_id)}<br><span class="note">${day(x.created_at)}, ${x.kind === "first" ? "first purchase" : "repurchase"}, ${inr(x.net_amount)}</span></span><span class="tag">${STATUS[x.status] || x.status}</span></div>${x.status === "Pending" ? btns(x.id, [["confirm", "Confirm order"], ["cancel", "Cancel order"]]) : ""}</div>`).join("") || '<p class="mut">No orders yet.</p>';
-  bindAct(ords, (id, a) => call(sb.rpc(a === "confirm" ? "confirm_order" : "cancel_order", {p_order: id})));
+  bindAct(ords, (id, a) => {
+    if (a === "confirm") {
+      const method = prompt("Payment method (Bank Transfer, UPI, Cash, Other)", "Bank Transfer");
+      if (method === null) throw new Error("cancelled");
+      const ref = prompt("Payment reference (UTR or receipt number). Leave empty if there is none.");
+      if (ref === null) throw new Error("cancelled");
+      return call(sb.rpc("confirm_order", {p_order: id, p_method: method, p_ref: ref}));
+    }
+    return call(sb.rpc("cancel_order", {p_order: id}));
+  });
 }
 async function kycr() {
   adm();
