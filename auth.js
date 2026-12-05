@@ -1,5 +1,7 @@
 /* OCTO7 | auth.js - welcome, public pages, login, registration, activation */
 function welcomeView() {
+  document.body.removeAttribute("data-theme");
+  const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.setAttribute("content", "#17171b");
   app.innerHTML = `<div class="w2 enter"><div class="wtop"><img src="wordmark.webp" alt="OCTO7" onerror="this.replaceWith(Object.assign(document.createElement('h1'),{textContent:'OCTO7'}))"></div>
   <div class="wmid"><img src="globe.webp" alt="OCTO7 logo" onerror="this.remove()"></div>
   <div class="wbot"><button class="signin" id="si">Sign In</button><p class="su">Don’t have an account? <button class="sup" id="su">Sign Up</button></p>
