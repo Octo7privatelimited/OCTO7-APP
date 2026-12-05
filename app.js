@@ -11,7 +11,9 @@ const PAGES = {
   wdm: {t: "Withdrawal Management", f: wdm}, kycr: {t: "KYC Review", f: kycr}, ords: {t: "Orders & Delivery", f: ords},
   prodm: {t: "Products", f: prodm}, bvrun: {t: "BV Matching & Expiry", f: bvrun}, pubedit: {t: "Website Pages", f: pubedit},
   hrnew: {t: "Add New Staff", f: hrnew}, hrlist: {t: "Staff List", f: hrlist},
-  poolfund: {t: "Pool & Lifestyle Fund", f: poolfund}, lfclaims: {t: "Lifestyle Fund Claims", f: lfclaims}
+  poolfund: {t: "Pool & Lifestyle Fund", f: poolfund}, lfclaims: {t: "Lifestyle Fund Claims", f: lfclaims},
+  taxsales: {t: "Sales & Invoices Report", f: taxsales}, taxcomm: {t: "Commission Earned Report", f: taxcomm}, taxpay: {t: "Payouts Report", f: taxpay}, taxtds: {t: "TDS Summary Report", f: taxtds},
+  auditliab: {t: "Wallet Liability Snapshot", f: auditliab}, auditsum: {t: "Period Financial Summary", f: auditsum}
 };
 
 const ID_KEY = "octo7_active_member_id";
