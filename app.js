@@ -191,25 +191,38 @@ sb.auth.onAuthStateChange(ev => {
 
 const start = () => sb.auth.getSession().then(({data}) => boot(data.session));
 const nv = performance.getEntriesByType ? performance.getEntriesByType("navigation")[0] : null;
-if (nv && nv.type !== "navigate") start();
-else {
-  const sp = $("#splash"), im = sp ? $("img", sp) : null;
-  if (sp && im) {
-    sp.hidden = false;
-    const run = () => {
-      im.classList.add("go");
-      setTimeout(() => {
-        document.body.classList.add("noenter");
-        if (typeof app !== "undefined" && app) app.classList.add("over");
-        start();
-        setTimeout(() => {
-          if (typeof app !== "undefined" && app) app.classList.remove("over");
-          document.body.classList.remove("noenter");
-          sp.remove();
-        }, 650);
-      }, 3500);
-    };
-    im.onerror = () => { sp.remove(); start(); };
-    if (im.complete && im.naturalWidth) run(); else im.onload = run;
-  } else start();
+
+/* First screen when the app is opened: the OCTO7 lettering and the logo (silver ring with the gold 7) zoom in from small
+   to full size, stay for a moment, then the app opens (Sign In screen, or the member Welcome page when already logged in). */
+function runSplash(done) {
+  const old = $("#splash"); if (old) old.remove();
+  const ov = document.createElement("div");
+  ov.id = "octoSplash";
+  ov.style.cssText = "position:fixed;inset:0;z-index:9999;background:#17171b;overflow:hidden";
+  const slot = (top, w, src, alt) => `<div style="position:absolute;left:0;right:0;top:${top};display:flex;justify-content:center;transform:translateY(-50%)"><img src="${src}" alt="${alt}" style="display:block;width:${w};height:auto;opacity:0"></div>`;
+  ov.innerHTML = slot("19%", "min(58vw, 270px)", LOGO_WORD, "OCTO7") + slot("57%", LOGO_INTRO_W, LOGO_RING, "");
+  document.body.appendChild(ov);
+  const [word, ring] = [...ov.querySelectorAll("img")];
+  let opened = false;
+  const open = () => { if (!opened) { opened = true; done(); } };
+  const finish = () => {
+    open();
+    try { ov.animate([{opacity: 1}, {opacity: 0}], {duration: 550, easing: "ease", fill: "forwards"}).finished.then(() => ov.remove(), () => ov.remove()); }
+    catch (_) { ov.remove(); }
+  };
+  setTimeout(finish, 7000);   /* never stay stuck on this screen */
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const ready = img => new Promise(res => { if (img.complete) return res(); img.onload = img.onerror = () => res(); });
+  Promise.race([Promise.all([ready(word), ready(ring)]), sleep(2500)]).then(async () => {
+    try { ring.style.translate = (ringShiftOf(ring) * 100).toFixed(2) + "% 0"; } catch (_) {}
+    const ease = "cubic-bezier(.22,1,.36,1)", kf = [{transform: "scale(.3)", opacity: 0}, {transform: "scale(1)", opacity: 1}];
+    try {
+      word.animate(kf, {duration: 1000, easing: ease, fill: "forwards"});
+      await ring.animate(kf, {duration: 1000, delay: 250, easing: ease, fill: "forwards"}).finished;
+    } catch (_) { word.style.opacity = ring.style.opacity = 1; }
+    await sleep(1200);
+    finish();
+  });
 }
+if (nv && nv.type !== "navigate") start();
+else runSplash(start);
