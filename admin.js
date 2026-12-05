@@ -5,36 +5,37 @@ const FA = [["Human Resource (HR)", [["Add New Staff", "hrnew"], ["Staff List", 
     ["Payment Verification"], ["Bank Transfer Management"], ["Member Wallet"], ["Commission Calculation"], ["Withdrawal Management", "wdm"], ["Pool & Lifestyle Fund", "poolfund"], ["Lifestyle Fund Claims", "lfclaims"], ["Child ID to Main ID Transfers"],
     ["Refund Management"], ["Daily Accounts"], ["Financial Reports"], ["Tax & Compliance Accounts", [["Sales & Invoices Report", "taxsales"], ["Commission Earned Report", "taxcomm"], ["Payouts Report", "taxpay"], ["TDS Summary Report", "taxtds"]]],
     ["Audit & Reconciliation", [["Wallet Liability Snapshot", "auditliab"], ["Period Financial Summary", "auditsum"]]]]],
+  ["CA Reports", [["Sales & Invoices Report", "taxsales"], ["Commission Earned Report", "taxcomm"], ["Payouts Report", "taxpay"], ["TDS Summary Report", "taxtds"], ["Wallet Liability Snapshot", "auditliab"], ["Period Financial Summary", "auditsum"]]],
   ["Coupons & Pins Management", [["Coupon & Pin Dashboard", "cpd"], ["Generate Pin & Distribution", "cpg"], ["Coupon & Pin History", "cph"]]],
   ["Sales Department", [["Orders & Delivery", "ords"]]], ["Marketing Department"], ["Member Relations", [["KYC Review", "kycr"]]], ["Network Department"], ["Customer Support"], ["IT & Software"],
   ["Product Management", [["Products", "prodm"]]], ["Purchase & Procurement"], ["Inventory & Warehouse"], ["Logistics & Distribution"], ["Legal & Compliance"], ["Quality Control"], ["Training & Development"]];
-const FAI = {"Human Resource (HR)": "briefcase", "Administration": "tool", "Accounts & Finance": "wallet", "Coupons & Pins Management": "ticket", "Sales Department": "trend", "Marketing Department": "megaphone",
+const FAI = {"Human Resource (HR)": "briefcase", "Administration": "tool", "Accounts & Finance": "wallet", "CA Reports": "chart", "Coupons & Pins Management": "ticket", "Sales Department": "trend", "Marketing Department": "megaphone",
   "Member Relations": "smile", "Network Department": "globe", "Customer Support": "headset", "IT & Software": "monitor", "Product Management": "package", "Purchase & Procurement": "clipboard",
   "Inventory & Warehouse": "archive", "Logistics & Distribution": "truck", "Legal & Compliance": "scale", "Quality Control": "search", "Training & Development": "book",
   "BV Calculation & Matching": "chart", "Withdrawal Management": "card", "Member Wallet": "wallet"};
 
 /* tile permission keys: the same keys as staff_departments.tile in the database */
-const FA_TILE_KEY = {"Human Resource (HR)": "hr", "Administration": "administration", "Accounts & Finance": "accounts_finance", "Coupons & Pins Management": "coupons_pins",
+const FA_TILE_KEY = {"Human Resource (HR)": "hr", "Administration": "administration", "Accounts & Finance": "accounts_finance", "CA Reports": "ca_reports", "Coupons & Pins Management": "coupons_pins",
   "Sales Department": "sales", "Marketing Department": "marketing", "Member Relations": "member_relations", "Network Department": "network", "Customer Support": "customer_support",
   "IT & Software": "it_software", "Product Management": "product_management", "Purchase & Procurement": "purchase", "Inventory & Warehouse": "inventory",
   "Logistics & Distribution": "logistics", "Legal & Compliance": "legal", "Quality Control": "quality", "Training & Development": "training"};
-/* page key -> the tile it belongs to */
+/* page key -> the tiles it belongs to (the report pages are in Accounts & Finance and in CA Reports) */
 const PAGE_TILE = {};
 (function walk(list, tile) {
   for (const m of list) {
     const t = tile || FA_TILE_KEY[m[0]];
-    if (Array.isArray(m[1])) walk(m[1], t); else if (m[1]) PAGE_TILE[m[1]] = t;
+    if (Array.isArray(m[1])) walk(m[1], t); else if (m[1]) (PAGE_TILE[m[1]] = PAGE_TILE[m[1]] || []).push(t);
   }
 })(FA, null);
 /* a staff may open a page only when its tile was given to him (the Human Resource tile is for the founder only) */
 function staffCanOpen(p) {
   if (p === "fa" || p === "soon") return true;
   const t = PAGE_TILE[p];
-  return !!t && t !== "hr" && !!staffInfo && staffInfo.tiles.includes(t);
+  return !!t && !!staffInfo && t.some(x => x !== "hr" && staffInfo.tiles.includes(x));
 }
 const adm = () => {
-  const t = PAGE_TILE[page];
-  const ok = isAdmin || (!!staffInfo && !!t && t !== "hr" && staffInfo.tiles.includes(t));
+  const t = PAGE_TILE[page] || [];
+  const ok = isAdmin || (!!staffInfo && t.some(x => x !== "hr" && staffInfo.tiles.includes(x)));
   if (!ok) { go(staffInfo ? "fa" : "portal", false); throw new Error("not allowed"); }
 };
 async function mmap(ids) {
