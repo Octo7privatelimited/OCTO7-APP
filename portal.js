@@ -35,6 +35,7 @@ function render() {
   app.innerHTML = `${topBar}
   <main id="v"><p class="mut">Loading…</p></main>
   <nav>${(staffInfo ? NAV_STAFF : NAV).map(([k, l]) => `<button data-p="${k}" class="${k === page ? "on" : ""}">${l}</button>`).join("")}</nav>`;
+  fitBarTitle();
   if ($("#bk")) $("#bk").onclick = () => { if (page === "fa" && faPath.length) { faPath.pop(); render(); } else go(hist.pop() || (staffInfo ? "fa" : "portal"), false); };
   app.querySelectorAll("nav button").forEach(b => b.onclick = () => {
     if (staffInfo) { if (b.dataset.p === "logout") return logout(); hist = []; faPath = []; return go("fa", false); }
@@ -72,7 +73,8 @@ body[data-theme] #v .row{border-color:var(--tline) !important}
 body[data-theme] #v :is(input,select,textarea){background:var(--tinput) !important;color:var(--tfg) !important;border-color:var(--tline) !important}
 body[data-theme="light"] #v .btn{background:#1b1e23 !important;color:#fff !important}
 body[data-theme="light"] #v img{background:#e9ecef;border-radius:12px;padding:6px;box-shadow:0 1px 5px rgba(0,0,0,.14)}
-.ht-wrap{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:8px 20px 16px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+#homeTiles{margin-top:30px}
+.ht-wrap{position:relative;display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:8px 20px 16px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 .ht-wrap::-webkit-scrollbar{display:none}
 .ht{flex:0 0 76%;max-width:290px;min-height:150px;border:0;border-radius:22px;padding:18px;scroll-snap-align:center;display:flex;flex-direction:column;justify-content:space-between;text-align:left;font:inherit;cursor:pointer}
 .ht svg{width:32px;height:32px}
@@ -81,7 +83,9 @@ body[data-theme="light"] #v img{background:#e9ecef;border-radius:12px;padding:6p
 .ht.blue{background:linear-gradient(135deg,#0a2a5e,#14408a);color:#fff}
 .ht.light{background:#F8F9FA;color:#1b1e23;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
 .ht.green{background:linear-gradient(135deg,#046c4e,#0e9f6e);color:#fff}
-.home-rank{margin:0;padding:6px 24px 28px;color:rgba(255,255,255,.88);font-size:1rem;line-height:1.6}
+.home-rank{margin:0;padding:6px 24px 28px;font-size:1rem;line-height:1.55}
+.hr1{display:block;font-weight:700;color:#fff}
+.hr2{display:block;margin-top:4px;font-weight:500;color:rgba(255,255,255,.88)}
 `;
 function applyTheme(p) {
   if (!$("#octoThemeCss")) { const st = document.createElement("style"); st.id = "octoThemeCss"; st.textContent = THEME_CSS; document.head.appendChild(st); }
@@ -91,6 +95,18 @@ function applyTheme(p) {
   if (m) m.setAttribute("content", THEME_BAR[t] || "#17171b");
 }
 
+/* the page title in the top bar stays on one line and is never cut: the letters get smaller when the title is long */
+function fitBarTitle() {
+  const bar = $(".tb"), b = bar && $("b", bar);
+  if (!b) return;
+  b.style.whiteSpace = "nowrap"; b.style.overflow = "visible"; b.style.textOverflow = "clip"; b.style.fontSize = "";
+  let fs = parseFloat(getComputedStyle(b).fontSize);
+  const over = () => b.getBoundingClientRect().left + b.scrollWidth > bar.getBoundingClientRect().right - 14 || b.scrollWidth > b.clientWidth + 1;
+  while (over() && fs > 11) { fs -= 0.5; b.style.fontSize = fs + "px"; }
+}
+window.addEventListener("resize", fitBarTitle);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitBarTitle);
+
 /* ---------- home: three sliding tiles and the rank text under them ---------- */
 const HOME_TILES = [
   ["ranks", "Ranks & Rewards", "Your rank path and rewards", "blue", "trend"],
@@ -99,20 +115,43 @@ const HOME_TILES = [
 const homeTilesHtml = () => `<section id="homeTiles">
   <div class="ht-wrap">${HOME_TILES.map(([pg, t, sub, th, ico]) => `<button class="ht ${th}" data-go="${pg}" type="button">${ic(ico)}<span><b>${esc(t)}</b><small>${esc(sub)}</small></span></button>`).join("")}</div>
   <p class="home-rank" id="homeRank"></p></section>`;
-/* the line under the tiles changes with the rank of the ID */
+/* the tiles slide by themselves: every tile stays 4.5 seconds, then the next one comes. A finger on the tiles stops the sliding,
+   the finger can slide them, and the automatic sliding starts again 4.5 seconds after the finger is lifted. */
+function startTileSlider(wrap) {
+  if (!wrap || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
+  let touching = false, idle = Date.now();
+  const down = () => { touching = true; }, up = () => { touching = false; idle = Date.now(); };
+  wrap.addEventListener("touchstart", down, {passive: true});
+  wrap.addEventListener("touchend", up, {passive: true});
+  wrap.addEventListener("touchcancel", up, {passive: true});
+  wrap.addEventListener("pointerdown", down);
+  wrap.addEventListener("pointerup", up);
+  wrap.addEventListener("pointercancel", up);
+  const timer = setInterval(() => {
+    if (!document.body.contains(wrap)) { clearInterval(timer); return; }
+    if (touching || Date.now() - idle < 4500) return;
+    const tiles = [...wrap.children], mid = wrap.scrollLeft + wrap.clientWidth / 2, centre = t => t.offsetLeft + t.offsetWidth / 2;
+    let cur = 0;
+    tiles.forEach((t, i) => { if (Math.abs(centre(t) - mid) < Math.abs(centre(tiles[cur]) - mid)) cur = i; });
+    const next = tiles[(cur + 1) % tiles.length];
+    wrap.scrollTo({left: next.offsetLeft - (wrap.clientWidth - next.offsetWidth) / 2, behavior: "smooth"});
+    idle = Date.now() + 900;
+  }, 500);
+}
+/* the two lines under the tiles change with the rank of the ID: the first line is bolder */
 async function homeRankText(code) {
   const {data} = await sb.from("members").select("rank_level").eq("user_id", code).maybeSingle();
   const lvl = +(data?.rank_level || 0);
-  if (lvl === 0) return "You are now an Associate member. Achieve bronze rank and earn rank bonus.";
-  if (lvl === 1) return "You are now Bronze rank. Achieve silver rank and earn rank bonus.";
-  if (lvl === 2) return "You are now Silver rank. Achieve gold rank and earn rank bonus.";
+  if (lvl === 0) return ["You are now an Associate member.", "Achieve bronze rank and earn rank bonus."];
+  if (lvl === 1) return ["You are now Bronze rank.", "Achieve silver rank and earn rank bonus."];
+  if (lvl === 2) return ["You are now Silver rank.", "Achieve gold rank and earn rank bonus."];
   const lf = await myLifestyle(code), f = k => lf.find(x => x.key === k);
   const fund = k => `${f(k).label.replace("Accumulated ", "")}: ${inr(f(k).balance)} of ${inr(f(k).target)}`;
-  if (lvl === 3) return `You are now Gold rank. Achieve platinum rank to share the monthly pool income and start the Two Wheeler Fund (target ${inr(f("two_wheeler").target)}).`;
-  if (lvl === 4) return `You are now Platinum rank and share the monthly pool income. ${fund("two_wheeler")}. Achieve sapphire rank to start the Car Fund (target ${inr(f("car").target)}).`;
-  if (lvl === 5) return `You are now Sapphire rank and share the monthly pool income. ${fund("car")}. Achieve emerald rank to start the Home Fund (target ${inr(f("home").target)}).`;
-  if (lvl === 6) return `You are now Emerald rank and share the monthly pool income. ${fund("home")}. Achieve diamond rank, the highest rank.`;
-  return "You are now Diamond rank, the highest rank. You share the monthly pool income.";
+  if (lvl === 3) return ["You are now Gold rank.", `Achieve platinum rank to share the monthly pool income and start the Two Wheeler Fund (target ${inr(f("two_wheeler").target)}).`];
+  if (lvl === 4) return ["You are now Platinum rank and share the monthly pool income.", `${fund("two_wheeler")}. Achieve sapphire rank to start the Car Fund (target ${inr(f("car").target)}).`];
+  if (lvl === 5) return ["You are now Sapphire rank and share the monthly pool income.", `${fund("car")}. Achieve emerald rank to start the Home Fund (target ${inr(f("home").target)}).`];
+  if (lvl === 6) return ["You are now Emerald rank and share the monthly pool income.", `${fund("home")}. Achieve diamond rank, the highest rank.`];
+  return ["You are now Diamond rank, the highest rank.", "You share the monthly pool income."];
 }
 /* Ranks & Rewards page (blue): the full rank path with what each rank needs and gives */
 async function ranksPage() {
@@ -131,8 +170,9 @@ async function ranksPage() {
   $("#v").innerHTML = `<p class="note" style="margin:4px 4px 12px">${lvl ? "Your rank: " + esc(RANKS[lvl]) : "You are an Associate member."} Only the direct associates you bring in, and the teams that grow through them, count for a rank.</p>
   ${RANKS.slice(1).map((name, i) => `<div class="card" style="${lvl === i + 1 ? "box-shadow:0 0 0 2px #fff" : ""}">
     <h2 style="margin:0 0 6px">${esc(name)}${lvl === i + 1 ? ' <span class="note">(your rank)</span>' : ""}</h2>
-    <p class="note" style="margin:0 0 6px">${i === 0 ? `${need[0]} direct associates` : `${need[i]} direct associates and ${prev} ${esc(RANKS[i])} rank holders in your direct associates or their links`}</p>
-    <p style="margin:0">${esc(gives[i])}</p></div>`).join("")}`;
+    <p style="margin:0;font-weight:600">${i === 0 ? `${need[0]} direct associates` : `${need[i]} direct associates + ${prev} ${esc(RANKS[i])} ranks`}</p>
+    ${i === 0 ? "" : `<p class="note" style="margin:4px 0 8px">(${prev} ${esc(RANKS[i])} ranks through your direct associates or their team)</p>`}
+    <p style="margin:${i === 0 ? "8px" : "0"} 0 0">${esc(gives[i])}</p></div>`).join("")}`;
 }
 
 /* Member portal: logo and name zoom in, then glide up into the header (once per login) */
@@ -239,7 +279,7 @@ async function portal() {
   $("#v").insertAdjacentHTML("beforeend", homeTilesHtml());
   const home = $("#homeTiles");
   home.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
-  homeRankText(cur.member_code).then(t => { const el = $("#homeRank"); if (el) el.textContent = t; }).catch(() => {});
+  homeRankText(cur.member_code).then(t => { const el = $("#homeRank"); if (el) el.innerHTML = `<span class="hr1">${esc(t[0])}</span><span class="hr2">${esc(t[1])}</span>`; }).catch(() => {});
   /* bring the name close to the logo so that a long name gets more room */
   const pl = $(".pt-left", $("#ptBox")), nw0 = $(".pt-name-wrap", $("#ptBox")), lg0 = $(".plogo", $("#ptBox"));
   if (pl) pl.style.gap = "6px";
@@ -248,7 +288,7 @@ async function portal() {
   /* the logo decides where the name starts: fit again when it has loaded */
   const lg = $(".plogo", $("#ptBox"));
   if (lg && !lg.complete) lg.addEventListener("load", () => fitPortalName($("#ptBox")));
-  if (settled) { fitPortalName($("#ptBox")); return; }
+  if (settled) { fitPortalName($("#ptBox")); startTileSlider($(".ht-wrap", home)); return; }
 
   const box = $("#ptBox"), logo = $(".plogo", box), nameWrap = $(".pt-name-wrap", box);
   const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -298,6 +338,7 @@ async function portal() {
     nameWrap.style.transform = `translate3d(${dxN}px, ${dyN}px, 0) scale(${sN})`;
 
     home.style.display = "";
+    startTileSlider($(".ht-wrap", home));
     try { home.animate([{opacity: 0, transform: "translateY(14px)"}, {opacity: 1, transform: "none"}], {duration: 700, delay: 700, easing: "ease", fill: "backwards"}); } catch (_) {}
     // PLAY: glide into the header (the Menu button fades in)
     const mn = $("#mn", box);
