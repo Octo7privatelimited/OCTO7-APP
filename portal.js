@@ -170,25 +170,25 @@ async function homeRankText(code) {
   if (lvl === 2) return ["You are now Silver rank.", "Achieve gold rank and earn rank bonus."];
   const lf = await myLifestyle(code), f = k => lf.find(x => x.key === k);
   const fund = k => `${f(k).label.replace("Accumulated ", "")}: ${inr(f(k).balance)} of ${inr(f(k).target)}`;
-  if (lvl === 3) return ["You are now Gold rank.", `Achieve platinum rank to share the monthly pool income and start the Two Wheeler Fund.`];
-  if (lvl === 4) return ["You are now Platinum rank and share the monthly pool income.", `${fund("two_wheeler")}. Achieve sapphire rank to start the Car Fund.`];
-  if (lvl === 5) return ["You are now Sapphire rank and share the monthly pool income.", `${fund("car")}. Achieve emerald rank to start the Home Fund.`];
-  if (lvl === 6) return ["You are now Emerald rank and share the monthly pool income.", `${fund("home")}. Achieve diamond rank, the highest rank.`];
-  return ["You are now Diamond rank, the highest rank.", "You share the monthly pool income."];
+  if (lvl === 3) return ["You are now Gold rank.", "Achieve platinum rank to share the monthly pool income + Two Wheeler Fund."];
+  if (lvl === 4) return ["You are now Platinum rank (Monthly pool income + Two Wheeler Fund).", `${fund("two_wheeler")}. Achieve sapphire rank (45 direct associates) for Monthly pool income + Car Fund.`];
+  if (lvl === 5) return ["You are now Sapphire rank (Monthly pool income + Car Fund).", `${fund("car")}. Achieve emerald rank (60 direct associates) for Travel Fund + Home Fund.`];
+  if (lvl === 6) return ["You are now Emerald rank (Travel Fund + Home Fund).", `${fund("home")}. Achieve diamond rank (70 direct associates), the highest rank.`];
+  return ["You are now Diamond rank, the highest rank.", "You share the monthly pool income + Home Fund."];
 }
 /* Ranks & Rewards page (blue): the full rank path with what each rank needs and gives */
 async function ranksPage() {
   const cur = activeMe();
   const {data} = await sb.from("members").select("rank_level").eq("user_id", cur.member_code).maybeSingle();
   const lvl = +(data?.rank_level || 0);
-  const need = String(cfg.rank_directs || "7,14,21,31,45,55,70").split(",").map(x => +x.trim());
+  const need = String(cfg.rank_directs || "7,14,21,31,45,60,70").split(",").map(x => +x.trim());
   const prev = +cfg.rank_prev_required || 3;
   const gives = [
     "Rank bonus", "Rank bonus", "Rank bonus",
-    "Monthly pool income share. Two Wheeler Fund",
-    "Monthly pool income share. Car Fund",
-    "Monthly pool income share. Home Fund",
-    "Monthly pool income share"];
+    "Monthly pool income + Two Wheeler Fund",
+    "Monthly pool income + Car Fund",
+    "Travel Fund + Home Fund",
+    "Monthly pool income + Home Fund"];
   $("#v").innerHTML = `<p class="note" style="margin:4px 4px 12px">${lvl ? "Your rank: " + esc(RANKS[lvl]) : "You are an Associate member."} Only the direct associates you bring in, and the teams that grow through them, count for a rank.</p>
   ${RANKS.slice(1).map((name, i) => `<div class="card" style="${lvl === i + 1 ? "box-shadow:0 0 0 2px #fff" : ""}">
     <h2 style="margin:0 0 6px">${esc(name)}${lvl === i + 1 ? ' <span class="note">(your rank)</span>' : ""}</h2>
@@ -301,7 +301,7 @@ async function portal() {
   $("#v").insertAdjacentHTML("beforeend", homeTilesHtml());
   const home = $("#homeTiles");
   home.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
-  homeRankText(cur.member_code).then(t => { const el = $("#homeRank"); if (el) el.innerHTML = `<span class="hr1">${esc(t[0])}</span><span class="hr2">${esc(t[1])}</span>`; }).catch(() => {});
+  homeRankText(cur.member_code).then(t => { const el = $("#homeRank"); if (el) el.innerHTML = `<span class="hr1">${t[0]}</span><span class="hr2">${esc(t[1])}</span>`; }).catch(() => {});
   /* bring the name close to the logo so that a long name gets more room */
   const pl = $(".pt-left", $("#ptBox")), nw0 = $(".pt-name-wrap", $("#ptBox")), lg0 = $(".plogo", $("#ptBox"));
   if (pl) pl.style.gap = "6px";
