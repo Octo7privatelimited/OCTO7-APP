@@ -110,9 +110,9 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitBarTitl
 
 /* ---------- home: three sliding tiles and the rank text under them ---------- */
 const HOME_TILES = [
-  ["ranks", "Ranks & Rewards", "Your rank path and rewards", "blue", "trend"],
+  ["ranks", "Ranks & Rewards", "Your rank path and rewards", "light", "trend"],
   ["shop", "Products & Catalog", "Dresses and collections", "light", "package"],
-  ["announce", "Announcements", "News from the company", "green", "megaphone"]];
+  ["announce", "Announcements", "News from the company", "light", "megaphone"]];
 /* the tile row is a loop: a copy of the last tile stands in front of the first and copies of the first two tiles stand behind the last,
    so the tiles can keep moving in one direction without ever running back */
 const tileHtml = ([pg, t, sub, th, ico], copy) => `<button class="ht ${th}" data-go="${pg}" type="button"${copy ? ' aria-hidden="true" tabindex="-1"' : ""}>${ic(ico)}<span><b>${esc(t)}</b><small>${esc(sub)}</small></span></button>`;
