@@ -52,11 +52,12 @@ function render() {
 }
 
 /* ---------- colour themes of the pages opened from the home tiles ---------- */
-const PAGE_THEME = {ranks: "blue", shop: "light", announce: "green"};
+const PAGE_THEME = {ranks: "light", shop: "light", announce: "light"};
 const THEME_BAR = {blue: "#082350", light: "#ffffff", green: "#055640"};
+const THEME_PAGE = {blue: "#0a2a5e", light: "#ffffff", green: "#066b4d"};
 const THEME_CSS = `
 body[data-theme="blue"]{--tbg:#0a2a5e;--tbar:#082350;--tcard:rgba(255,255,255,.09);--tline:rgba(255,255,255,.18);--tfg:#fff;--tmut:rgba(255,255,255,.74);--tinput:rgba(255,255,255,.1)}
-body[data-theme="light"]{--tbg:#F8F9FA;--tbar:#ffffff;--tcard:#ffffff;--tline:#e2e5e9;--tfg:#1b1e23;--tmut:#5b6470;--tinput:#f1f3f5}
+body[data-theme="light"]{--tbg:#ffffff;--tbar:#ffffff;--tcard:#F8F9FA;--tline:#e2e5e9;--tfg:#1b1e23;--tmut:#5b6470;--tinput:#f1f3f5}
 body[data-theme="green"]{--tbg:#066b4d;--tbar:#055640;--tcard:rgba(255,255,255,.1);--tline:rgba(255,255,255,.2);--tfg:#fff;--tmut:rgba(255,255,255,.78);--tinput:rgba(255,255,255,.12)}
 body[data-theme]{background:var(--tbg) !important}
 body[data-theme] #app{background:var(--tbg) !important;color:var(--tfg)}
@@ -92,6 +93,8 @@ function applyTheme(p) {
   if (!$("#octoThemeCss")) { const st = document.createElement("style"); st.id = "octoThemeCss"; st.textContent = THEME_CSS; document.head.appendChild(st); }
   const t = PAGE_THEME[p] || "";
   if (t) document.body.dataset.theme = t; else document.body.removeAttribute("data-theme");
+  /* the whole screen takes the page colour, also the part below a short page */
+  document.documentElement.style.background = t ? THEME_PAGE[t] : "";
   const m = document.querySelector('meta[name="theme-color"]');
   if (m) m.setAttribute("content", THEME_BAR[t] || "#17171b");
 }
@@ -204,9 +207,9 @@ async function ranksPage() {
     "Monthly pool income share + Car Fund",
     "Monthly pool income share + Home Fund",
     "Monthly pool income share"];
-  $("#v").innerHTML = `<p class="note" style="margin:4px 4px 12px">${lvl ? "Your rank: " + esc(RANKS[lvl]) : "You are an Associate member."} Only the direct associates you bring in, and the teams that grow through them, count for a rank.</p>
-  ${RANKS.slice(1).map((name, i) => `<div class="card" style="${lvl === i + 1 ? "box-shadow:0 0 0 2px #fff" : ""}">
-    <h2 style="margin:0 0 6px">${esc(name)}${lvl === i + 1 ? ' <span class="note">(your rank)</span>' : ""}</h2>
+  $("#v").innerHTML = `<p class="note" style="margin:4px 4px 12px">${lvl ? "Your rank: " + esc(RANKS[lvl]) + " Rank" : "You are an Associate member."} Only the direct associates you bring in, and the teams that grow through them, count for a rank.</p>
+  ${RANKS.slice(1).map((name, i) => `<div class="card" style="${lvl === i + 1 ? "box-shadow:0 0 0 2px #1b1e23" : ""}">
+    <h2 style="margin:0 0 6px">${esc(name)} Rank${lvl === i + 1 ? ' <span class="note">(your rank)</span>' : ""}</h2>
     <p style="margin:0;font-weight:600">${i === 0 ? `${need[0]} direct associates` : `Total ${need[i]} direct associates + ${prev} ${esc(RANKS[i])} ranks`}</p>
     ${i === 0 ? "" : `<p class="note" style="margin:4px 0 8px">(${prev} ${esc(RANKS[i])} ranks through your direct associates or their team)</p>`}
     <p style="margin:${i === 0 ? "8px" : "0"} 0 0">${esc(gives[i])}</p></div>`).join("")}`;
