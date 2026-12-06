@@ -167,9 +167,9 @@ function startTileSlider(wrap) {
 async function homeRankText(code) {
   const {data} = await sb.from("members").select("rank_level").eq("user_id", code).maybeSingle();
   const lvl = +(data?.rank_level || 0);
-  if (lvl === 0) return ["You are now an ", "ASSOCIATE MEMBER", "", "Achieve your bronze rank to earn your rank bonus."];
-  if (lvl === 1) return ["You are now ", "BRONZE RANK", "", "Achieve your silver rank to earn your rank bonus."];
-  if (lvl === 2) return ["You are now ", "SILVER RANK", "", "Achieve your gold rank to earn your rank bonus."];
+  if (lvl === 0) return ["You are now an ", "ASSOCIATE MEMBER", "", "Achieve bronze rank to earn your rank bonus."];
+  if (lvl === 1) return ["You are now ", "BRONZE RANK", "", "Achieve silver rank to earn your rank bonus."];
+  if (lvl === 2) return ["You are now ", "SILVER RANK", "", "Achieve gold rank to earn your rank bonus."];
   const lf = await myLifestyle(code), f = k => lf.find(x => x.key === k);
   const fund = k => `${f(k).label.replace("Accumulated ", "")}: ${inr(f(k).balance)} of ${inr(f(k).target)}`;
   if (lvl === 3) return ["You are now ", "GOLD RANK", "", `Achieve platinum rank to share the monthly pool income and start the Two Wheeler Fund.`];
