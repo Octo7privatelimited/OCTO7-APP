@@ -222,11 +222,18 @@ async function wdm() {
     return call(sb.rpc("process_withdrawal", {p_id: id, p_status: a}));
   });
 }
+/* orders: every order also lists its items with the size and colour the customer chose, so that the right dress is delivered */
 async function ords() {
   adm();
   const o = await call(sb.from("orders").select("*").order("created_at", {ascending: false}).limit(50));
   const M = await mmap(o.map(x => x.user_id));
-  $("#v").innerHTML = o.map(x => `<div class="card"><div class="row" style="border:0"><span>${mc(M[x.user_id], x.user_id)}<br><span class="note">${day(x.created_at)}, ${x.kind === "first" ? "first purchase" : "repurchase"}, ${inr(x.net_amount)}</span></span><span class="tag">${STATUS[x.status] || x.status}</span></div>${x.status === "Pending" ? btns(x.id, [["confirm", "Confirm order"], ["cancel", "Cancel order"]]) : ""}</div>`).join("") || '<p class="mut">No orders yet.</p>';
+  let items = [];
+  if (o.length) {
+    const r = await sb.from("order_items").select("order_id,product_name,qty,size,colour").in("order_id", o.map(x => x.id));
+    items = r.data || [];
+  }
+  const lines = id => items.filter(i => i.order_id === id).map(i => `<br>${esc(i.product_name)} x ${i.qty}${i.size ? ", size " + esc(i.size) : ""}${i.colour ? ", " + esc(i.colour) : ""}`).join("");
+  $("#v").innerHTML = o.map(x => `<div class="card"><div class="row" style="border:0"><span>${mc(M[x.user_id], x.user_id)}<br><span class="note">${day(x.created_at)}, ${x.kind === "first" ? "first purchase" : "repurchase"}, ${inr(x.net_amount)}${lines(x.id)}</span></span><span class="tag">${STATUS[x.status] || x.status}</span></div>${x.status === "Pending" ? btns(x.id, [["confirm", "Confirm order"], ["cancel", "Cancel order"]]) : ""}</div>`).join("") || '<p class="mut">No orders yet.</p>';
   bindAct(ords, (id, a) => {
     if (a === "confirm") {
       const method = prompt("Payment method (Bank Transfer, UPI, Cash, Other)", "Bank Transfer");
@@ -251,22 +258,70 @@ async function kycr() {
 
 /* ---- products, BV, website pages ---- */
 const POOL_CATS = [50, 100, 150, 200, 250];
+const CAT_NAMES = ["Mens", "Womens", "Kids"];
+const OFFER_NAMES = [["special", "Special Offer"], ["seasonal", "Seasonal Offer"], ["clearance", "Stock Clearance Offer"]];
+const csvList = s => [...new Set(String(s || "").split(",").map(x => x.trim()).filter(Boolean))];
+/* the picture is made smaller on the phone before it is uploaded */
+async function shrinkImage(file) {
+  try {
+    const bmp = await createImageBitmap(file), s = Math.min(1, 1000 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas"); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    const b = await new Promise(r => c.toBlob(r, "image/jpeg", 0.82));
+    return b || file;
+  } catch (_) { return file; }
+}
+async function uploadProductImage(id, file) {
+  const blob = await shrinkImage(file), path = `${id}/${Date.now()}.jpg`;
+  const {error} = await sb.storage.from("product-images").upload(path, blob, {contentType: "image/jpeg", upsert: false});
+  if (error) throw new Error(error.message);
+  return path;
+}
+/* the catalog fields are the same in the Add form and in every product: category, combo, offer, season, sizes, colours, picture */
+const catFields = (x, seasons, isNew) => `
+  <label>Category<select name="cc"${isNew ? " required" : ""}>${isNew ? '<option value="" disabled selected>Choose category</option>' : '<option value="">No category</option>'}${CAT_NAMES.map(c => `<option value="${c}"${x.catalog_category === c ? " selected" : ""}>${c}</option>`).join("")}</select></label>
+  <label style="display:flex;align-items:center;gap:10px;margin:8px 0"><input type="checkbox" name="combo" style="width:auto;flex:none"${x.is_combo ? " checked" : ""}><span>This is a combo (more than one item)</span></label>
+  <label>Items in the combo<input name="ci" value="${esc(x.combo_items || "")}" placeholder="Example: Shirt, Pant, Belt"></label>
+  <label>Offer<select name="ot"><option value="">No offer</option>${OFFER_NAMES.map(([k, l]) => `<option value="${k}"${x.offer_type === k ? " selected" : ""}>${l}</option>`).join("")}</select></label>
+  <label>Season or festival (only for Seasonal Offer)<select name="sk"><option value="">Choose</option>${seasons.map(s => `<option value="${esc(s.key)}"${x.season_key === s.key ? " selected" : ""}>${esc(s.heading)}</option>`).join("")}</select></label>
+  <label>Sizes, separated by commas<input name="sz" value="${esc((x.sizes || []).join(", "))}" placeholder="S, M, L, XL"></label>
+  <label>Colours, separated by commas<input name="cl" value="${esc((x.colours || []).join(", "))}" placeholder="Red, Blue, Black"></label>
+  <label>Picture<input name="img" type="file" accept="image/*"></label>`;
+function readCatFields(box) {
+  const g = n => box.querySelector(`[name="${n}"]`), ot = g("ot").value;
+  if (ot === "seasonal" && !g("sk").value) throw new Error("Choose the season or festival for a Seasonal Offer.");
+  return {catalog_category: g("cc").value || null, is_combo: g("combo").checked, combo_items: g("ci").value.trim() || null,
+    offer_type: ot || null, season_key: ot === "seasonal" ? g("sk").value : null, sizes: csvList(g("sz").value), colours: csvList(g("cl").value)};
+}
 async function prodm() {
   adm();
-  const p = await call(sb.from("products").select("*").order("created_at", {ascending: false}));
+  const [p, sw] = await Promise.all([call(sb.from("products").select("*").order("created_at", {ascending: false})), call(sb.from("catalog_switches").select("*").order("sort"))]);
+  const seasons = sw.filter(s => s.kind === "season");
   const catOpts = sel => `<option value="">No category</option>${POOL_CATS.map(c => `<option value="${c}"${+sel === c ? " selected" : ""}>Category ${c}</option>`).join("")}`;
-  $("#v").innerHTML = `<form id="pf2" class="card"><h2>Add a product</h2><label>Name<input name="name" required></label><label>Description<input name="description"></label>
+  const tagLine = x => [x.catalog_category, x.is_combo ? "Combo" : "", x.offer_type ? (OFFER_NAMES.find(o => o[0] === x.offer_type) || [])[1] : ""].filter(Boolean).join(", ");
+  $("#v").innerHTML = `<div class="card"><h2>Seasonal offers and stock clearance</h2>
+    <p class="note">Change a heading and press Save. Turn a season or festival ON only while it runs and OFF when it ends. Customers see only the headings that are ON. Stock Clearance Offer is shown to customers only while it is ON.</p>
+    ${sw.map(s => `<div style="margin:10px 0">${s.kind === "clearance" ? `<b>${esc(s.heading)}</b>` : `<label>Heading<input data-swh="${esc(s.key)}" value="${esc(s.heading)}"></label>`}
+      <div style="display:flex;gap:8px;margin-top:6px">${s.kind === "clearance" ? "" : `<button class="btn" data-sw="${esc(s.key)}" data-m="save" type="button">Save</button>`}<button class="btn" data-sw="${esc(s.key)}" data-m="toggle" type="button">${s.active ? "ON, tap to turn OFF" : "OFF, tap to turn ON"}</button></div></div>`).join("")}</div>
+  <form id="pf2" class="card"><h2>Add a product</h2><label>Name<input name="name" required></label><label>Description<input name="description"></label>
     <label>Price (₹)<input name="price" type="number" min="1" step="0.01" required inputmode="decimal"></label><label>BV (business volume)<input name="pv" type="number" min="0" step="0.01" value="0" required inputmode="decimal"></label>
     <label>HSN code<input name="hsn" autocomplete="off"></label>
     <label>GST % included in the price (empty = company rate)<input name="gst" type="number" min="0" max="100" step="0.01" inputmode="decimal"></label>
     <label>Pool category<select name="cat" required><option value="" disabled selected>Choose category</option>${POOL_CATS.map(c => `<option value="${c}">Category ${c}</option>`).join("")}</select></label>
+    ${catFields({}, seasons, true)}
     <button class="btn">Add product</button></form>
-  ${p.map(x => `<div class="card"><div class="row" style="border:0"><span><b>${esc(x.name)}</b><br><span class="note">${inr(x.price)}, ${+x.pv} BV${x.pool_category ? ", Category " + x.pool_category : ", no pool category: no level income on repurchase"}${x.hsn_code ? ", HSN " + esc(x.hsn_code) : ""}${x.gst_percent !== null && x.gst_percent !== undefined ? ", GST " + +x.gst_percent + "%" : ""}</span></span><button class="link" data-id="${x.id}" data-a="${x.active ? 0 : 1}">${x.active ? "Hide" : "Show"}</button></div>
+  ${p.map(x => `<div class="card" data-box="${x.id}"><div class="row" style="border:0"><span><b>${esc(x.name)}</b><br><span class="note">${inr(x.price)}, ${+x.pv} BV${x.pool_category ? ", Category " + x.pool_category : ", no pool category: no level income on repurchase"}${x.hsn_code ? ", HSN " + esc(x.hsn_code) : ""}${x.gst_percent !== null && x.gst_percent !== undefined ? ", GST " + +x.gst_percent + "%" : ""}<br>${esc(tagLine(x)) || "No catalog details yet"}${(x.sizes || []).length ? "<br>Sizes: " + esc(x.sizes.join(", ")) : ""}${(x.colours || []).length ? "<br>Colours: " + esc(x.colours.join(", ")) : ""}</span></span><button class="link" data-id="${x.id}" data-a="${x.active ? 0 : 1}">${x.active ? "Hide" : "Show"}</button></div>
     <label>Pool category<select data-cat="${x.id}">${catOpts(x.pool_category)}</select></label>
-    <div style="display:flex;gap:8px;align-items:flex-end"><label style="flex:1">HSN code<input data-hsn="${x.id}" value="${esc(x.hsn_code || "")}" autocomplete="off"></label><label style="flex:1">GST %<input data-gst="${x.id}" type="number" min="0" max="100" step="0.01" inputmode="decimal" value="${x.gst_percent ?? ""}"></label><button class="btn" data-tax="${x.id}" type="button" style="width:auto;padding:0 16px">Save</button></div></div>`).join("")}`;
+    <div style="display:flex;gap:8px;align-items:flex-end"><label style="flex:1">HSN code<input data-hsn="${x.id}" value="${esc(x.hsn_code || "")}" autocomplete="off"></label><label style="flex:1">GST %<input data-gst="${x.id}" type="number" min="0" max="100" step="0.01" inputmode="decimal" value="${x.gst_percent ?? ""}"></label><button class="btn" data-tax="${x.id}" type="button" style="width:auto;padding:0 16px">Save</button></div>
+    <details style="margin-top:10px"><summary>Catalog details</summary>${catFields(x, seasons, false)}<button class="btn" data-savecat="${x.id}" type="button">Save catalog details</button></details></div>`).join("")}`;
   $("#pf2").onsubmit = e => {
-    e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
-    act($(".btn"), async () => { await call(sb.from("products").insert({name: f.name.trim(), description: f.description.trim() || null, price: +f.price, pv: +f.pv, pool_category: +f.cat, hsn_code: f.hsn.trim() || null, gst_percent: f.gst === "" ? null : +f.gst})); toast("Product added."); await prodm(); });
+    e.preventDefault(); const form = e.target, f = Object.fromEntries(new FormData(form));
+    act($(".btn", form), async () => {
+      const row = await call(sb.from("products").insert({name: f.name.trim(), description: f.description.trim() || null, price: +f.price, pv: +f.pv, pool_category: +f.cat, hsn_code: f.hsn.trim() || null, gst_percent: f.gst === "" ? null : +f.gst, ...readCatFields(form)}).select("id").single());
+      const file = form.querySelector('[name="img"]').files[0];
+      if (file) await call(sb.from("products").update({image_path: await uploadProductImage(row.id, file)}).eq("id", row.id));
+      toast("Product added."); await prodm();
+    });
   };
   $("#v").querySelectorAll("[data-a]").forEach(b => b.onclick = () => act(b, async () => { await call(sb.from("products").update({active: b.dataset.a === "1"}).eq("id", b.dataset.id)); await prodm(); }));
   $("#v").querySelectorAll("[data-tax]").forEach(b => b.onclick = () => act(b, async () => {
@@ -277,6 +332,17 @@ async function prodm() {
   $("#v").querySelectorAll("[data-cat]").forEach(s => s.onchange = () => act(s, async () => {
     await call(sb.rpc("set_product_pool_category", {p_product: s.dataset.cat, p_category: s.value ? +s.value : null}));
     toast("Category saved."); await prodm();
+  }));
+  $("#v").querySelectorAll("[data-savecat]").forEach(b => b.onclick = () => act(b, async () => {
+    const id = b.dataset.savecat, box = b.closest("[data-box]"), patch = readCatFields(box), file = box.querySelector('[name="img"]').files[0];
+    if (file) patch.image_path = await uploadProductImage(id, file);
+    await call(sb.from("products").update(patch).eq("id", id));
+    toast("Catalog details saved."); await prodm();
+  }));
+  $("#v").querySelectorAll("[data-sw]").forEach(b => b.onclick = () => act(b, async () => {
+    const k = b.dataset.sw, s = sw.find(z => z.key === k), h = $(`[data-swh="${k}"]`);
+    await call(sb.rpc("set_catalog_switch", {p_key: k, p_heading: h ? h.value : s.heading, p_active: b.dataset.m === "toggle" ? !s.active : s.active}));
+    toast("Saved."); await prodm();
   }));
 }
 async function bvrun() {
