@@ -73,19 +73,20 @@ body[data-theme] #v .row{border-color:var(--tline) !important}
 body[data-theme] #v :is(input,select,textarea){background:var(--tinput) !important;color:var(--tfg) !important;border-color:var(--tline) !important}
 body[data-theme="light"] #v .btn{background:#1b1e23 !important;color:#fff !important}
 body[data-theme="light"] #v img{background:#e9ecef;border-radius:12px;padding:6px;box-shadow:0 1px 5px rgba(0,0,0,.14)}
-#homeTiles{margin-top:30px}
-.ht-wrap{position:relative;display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:8px 20px 16px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+#homeTiles{margin-top:30px;width:100%;box-sizing:border-box}
+.ht-wrap{position:relative;display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:8px 20px 16px;box-sizing:border-box;width:100%;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 .ht-wrap::-webkit-scrollbar{display:none}
-.ht{flex:0 0 76%;max-width:290px;min-height:150px;border:0;border-radius:22px;padding:18px;scroll-snap-align:center;display:flex;flex-direction:column;justify-content:space-between;text-align:left;font:inherit;cursor:pointer}
+.ht{flex:0 0 76%;max-width:290px;min-height:150px;margin:0;border:0;border-radius:22px;padding:18px;scroll-snap-align:center;display:flex;flex-direction:column;justify-content:space-between;text-align:left;font:inherit;cursor:pointer}
 .ht svg{width:32px;height:32px}
 .ht b{display:block;font-size:1.2rem;margin-bottom:4px}
 .ht small{display:block;font-size:.85rem;opacity:.85}
 .ht.blue{background:linear-gradient(135deg,#0a2a5e,#14408a);color:#fff}
 .ht.light{background:#F8F9FA;color:#1b1e23;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
 .ht.green{background:linear-gradient(135deg,#046c4e,#0e9f6e);color:#fff}
-.home-rank{margin:0;padding:6px 24px 28px;font-size:1rem;line-height:1.55}
-.hr1{display:block;font-weight:700;color:#fff}
-.hr2{display:block;margin-top:4px;font-weight:500;color:rgba(255,255,255,.88)}
+.home-rank{margin:0 auto;padding:6px 24px 28px;font-size:1rem;line-height:1.55;text-align:center;box-sizing:border-box;width:100%}
+.hr1{display:block;font-weight:700;color:#ffffff}
+.hrg{color:#D9BE82}
+.hr2{display:block;margin-top:4px;font-weight:500;color:#ffffff}
 `;
 function applyTheme(p) {
   if (!$("#octoThemeCss")) { const st = document.createElement("style"); st.id = "octoThemeCss"; st.textContent = THEME_CSS; document.head.appendChild(st); }
@@ -161,33 +162,34 @@ function startTileSlider(wrap) {
     idle = Date.now() + 900;
   }, 500);
 }
-/* the two lines under the tiles change with the rank of the ID: the first line is bolder */
+/* the two lines under the tiles change with the rank of the ID.
+   Each result is [text before the rank name, rank name (soft gold), text after the rank name, second line (pure white)] */
 async function homeRankText(code) {
   const {data} = await sb.from("members").select("rank_level").eq("user_id", code).maybeSingle();
   const lvl = +(data?.rank_level || 0);
-  if (lvl === 0) return ["You are now an Associate member.", "Achieve bronze rank and earn rank bonus."];
-  if (lvl === 1) return ["You are now Bronze rank.", "Achieve silver rank and earn rank bonus."];
-  if (lvl === 2) return ["You are now Silver rank.", "Achieve gold rank and earn rank bonus."];
+  if (lvl === 0) return ["You are now an ", "ASSOCIATE MEMBER", "", "Achieve bronze rank to earn your rank bonus."];
+  if (lvl === 1) return ["You are now ", "BRONZE RANK", "", "Achieve silver rank to earn your rank bonus."];
+  if (lvl === 2) return ["You are now ", "SILVER RANK", "", "Achieve gold rank to earn your rank bonus."];
   const lf = await myLifestyle(code), f = k => lf.find(x => x.key === k);
   const fund = k => `${f(k).label.replace("Accumulated ", "")}: ${inr(f(k).balance)} of ${inr(f(k).target)}`;
-  if (lvl === 3) return ["You are now Gold rank.", `Achieve platinum rank to share the monthly pool income and start the Two Wheeler Fund.`];
-  if (lvl === 4) return ["You are now Platinum rank and share the monthly pool income.", `${fund("two_wheeler")}. Achieve sapphire rank to start the Car Fund.`];
-  if (lvl === 5) return ["You are now Sapphire rank and share the monthly pool income.", `${fund("car")}. Achieve emerald rank to start the Home Fund.`];
-  if (lvl === 6) return ["You are now Emerald rank and share the monthly pool income.", `${fund("home")}. Achieve diamond rank, the highest rank.`];
-  return ["You are now Diamond rank, the highest rank.", "You share the monthly pool income."];
+  if (lvl === 3) return ["You are now ", "GOLD RANK", "", `Achieve platinum rank to share the monthly pool income and start the Two Wheeler Fund.`];
+  if (lvl === 4) return ["You are now ", "PLATINUM RANK", " and share the monthly pool income.", `${fund("two_wheeler")}. Achieve sapphire rank to start the Car Fund.`];
+  if (lvl === 5) return ["You are now ", "SAPPHIRE RANK", " and share the monthly pool income.", `${fund("car")}. Achieve emerald rank to start the Home Fund.`];
+  if (lvl === 6) return ["You are now ", "EMERALD RANK", " and share the monthly pool income.", `${fund("home")}. Achieve diamond rank, the highest rank.`];
+  return ["You are now ", "DIAMOND RANK", ", the highest rank.", "You share the monthly pool income."];
 }
 /* Ranks & Rewards page (blue): the full rank path with what each rank needs and gives */
 async function ranksPage() {
   const cur = activeMe();
   const {data} = await sb.from("members").select("rank_level").eq("user_id", cur.member_code).maybeSingle();
   const lvl = +(data?.rank_level || 0);
-  const need = String(cfg.rank_directs || "7,14,21,31,45,55,70").split(",").map(x => +x.trim());
+  const need = String(cfg.rank_directs || "7,14,21,31,45,60,75").split(",").map(x => +x.trim());
   const prev = +cfg.rank_prev_required || 3;
   const gives = [
     "Rank bonus", "Rank bonus", "Rank bonus",
-    "Monthly pool income share. Two Wheeler Fund",
-    "Monthly pool income share. Car Fund",
-    "Monthly pool income share. Home Fund",
+    "Monthly pool income share + Two Wheeler Fund",
+    "Monthly pool income share + Car Fund",
+    "Monthly pool income share + Home Fund",
     "Monthly pool income share"];
   $("#v").innerHTML = `<p class="note" style="margin:4px 4px 12px">${lvl ? "Your rank: " + esc(RANKS[lvl]) : "You are an Associate member."} Only the direct associates you bring in, and the teams that grow through them, count for a rank.</p>
   ${RANKS.slice(1).map((name, i) => `<div class="card" style="${lvl === i + 1 ? "box-shadow:0 0 0 2px #fff" : ""}">
@@ -301,7 +303,7 @@ async function portal() {
   $("#v").insertAdjacentHTML("beforeend", homeTilesHtml());
   const home = $("#homeTiles");
   home.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
-  homeRankText(cur.member_code).then(t => { const el = $("#homeRank"); if (el) el.innerHTML = `<span class="hr1">${esc(t[0])}</span><span class="hr2">${esc(t[1])}</span>`; }).catch(() => {});
+  homeRankText(cur.member_code).then(t => { const el = $("#homeRank"); if (el) el.innerHTML = `<span class="hr1">${esc(t[0])}<span class="hrg">${esc(t[1])}</span>${esc(t[2])}</span><span class="hr2">${esc(t[3])}</span>`; }).catch(() => {});
   /* bring the name close to the logo so that a long name gets more room */
   const pl = $(".pt-left", $("#ptBox")), nw0 = $(".pt-name-wrap", $("#ptBox")), lg0 = $(".plogo", $("#ptBox"));
   if (pl) pl.style.gap = "6px";
