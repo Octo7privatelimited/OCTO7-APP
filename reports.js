@@ -63,6 +63,40 @@ const REPORTS = {
       ["Total pending withdrawal requests", r2(rsum(rows, "pending_withdrawals"))], ["Total unpaid wallet liability", r2(rsum(rows, "unwithdrawn_total") + rsum(rows, "pending_withdrawals"))]],
     total: (cols, rows) => totalRowOf(cols, "TOTAL UNPAID WALLET LIABILITY", rows)
   },
+  gstsales: {
+    title: "GST Sales Report (HSN-wise)", file: "gst_sales", rpc: "report_gst", mode: "range",
+    cols: [["invoice_no", "Invoice Number"], ["invoice_date", "Invoice Date"], ["user_id", "Member ID"], ["member_name", "Customer Name"], ["place_of_supply", "Place of Supply"],
+      ["supply_type", "Supply Type"], ["hsn_code", "HSN Code"], ["product", "Product"], ["quantity", "Quantity", "n"], ["rate", "GST Rate (%)", "n"],
+      ["taxable_value", "Taxable Value", "n"], ["cgst", "CGST", "n"], ["sgst", "SGST", "n"], ["igst", "IGST", "n"], ["total_value", "Invoice Value", "n"]],
+    lines: rows => {
+      const rates = [...new Set(rows.map(x => +x.rate))].sort((p, q) => p - q);
+      return [["Items (count)", rows.length], ["Total taxable value", r2(rsum(rows, "taxable_value"))], ["Total CGST", r2(rsum(rows, "cgst"))], ["Total SGST", r2(rsum(rows, "sgst"))],
+        ["Total IGST", r2(rsum(rows, "igst"))], ["Total GST", r2(rsum(rows, "cgst") + rsum(rows, "sgst") + rsum(rows, "igst"))], ["Total invoice value", r2(rsum(rows, "total_value"))],
+        ["Items without HSN code (count)", rows.filter(x => !x.hsn_code).length], ["Items with member state not recorded (count)", rows.filter(x => x.place_of_supply === "Not recorded").length],
+        ...rates.map(t => [`Taxable value at ${t}%`, r2(rsum(rows.filter(x => +x.rate === t), "taxable_value"))])];
+    },
+    total: (cols, rows) => cols.map(([k, , t], i) => i === 0 ? "TOTAL" : k === "rate" ? "" : t ? r2(rsum(rows, k)) : "")
+  },
+  tdsdeposit: {
+    title: "TDS Deposit Report", file: "tds_deposit", rpc: "report_tds_challans", mode: "range",
+    cols: [["deposit_date", "Deposit Date"], ["period", "TDS of the Period"], ["section", "Section"], ["challan_no", "Challan Number"], ["bsr_code", "BSR Code"], ["amount", "Amount Deposited", "n"], ["note", "Note"]],
+    lines: rows => [["Challans (count)", rows.length], ["Total TDS deposited", r2(rsum(rows, "amount"))]],
+    total: (cols, rows) => totalRowOf(cols, "TOTAL", rows)
+  },
+  loginlog: {
+    title: "Login History", file: "login_history", rpc: "list_login_log", mode: "range",
+    extra: [{name: "scope", label: "Show", options: [["all", "All logins"], ["staff", "Staff only"]]}, {name: "result", label: "Result", options: [["all", "All"], ["failed", "Failed only"], ["success", "Successful only"]]}, {name: "user", label: "User ID (optional)"}],
+    cols: [["attempted_on", "Date & Time"], ["user_id", "User ID"], ["name", "Name"], ["account_type", "Account Type"], ["result", "Result"], ["ip", "IP Address"], ["device", "Device / Browser"]],
+    lines: rows => [["Attempts (count)", rows.length], ["Successful (count)", countBy(rows, "result", "Success").length], ["Failed (count)", countBy(rows, "result", "Failed").length], ["Staff attempts (count)", countBy(rows, "account_type", "Staff").length]],
+    total: () => null
+  },
+  auditlog: {
+    title: "Audit Log", file: "audit_log", rpc: "list_audit_log", mode: "range",
+    extra: [{name: "action", label: "Action contains (optional)"}],
+    cols: [["logged_on", "Date & Time"], ["actor_id", "Done by"], ["action", "Action"], ["entity", "Item"], ["entity_id", "Item ID"], ["details", "Details"]],
+    lines: rows => [["Entries (count)", rows.length]],
+    total: () => null
+  },
   auditsum: {title: "Period Financial Summary", file: "summary", rpc: "report_summary", mode: "range", summary: true}
 };
 
@@ -121,7 +155,9 @@ async function fetchAllRows(rpc, args) {
   return out;
 }
 function buildAoa(R, period, content) {
-  const aoa = [[R.title], [period.label], ["Generated on " + new Date().toLocaleString("en-IN", {timeZone: "Asia/Kolkata"}) + " IST"], []];
+  const aoa = [[R.title], [period.label], ["Generated on " + new Date().toLocaleString("en-IN", {timeZone: "Asia/Kolkata"}) + " IST"]];
+  [["Company", cfg.company_name], ["GSTIN", cfg.company_gstin], ["TAN", cfg.company_tan], ["PAN", cfg.company_pan]].filter(([, v]) => v).forEach(x => aoa.push(x));
+  aoa.push([]);
   content.lines.forEach(l => aoa.push([l[0], l[1]]));
   if (content.lines.length) aoa.push([]);
   if (content.header) { aoa.push(content.header); content.rows.forEach(r => aoa.push(r)); if (content.total) aoa.push(content.total); }
@@ -168,6 +204,7 @@ function periodFormHtml(R) {
     <div data-k="quarter"><label>Quarter<select name="q"><option value="1">Q1 (April to June)</option><option value="2">Q2 (July to September)</option><option value="3">Q3 (October to December)</option><option value="4">Q4 (January to March)</option></select></label></div>
     ${asof ? `<div data-k="custom"><label>As on date<input type="date" name="to" value="${today}"></label></div>`
       : `<div data-k="custom"><label>From date<input type="date" name="from" value="${fy}-04-01"></label><label>To date<input type="date" name="to" value="${today}"></label></div>`}
+    ${(R.extra || []).map(x => x.options ? `<label>${x.label}<select name="${x.name}">${x.options.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select></label>` : `<label>${x.label}<input name="${x.name}" autocomplete="off"></label>`).join("")}
     <button class="btn">Show report</button></form><div id="rp"></div>`;
 }
 function bindPeriodForm(onShow) {
@@ -198,7 +235,9 @@ async function reportPage(id) {
       const lines = summaryLines(d);
       content = {lines: [], header: ["Item", "Amount (₹) / Count"], rows: lines, total: null, preview: lines, count: lines.length};
     } else {
-      const rows = await fetchAllRows(R.rpc, R.mode === "asof" ? {p_on: period.to} : {p_from: period.from, p_to: period.to});
+      const extra = {};
+      for (const x of R.extra || []) extra["p_" + x.name] = f[x.name] ?? "";
+      const rows = await fetchAllRows(R.rpc, R.mode === "asof" ? {p_on: period.to} : {p_from: period.from, p_to: period.to, ...extra});
       const header = R.cols.map(c => c[1]);
       const data = rows.map(r => R.cols.map(([k, , t]) => t ? (r[k] === null || r[k] === undefined ? "" : +r[k]) : (r[k] ?? "")));
       content = {lines: R.lines(rows), header, rows: data, total: rows.length ? R.total(R.cols, rows) : null, preview: data.slice(0, 10), count: rows.length};
@@ -221,3 +260,7 @@ const taxpay = () => reportPage("taxpay");
 const taxtds = () => reportPage("taxtds");
 const auditliab = () => reportPage("auditliab");
 const auditsum = () => reportPage("auditsum");
+const gstsales = () => reportPage("gstsales");
+const tdsdeposit = () => reportPage("tdsdeposit");
+const loginlog = () => reportPage("loginlog");
+const auditlog = () => reportPage("auditlog");
