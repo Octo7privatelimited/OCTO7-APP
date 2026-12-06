@@ -1,24 +1,27 @@
 /* OCTO7 | admin.js - Founder Administration */
 const FA = [["Human Resource (HR)", [["Add New Staff", "hrnew"], ["Staff List", "hrlist"]]], ["Administration", [["Website Pages", "pubedit"]]],
+  ["System & Security", [["Settings & Rules", "syssettings"], ["Login History", "loginlog"], ["Audit Log", "auditlog"], ["Send Notification", "notifysend"]]],
   ["Accounts & Finance", [["Member Joining Accounts"],
     ["BV Calculation & Matching", [["All Members BV Summary"], ["BV Matching & Expiry", "bvrun"], ["Left BV & Right BV"], ["First Match 2:1 / 1:2"], ["Subsequent Matching 1:1"], ["Matched BV"], ["Unmatched BV"], ["Carry Forward BV"], ["Forfeited BV"], ["Daily Capping"], ["Eligible BV For Commission"]]],
     ["Payment Verification"], ["Bank Transfer Management"], ["Member Wallet"], ["Commission Calculation"], ["Withdrawal Management", "wdm"], ["Pool & Lifestyle Fund", "poolfund"], ["Lifestyle Fund Claims", "lfclaims"], ["Child ID to Main ID Transfers"],
-    ["Refund Management"], ["Daily Accounts"], ["Financial Reports"], ["Tax & Compliance Accounts", [["Sales & Invoices Report", "taxsales"], ["Commission Earned Report", "taxcomm"], ["Payouts Report", "taxpay"], ["TDS Summary Report", "taxtds"]]],
+    ["Refund Management"], ["Daily Accounts"], ["Financial Reports"], ["Tax & Compliance Accounts", [["Sales & Invoices Report", "taxsales"], ["Commission Earned Report", "taxcomm"], ["Payouts Report", "taxpay"], ["TDS Summary Report", "taxtds"], ["GST Sales Report (HSN-wise)", "gstsales"], ["TDS Deposit Report", "tdsdeposit"], ["Record TDS Challan", "tdschallan"]]],
     ["Audit & Reconciliation", [["Wallet Liability Snapshot", "auditliab"], ["Period Financial Summary", "auditsum"]]]]],
-  ["CA Reports", [["Sales & Invoices Report", "taxsales"], ["Commission Earned Report", "taxcomm"], ["Payouts Report", "taxpay"], ["TDS Summary Report", "taxtds"], ["Wallet Liability Snapshot", "auditliab"], ["Period Financial Summary", "auditsum"]]],
+  ["CA Reports", [["Sales & Invoices Report", "taxsales"], ["Commission Earned Report", "taxcomm"], ["Payouts Report", "taxpay"], ["TDS Summary Report", "taxtds"], ["GST Sales Report (HSN-wise)", "gstsales"], ["TDS Deposit Report", "tdsdeposit"], ["Wallet Liability Snapshot", "auditliab"], ["Period Financial Summary", "auditsum"]]],
   ["Coupons & Pins Management", [["Coupon & Pin Dashboard", "cpd"], ["Generate Pin & Distribution", "cpg"], ["Coupon & Pin History", "cph"]]],
   ["Sales Department", [["Orders & Delivery", "ords"]]], ["Marketing Department"], ["Member Relations", [["KYC Review", "kycr"]]], ["Network Department"], ["Customer Support"], ["IT & Software"],
   ["Product Management", [["Products", "prodm"]]], ["Purchase & Procurement"], ["Inventory & Warehouse"], ["Logistics & Distribution"], ["Legal & Compliance"], ["Quality Control"], ["Training & Development"]];
-const FAI = {"Human Resource (HR)": "briefcase", "Administration": "tool", "Accounts & Finance": "wallet", "CA Reports": "chart", "Coupons & Pins Management": "ticket", "Sales Department": "trend", "Marketing Department": "megaphone",
+const FAI = {"Human Resource (HR)": "briefcase", "Administration": "tool", "System & Security": "shield", "Accounts & Finance": "wallet", "CA Reports": "chart", "Coupons & Pins Management": "ticket", "Sales Department": "trend", "Marketing Department": "megaphone",
   "Member Relations": "smile", "Network Department": "globe", "Customer Support": "headset", "IT & Software": "monitor", "Product Management": "package", "Purchase & Procurement": "clipboard",
   "Inventory & Warehouse": "archive", "Logistics & Distribution": "truck", "Legal & Compliance": "scale", "Quality Control": "search", "Training & Development": "book",
   "BV Calculation & Matching": "chart", "Withdrawal Management": "card", "Member Wallet": "wallet"};
 
 /* tile permission keys: the same keys as staff_departments.tile in the database */
-const FA_TILE_KEY = {"Human Resource (HR)": "hr", "Administration": "administration", "Accounts & Finance": "accounts_finance", "CA Reports": "ca_reports", "Coupons & Pins Management": "coupons_pins",
+const FA_TILE_KEY = {"Human Resource (HR)": "hr", "Administration": "administration", "System & Security": "system", "Accounts & Finance": "accounts_finance", "CA Reports": "ca_reports", "Coupons & Pins Management": "coupons_pins",
   "Sales Department": "sales", "Marketing Department": "marketing", "Member Relations": "member_relations", "Network Department": "network", "Customer Support": "customer_support",
   "IT & Software": "it_software", "Product Management": "product_management", "Purchase & Procurement": "purchase", "Inventory & Warehouse": "inventory",
   "Logistics & Distribution": "logistics", "Legal & Compliance": "legal", "Quality Control": "quality", "Training & Development": "training"};
+/* tiles that only the founder can open: staff never get them */
+const FOUNDER_TILES = ["hr", "system"];
 /* page key -> the tiles it belongs to (the report pages are in Accounts & Finance and in CA Reports) */
 const PAGE_TILE = {};
 (function walk(list, tile) {
@@ -31,11 +34,11 @@ const PAGE_TILE = {};
 function staffCanOpen(p) {
   if (p === "fa" || p === "soon") return true;
   const t = PAGE_TILE[p];
-  return !!t && !!staffInfo && t.some(x => x !== "hr" && staffInfo.tiles.includes(x));
+  return !!t && !!staffInfo && t.some(x => !FOUNDER_TILES.includes(x) && staffInfo.tiles.includes(x));
 }
 const adm = () => {
   const t = PAGE_TILE[page] || [];
-  const ok = isAdmin || (!!staffInfo && t.some(x => x !== "hr" && staffInfo.tiles.includes(x)));
+  const ok = isAdmin || (!!staffInfo && t.some(x => !FOUNDER_TILES.includes(x) && staffInfo.tiles.includes(x)));
   if (!ok) { go(staffInfo ? "fa" : "portal", false); throw new Error("not allowed"); }
 };
 async function mmap(ids) {
@@ -56,7 +59,7 @@ function bindAct(reload, run) {
 async function fa() {
   let list = FA; for (const i of faPath) list = list[i][1];
   /* a staff sees only the tiles he was given; the original index is kept so that the path stays correct */
-  const idx = list.map((m, i) => i).filter(i => !staffInfo || faPath.length || (FA_TILE_KEY[list[i][0]] !== "hr" && staffInfo.tiles.includes(FA_TILE_KEY[list[i][0]])));
+  const idx = list.map((m, i) => i).filter(i => !staffInfo || faPath.length || (!FOUNDER_TILES.includes(FA_TILE_KEY[list[i][0]]) && staffInfo.tiles.includes(FA_TILE_KEY[list[i][0]])));
   if (!isAdmin && !staffInfo) { go("portal", false); return; }
   tiles(idx.map(i => [FAI[list[i][0]] || (Array.isArray(list[i][1]) ? "folder" : "file"), list[i][0]]), k => {
     const m = list[idx[k]];
@@ -254,15 +257,23 @@ async function prodm() {
   const catOpts = sel => `<option value="">No category</option>${POOL_CATS.map(c => `<option value="${c}"${+sel === c ? " selected" : ""}>Category ${c}</option>`).join("")}`;
   $("#v").innerHTML = `<form id="pf2" class="card"><h2>Add a product</h2><label>Name<input name="name" required></label><label>Description<input name="description"></label>
     <label>Price (₹)<input name="price" type="number" min="1" step="0.01" required inputmode="decimal"></label><label>BV (business volume)<input name="pv" type="number" min="0" step="0.01" value="0" required inputmode="decimal"></label>
+    <label>HSN code<input name="hsn" autocomplete="off"></label>
+    <label>GST % included in the price (empty = company rate)<input name="gst" type="number" min="0" max="100" step="0.01" inputmode="decimal"></label>
     <label>Pool category<select name="cat" required><option value="" disabled selected>Choose category</option>${POOL_CATS.map(c => `<option value="${c}">Category ${c}</option>`).join("")}</select></label>
     <button class="btn">Add product</button></form>
-  ${p.map(x => `<div class="card"><div class="row" style="border:0"><span><b>${esc(x.name)}</b><br><span class="note">${inr(x.price)}, ${+x.pv} BV${x.pool_category ? ", Category " + x.pool_category : ", no pool category: no level income on repurchase"}</span></span><button class="link" data-id="${x.id}" data-a="${x.active ? 0 : 1}">${x.active ? "Hide" : "Show"}</button></div>
-    <label>Pool category<select data-cat="${x.id}">${catOpts(x.pool_category)}</select></label></div>`).join("")}`;
+  ${p.map(x => `<div class="card"><div class="row" style="border:0"><span><b>${esc(x.name)}</b><br><span class="note">${inr(x.price)}, ${+x.pv} BV${x.pool_category ? ", Category " + x.pool_category : ", no pool category: no level income on repurchase"}${x.hsn_code ? ", HSN " + esc(x.hsn_code) : ""}${x.gst_percent !== null && x.gst_percent !== undefined ? ", GST " + +x.gst_percent + "%" : ""}</span></span><button class="link" data-id="${x.id}" data-a="${x.active ? 0 : 1}">${x.active ? "Hide" : "Show"}</button></div>
+    <label>Pool category<select data-cat="${x.id}">${catOpts(x.pool_category)}</select></label>
+    <div style="display:flex;gap:8px;align-items:flex-end"><label style="flex:1">HSN code<input data-hsn="${x.id}" value="${esc(x.hsn_code || "")}" autocomplete="off"></label><label style="flex:1">GST %<input data-gst="${x.id}" type="number" min="0" max="100" step="0.01" inputmode="decimal" value="${x.gst_percent ?? ""}"></label><button class="btn" data-tax="${x.id}" type="button" style="width:auto;padding:0 16px">Save</button></div></div>`).join("")}`;
   $("#pf2").onsubmit = e => {
     e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
-    act($(".btn"), async () => { await call(sb.from("products").insert({name: f.name.trim(), description: f.description.trim() || null, price: +f.price, pv: +f.pv, pool_category: +f.cat})); toast("Product added."); await prodm(); });
+    act($(".btn"), async () => { await call(sb.from("products").insert({name: f.name.trim(), description: f.description.trim() || null, price: +f.price, pv: +f.pv, pool_category: +f.cat, hsn_code: f.hsn.trim() || null, gst_percent: f.gst === "" ? null : +f.gst})); toast("Product added."); await prodm(); });
   };
   $("#v").querySelectorAll("[data-a]").forEach(b => b.onclick = () => act(b, async () => { await call(sb.from("products").update({active: b.dataset.a === "1"}).eq("id", b.dataset.id)); await prodm(); }));
+  $("#v").querySelectorAll("[data-tax]").forEach(b => b.onclick = () => act(b, async () => {
+    const id = b.dataset.tax, hsn = $(`[data-hsn="${id}"]`).value, gst = $(`[data-gst="${id}"]`).value;
+    await call(sb.rpc("set_product_tax", {p_product: id, p_hsn: hsn, p_gst: gst === "" ? null : +gst}));
+    toast("Tax details saved."); await prodm();
+  }));
   $("#v").querySelectorAll("[data-cat]").forEach(s => s.onchange = () => act(s, async () => {
     await call(sb.rpc("set_product_pool_category", {p_product: s.dataset.cat, p_category: s.value ? +s.value : null}));
     toast("Category saved."); await prodm();
