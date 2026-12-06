@@ -86,7 +86,7 @@ body[data-theme="light"] #v img{background:#e9ecef;border-radius:12px;padding:6p
 .home-rank{margin:0 auto;padding:6px 24px 28px;font-size:1rem;line-height:1.55;text-align:center;box-sizing:border-box;width:100%}
 .hr1{display:block;font-weight:700;color:#ffffff}
 .hrg{color:#D9BE82}
-.hr2{display:block;margin-top:4px;font-weight:500;color:#ffffff}
+.hr2{display:block;margin-top:4px;font-weight:500;color:#ffffff;max-width:100%}
 `;
 function applyTheme(p) {
   if (!$("#octoThemeCss")) { const st = document.createElement("style"); st.id = "octoThemeCss"; st.textContent = THEME_CSS; document.head.appendChild(st); }
@@ -167,9 +167,9 @@ function startTileSlider(wrap) {
 async function homeRankText(code) {
   const {data} = await sb.from("members").select("rank_level").eq("user_id", code).maybeSingle();
   const lvl = +(data?.rank_level || 0);
-  if (lvl === 0) return ["You are now an ", "ASSOCIATE MEMBER", "", "Achieve bronze rank to earn your rank bonus."];
-  if (lvl === 1) return ["You are now ", "BRONZE RANK", "", "Achieve silver rank to earn your rank bonus."];
-  if (lvl === 2) return ["You are now ", "SILVER RANK", "", "Achieve gold rank to earn your rank bonus."];
+  if (lvl === 0) return ["You are now an ", "ASSOCIATE MEMBER", "", "Achieve your bronze rank to earn your rank bonus."];
+  if (lvl === 1) return ["You are now ", "BRONZE RANK", "", "Achieve your silver rank to earn your rank bonus."];
+  if (lvl === 2) return ["You are now ", "SILVER RANK", "", "Achieve your gold rank to earn your rank bonus."];
   const lf = await myLifestyle(code), f = k => lf.find(x => x.key === k);
   const fund = k => `${f(k).label.replace("Accumulated ", "")}: ${inr(f(k).balance)} of ${inr(f(k).target)}`;
   if (lvl === 3) return ["You are now ", "GOLD RANK", "", `Achieve platinum rank to share the monthly pool income and start the Two Wheeler Fund.`];
@@ -178,6 +178,19 @@ async function homeRankText(code) {
   if (lvl === 6) return ["You are now ", "EMERALD RANK", " and share the monthly pool income.", `${fund("home")}. Achieve diamond rank, the highest rank.`];
   return ["You are now ", "DIAMOND RANK", ", the highest rank.", "You share the monthly pool income."];
 }
+/* the second line under the tiles stays on one line (when it is short) and the letters get smaller if the screen is narrow;
+   the text is centred, so both sides have the same space */
+function fitHomeRank() {
+  const p = $("#homeRank"), l2 = p && $(".hr2", p);
+  if (!l2) return;
+  const short = l2.textContent.length <= 60;
+  l2.style.whiteSpace = short ? "nowrap" : "";
+  l2.style.fontSize = "";
+  if (!short || !l2.clientWidth) return;
+  let fs = parseFloat(getComputedStyle(l2).fontSize);
+  while (l2.scrollWidth > l2.clientWidth + 1 && fs > 10) { fs -= 0.5; l2.style.fontSize = fs + "px"; }
+}
+window.addEventListener("resize", fitHomeRank);
 /* Ranks & Rewards page (blue): the full rank path with what each rank needs and gives */
 async function ranksPage() {
   const cur = activeMe();
@@ -303,7 +316,7 @@ async function portal() {
   $("#v").insertAdjacentHTML("beforeend", homeTilesHtml());
   const home = $("#homeTiles");
   home.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
-  homeRankText(cur.member_code).then(t => { const el = $("#homeRank"); if (el) el.innerHTML = `<span class="hr1">${esc(t[0])}<span class="hrg">${esc(t[1])}</span>${esc(t[2])}</span><span class="hr2">${esc(t[3])}</span>`; }).catch(() => {});
+  homeRankText(cur.member_code).then(t => { const el = $("#homeRank"); if (el) el.innerHTML = `<span class="hr1">${esc(t[0])}<span class="hrg">${esc(t[1])}</span>${esc(t[2])}</span><span class="hr2">${esc(t[3])}</span>`; fitHomeRank(); }).catch(() => {});
   /* bring the name close to the logo so that a long name gets more room */
   const pl = $(".pt-left", $("#ptBox")), nw0 = $(".pt-name-wrap", $("#ptBox")), lg0 = $(".plogo", $("#ptBox"));
   if (pl) pl.style.gap = "6px";
@@ -362,6 +375,7 @@ async function portal() {
     nameWrap.style.transform = `translate3d(${dxN}px, ${dyN}px, 0) scale(${sN})`;
 
     home.style.display = "";
+    fitHomeRank();   /* the tiles were hidden during the introduction, so the line is fitted now that they are visible */
     startTileSlider($(".ht-wrap", home));
     try { home.animate([{opacity: 0, transform: "translateY(14px)"}, {opacity: 1, transform: "none"}], {duration: 700, delay: 700, easing: "ease", fill: "backwards"}); } catch (_) {}
     // PLAY: glide into the header (the Menu button fades in)
