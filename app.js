@@ -13,6 +13,8 @@ const PAGES = {
   hrnew: {t: "Add New Staff", f: hrnew}, hrlist: {t: "Staff List", f: hrlist},
   poolfund: {t: "Pool & Lifestyle Fund", f: poolfund}, lfclaims: {t: "Lifestyle Fund Claims", f: lfclaims},
   ranks: {t: "Ranks & Rewards", f: ranksPage}, announce: {t: "Announcements", f: notes},
+  syssettings: {t: "Settings & Rules", f: syssettings}, notifysend: {t: "Send Notification", f: notifysend}, tdschallan: {t: "Record TDS Challan", f: tdschallan},
+  loginlog: {t: "Login History", f: loginlog}, auditlog: {t: "Audit Log", f: auditlog}, gstsales: {t: "GST Sales Report", f: gstsales}, tdsdeposit: {t: "TDS Deposit Report", f: tdsdeposit},
   taxsales: {t: "Sales & Invoices Report", f: taxsales}, taxcomm: {t: "Commission Earned Report", f: taxcomm}, taxpay: {t: "Payouts Report", f: taxpay}, taxtds: {t: "TDS Summary Report", f: taxtds},
   auditliab: {t: "Wallet Liability Snapshot", f: auditliab}, auditsum: {t: "Period Financial Summary", f: auditsum}
 };
@@ -134,22 +136,9 @@ async function openSwitchIdModal() {
 }
 window.openSwitchIdModal = openSwitchIdModal;
 
-/* a small pill on every page that shows which ID you are on */
+/* the Member Portal header shows the User ID under the name (the sub pages show only their title) */
 function idPill() {
   if (!me || !me.user_id || !app) return;
-  const label = idKind(me);
-  const bar = app.querySelector(".tb");
-  if (bar) {
-    let p = $("#idpill");
-    if (!p) {
-      p = document.createElement("span");
-      p.id = "idpill";
-      p.style.cssText = "background:#fff;color:#17171b;border-radius:99px;padding:3px 10px;font-size:.72rem;font-weight:700;white-space:nowrap;flex-shrink:0";
-      bar.appendChild(p);
-    }
-    const t = label + " - " + me.user_id;
-    if (p.textContent !== t) p.textContent = t;
-  }
   /* Member Portal header: only the member's name and, below it, the User ID */
   const oldSub = app.querySelector(".pt-sub:not(#ptid)");
   if (oldSub) oldSub.remove();
