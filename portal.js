@@ -112,14 +112,39 @@ const HOME_TILES = [
   ["ranks", "Ranks & Rewards", "Your rank path and rewards", "blue", "trend"],
   ["shop", "Products & Catalog", "Dresses and collections", "light", "package"],
   ["announce", "Announcements", "News from the company", "green", "megaphone"]];
+/* the tile row is a loop: a copy of the last tile stands in front of the first and copies of the first two tiles stand behind the last,
+   so the tiles can keep moving in one direction without ever running back */
+const tileHtml = ([pg, t, sub, th, ico], copy) => `<button class="ht ${th}" data-go="${pg}" type="button"${copy ? ' aria-hidden="true" tabindex="-1"' : ""}>${ic(ico)}<span><b>${esc(t)}</b><small>${esc(sub)}</small></span></button>`;
 const homeTilesHtml = () => `<section id="homeTiles">
-  <div class="ht-wrap">${HOME_TILES.map(([pg, t, sub, th, ico]) => `<button class="ht ${th}" data-go="${pg}" type="button">${ic(ico)}<span><b>${esc(t)}</b><small>${esc(sub)}</small></span></button>`).join("")}</div>
+  <div class="ht-wrap">${[tileHtml(HOME_TILES[HOME_TILES.length - 1], true), ...HOME_TILES.map(x => tileHtml(x)), tileHtml(HOME_TILES[0], true), tileHtml(HOME_TILES[1], true)].join("")}</div>
   <p class="home-rank" id="homeRank"></p></section>`;
-/* the tiles slide by themselves: every tile stays 4.5 seconds, then the next one comes. A finger on the tiles stops the sliding,
-   the finger can slide them, and the automatic sliding starts again 4.5 seconds after the finger is lifted. */
+/* the tiles slide by themselves, always in the same direction: slide 1, 2, 3 and then on to slide 1 again, never back.
+   Every tile stays 4.5 seconds. A finger on the tiles stops the sliding, the finger can slide them, and the automatic sliding
+   starts again 4.5 seconds after the finger is lifted. */
 function startTileSlider(wrap) {
-  if (!wrap || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
-  let touching = false, idle = Date.now();
+  if (!wrap) return;
+  const tiles = () => [...wrap.children], REAL = HOME_TILES.length;
+  const centreOf = t => t.offsetLeft - (wrap.clientWidth - t.offsetWidth) / 2;
+  const nearest = () => {
+    const ts = tiles(), mid = wrap.scrollLeft + wrap.clientWidth / 2, mid_ = t => t.offsetLeft + t.offsetWidth / 2;
+    let k = 0; ts.forEach((t, i) => { if (Math.abs(mid_(t) - mid) < Math.abs(mid_(ts[k]) - mid)) k = i; });
+    return k;
+  };
+  /* jump without any movement to the same looking real tile (the copy and the real tile look the same, so nothing is seen) */
+  const jump = i => {
+    wrap.style.scrollSnapType = "none";
+    wrap.scrollLeft = centreOf(tiles()[i]);
+    requestAnimationFrame(() => { wrap.style.scrollSnapType = ""; });
+  };
+  jump(1);
+  let touching = false, idle = Date.now(), settleTimer = null;
+  const settle = () => {
+    if (touching) return;
+    const k = nearest();
+    if (k === 0) jump(REAL);
+    else if (k > REAL) jump(k - REAL);
+  };
+  wrap.addEventListener("scroll", () => { clearTimeout(settleTimer); settleTimer = setTimeout(settle, 160); }, {passive: true});
   const down = () => { touching = true; }, up = () => { touching = false; idle = Date.now(); };
   wrap.addEventListener("touchstart", down, {passive: true});
   wrap.addEventListener("touchend", up, {passive: true});
@@ -127,14 +152,12 @@ function startTileSlider(wrap) {
   wrap.addEventListener("pointerdown", down);
   wrap.addEventListener("pointerup", up);
   wrap.addEventListener("pointercancel", up);
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const timer = setInterval(() => {
     if (!document.body.contains(wrap)) { clearInterval(timer); return; }
     if (touching || Date.now() - idle < 4500) return;
-    const tiles = [...wrap.children], mid = wrap.scrollLeft + wrap.clientWidth / 2, centre = t => t.offsetLeft + t.offsetWidth / 2;
-    let cur = 0;
-    tiles.forEach((t, i) => { if (Math.abs(centre(t) - mid) < Math.abs(centre(tiles[cur]) - mid)) cur = i; });
-    const next = tiles[(cur + 1) % tiles.length];
-    wrap.scrollTo({left: next.offsetLeft - (wrap.clientWidth - next.offsetWidth) / 2, behavior: "smooth"});
+    const ts = tiles(), next = Math.min(nearest() + 1, ts.length - 1);
+    wrap.scrollTo({left: centreOf(ts[next]), behavior: "smooth"});
     idle = Date.now() + 900;
   }, 500);
 }
@@ -147,9 +170,9 @@ async function homeRankText(code) {
   if (lvl === 2) return ["You are now Silver rank.", "Achieve gold rank and earn rank bonus."];
   const lf = await myLifestyle(code), f = k => lf.find(x => x.key === k);
   const fund = k => `${f(k).label.replace("Accumulated ", "")}: ${inr(f(k).balance)} of ${inr(f(k).target)}`;
-  if (lvl === 3) return ["You are now Gold rank.", `Achieve platinum rank to share the monthly pool income and start the Two Wheeler Fund (target ${inr(f("two_wheeler").target)}).`];
-  if (lvl === 4) return ["You are now Platinum rank and share the monthly pool income.", `${fund("two_wheeler")}. Achieve sapphire rank to start the Car Fund (target ${inr(f("car").target)}).`];
-  if (lvl === 5) return ["You are now Sapphire rank and share the monthly pool income.", `${fund("car")}. Achieve emerald rank to start the Home Fund (target ${inr(f("home").target)}).`];
+  if (lvl === 3) return ["You are now Gold rank.", `Achieve platinum rank to share the monthly pool income and start the Two Wheeler Fund.`];
+  if (lvl === 4) return ["You are now Platinum rank and share the monthly pool income.", `${fund("two_wheeler")}. Achieve sapphire rank to start the Car Fund.`];
+  if (lvl === 5) return ["You are now Sapphire rank and share the monthly pool income.", `${fund("car")}. Achieve emerald rank to start the Home Fund.`];
   if (lvl === 6) return ["You are now Emerald rank and share the monthly pool income.", `${fund("home")}. Achieve diamond rank, the highest rank.`];
   return ["You are now Diamond rank, the highest rank.", "You share the monthly pool income."];
 }
@@ -160,17 +183,16 @@ async function ranksPage() {
   const lvl = +(data?.rank_level || 0);
   const need = String(cfg.rank_directs || "7,14,21,31,45,55,70").split(",").map(x => +x.trim());
   const prev = +cfg.rank_prev_required || 3;
-  const tgt = k => inr(+cfg["lifestyle_target_" + k] || LIFESTYLE_TARGET_DEFAULT[k]);
   const gives = [
     "Rank bonus", "Rank bonus", "Rank bonus",
-    `Monthly pool income share. Two Wheeler Fund (target ${tgt("two_wheeler")})`,
-    `Monthly pool income share. Car Fund (target ${tgt("car")})`,
-    `Monthly pool income share. Home Fund (target ${tgt("home")})`,
+    "Monthly pool income share. Two Wheeler Fund",
+    "Monthly pool income share. Car Fund",
+    "Monthly pool income share. Home Fund",
     "Monthly pool income share"];
   $("#v").innerHTML = `<p class="note" style="margin:4px 4px 12px">${lvl ? "Your rank: " + esc(RANKS[lvl]) : "You are an Associate member."} Only the direct associates you bring in, and the teams that grow through them, count for a rank.</p>
   ${RANKS.slice(1).map((name, i) => `<div class="card" style="${lvl === i + 1 ? "box-shadow:0 0 0 2px #fff" : ""}">
     <h2 style="margin:0 0 6px">${esc(name)}${lvl === i + 1 ? ' <span class="note">(your rank)</span>' : ""}</h2>
-    <p style="margin:0;font-weight:600">${i === 0 ? `${need[0]} direct associates` : `${need[i]} direct associates + ${prev} ${esc(RANKS[i])} ranks`}</p>
+    <p style="margin:0;font-weight:600">${i === 0 ? `${need[0]} direct associates` : `Total ${need[i]} direct associates + ${prev} ${esc(RANKS[i])} ranks`}</p>
     ${i === 0 ? "" : `<p class="note" style="margin:4px 0 8px">(${prev} ${esc(RANKS[i])} ranks through your direct associates or their team)</p>`}
     <p style="margin:${i === 0 ? "8px" : "0"} 0 0">${esc(gives[i])}</p></div>`).join("")}`;
 }
