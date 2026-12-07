@@ -19,7 +19,8 @@ function showTree(code) {
    and big enough to read are drawn, and they are redrawn when the person moves or zooms the board.
    So the number of drawn boxes stays small however many IDs the tree has.
    The top ID is drawn largest and every level below it is drawn smaller.
-   Levels from TREE_SHOW_FROM downwards fade in only when the person zooms in far enough. */
+   Levels from TREE_SHOW_FROM downwards fade in only when the person zooms in far enough.
+   Levels above the zoomed part disappear once their boxes get as wide as the screen. */
 const TREE_LEVELS = 10;     /* levels below the top ID; get_my_team gives 10 levels, so more would show nothing new */
 const TREE_BASE = 130;      /* width of one slot at depth 3; every level above doubles it, every level below halves it */
 const TREE_NW = 180;        /* width of the box that holds one ID with its two BV labels */
@@ -33,7 +34,7 @@ const TREE_SC = (() => {
 const TREE_SHOW_FROM = 4;       /* first depth that appears only after zooming in */
 const TREE_REVEAL_START = 0.45; /* on-screen size (box scale x zoom) where a level starts to appear */
 const TREE_REVEAL_SPAN = 0.35;  /* extra on-screen size until the level is fully clear */
-const TREE_MAX_BOX = 6;         /* a box bigger than this on screen is not drawn; it is far bigger than the screen */
+const TREE_MAX_BOX = 2.2;       /* a box bigger than this on screen (about the width of the screen) is not drawn */
 const TREE_MAX_ZOOM = 160;
 const TREE_MOVE_MIN = 10;       /* a finger must move this many pixels before the board starts to move */
 const TREE_PILL_H = 46;
