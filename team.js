@@ -19,7 +19,9 @@ function showTree(code) {
    and the board is moved and zoomed as one piece, so the lines always stay on their own IDs. */
 const TREE_LEVELS = 3;      /* levels shown below the top ID */
 const TREE_CELL = 180;      /* width of one slot at the lowest level */
-const TREE_LH = 120;        /* height of one level */
+const TREE_LH = 140;        /* height of one level */
+const TREE_NODE_H = 88;     /* height of a pill with its badge and team count */
+const TREE_RANK_COL = ["#9aa3ad", "#cd7f32", "#b8c2cc", "#d4af37", "#8fb3d9", "#2f6fed", "#10b981", "#38bdf8"];
 const TREE_PILL_H = 46;
 const treeBv = v => { v = +v || 0; return Number.isInteger(v) ? String(v) : v.toFixed(2); };
 const treeLabel = s => { s = String(s || ""); return s ? s[0].toUpperCase() + s.slice(1) : "Pending"; };
@@ -36,8 +38,12 @@ function treeCss() {
 .tbv i{display:block;font-style:normal;opacity:.65}
 .tbv b{display:block;font-size:11px}
 .tp{width:84px;height:${TREE_PILL_H}px;border-radius:${TREE_PILL_H / 2}px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:11px;line-height:1.15;overflow:hidden;background:rgba(127,127,127,.16);border:1px solid rgba(127,127,127,.5);cursor:pointer}
-.tp.root{border:2px solid #D9BE82;background:rgba(217,190,130,.18)}
+.tp{border-width:2px}
+.tp.root{border-width:3px;background:rgba(217,190,130,.2)}
 .tp.vac{border-style:dashed;opacity:.8}
+.tbr{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:nowrap;white-space:nowrap}
+.trk{font-size:10px;font-weight:700}
+.tct{font-size:10px;line-height:1;opacity:.75;white-space:nowrap}
 .tbd{font-size:10px;line-height:1;padding:3px 9px;border-radius:999px;font-weight:600}
 .tbd.ok{background:#16a34a;color:#fff}
 .tbd.pe{background:#d97706;color:#fff}
@@ -52,7 +58,7 @@ function treeCss() {
 function treeBuild(T, rootCode) {
   const by = {}; T.forEach(r => by[r.member_code] = r);
   const kid = (c, sd) => T.find(r => r.parent_code === c && r.side === sd);
-  const W = TREE_CELL * Math.pow(2, TREE_LEVELS), H = TREE_LEVELS * TREE_LH + 90;
+  const W = TREE_CELL * Math.pow(2, TREE_LEVELS), H = TREE_LEVELS * TREE_LH + 100;
   const pos = (d, i) => ({cx: (i + 0.5) * (W / Math.pow(2, d)), top: d * TREE_LH + 10});
   const nodes = [], links = [];
   const walk = (r, d, i) => {
@@ -61,7 +67,7 @@ function treeBuild(T, rootCode) {
     if (d >= TREE_LEVELS) return;
     for (const sd of ["L", "R"]) {
       const j = i * 2 + (sd === "R" ? 1 : 0), c = pos(d + 1, j), k = kid(r.member_code, sd);
-      links.push({x1: p.cx, y1: p.top + TREE_PILL_H + 24, x2: c.cx, y2: c.top, vac: !k});
+      links.push({x1: p.cx, y1: p.top + TREE_NODE_H, x2: c.cx, y2: c.top, vac: !k});
       if (k) walk(k, d + 1, j); else nodes.push({vac: true, parent: r.member_code, sd, d: d + 1, cx: c.cx, top: c.top});
     }
   };
@@ -74,15 +80,24 @@ function treeNodeHtml(n) {
     return `<div class="tn" style="left:${x}px;top:${n.top}px"><div class="tnr"><div class="tbv"></div><div class="tp vac" data-p="${esc(n.parent)}" data-s="${n.sd}"><span>+ ${n.sd === "L" ? "Left" : "Right"}</span></div><div class="tbv"></div></div><div class="tbd va">Vacant</div></div>`;
   }
   const r = n.r, st = r.status === "active" ? ["Active", "ok"] : [treeLabel(r.status), "pe"];
+  const lv = Math.min(+r.rank_level || 0, TREE_RANK_COL.length - 1), col = TREE_RANK_COL[lv];
   return `<div class="tn" style="left:${x}px;top:${n.top}px"><div class="tnr">
     <div class="tbv"><i>LBV</i><b>${treeBv(r.left_bv)}</b></div>
-    <div class="tp${n.root ? " root" : ""}"${n.root ? "" : ` data-c="${esc(r.member_code)}"`}><span>${idStack(r.member_code)}</span></div>
+    <div class="tp${n.root ? " root" : ""}" style="border-color:${col}"${n.root ? "" : ` data-c="${esc(r.member_code)}"`}><span>${idStack(r.member_code)}</span></div>
     <div class="tbv"><i>RBV</i><b>${treeBv(r.right_bv)}</b></div></div>
-    <div class="tbd ${st[1]}">${st[0]}</div></div>`;
+    <div class="tbr"><span class="tbd ${st[1]}">${st[0]}</span><span class="trk" style="color:${col}">${esc((typeof RANKS !== "undefined" && RANKS[lv]) || "")}</span></div>
+    <div class="tct">L ${+r.left_team || 0} &middot; R ${+r.right_team || 0}</div></div>`;
+}
+/* connection lines in the usual organisation chart way: down from the parent, across, then down into the child */
+function treeLinePath(l) {
+  const x1 = l.x1, y1 = l.y1, x2 = l.x2, y2 = l.y2, mid = y1 + (y2 - y1) / 2, r = 10;
+  if (Math.abs(x2 - x1) < 2 * r) return `M${x1} ${y1} V${y2}`;
+  const dir = x2 > x1 ? 1 : -1;
+  return `M${x1} ${y1} V${mid - r} Q${x1} ${mid} ${x1 + dir * r} ${mid} H${x2 - dir * r} Q${x2} ${mid} ${x2} ${mid + r} V${y2}`;
 }
 function treeLinksSvg(B) {
-  return `<svg width="${B.W}" height="${B.H}" style="position:absolute;left:0;top:0;pointer-events:none;color:inherit">${B.links.map(l =>
-    `<path d="M${l.x1} ${l.y1} C${l.x1} ${l.y1 + 24} ${l.x2} ${l.y2 - 24} ${l.x2} ${l.y2}" fill="none" stroke="currentColor" stroke-opacity="${l.vac ? 0.25 : 0.55}" stroke-width="1.6"${l.vac ? ' stroke-dasharray="4 4"' : ""}/>`).join("")}</svg>`;
+  const one = l => `<path d="${treeLinePath(l)}" fill="none" stroke="${l.vac ? "#8b94a0" : "#8b94a0"}" stroke-width="${l.vac ? 1.2 : 1.8}"${l.vac ? ' stroke-dasharray="4 4" stroke-opacity=".6"' : ""}/>`;
+  return `<svg width="${B.W}" height="${B.H}" style="position:absolute;left:0;top:0;pointer-events:none">${B.links.filter(l => l.vac).map(one).join("")}${B.links.filter(l => !l.vac).map(one).join("")}</svg>`;
 }
 
 /* pinch zoom with two fingers, move with one finger, tap an ID to make it the top of the tree */
@@ -178,6 +193,7 @@ async function team() {
     ? `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px"><button class="btn" style="${bs}">Search</button><button class="btn" type="button" id="thome" style="${bs}">Home Tree</button><button class="btn" type="button" id="tprev" style="${bs}">Previous</button></div>`
     : '<button class="btn">Search</button>'}</form>
   ${away ? '<button class="link" id="up" type="button" style="padding:0 0 10px">Up one level</button>' : ""}
+  <div class="card" style="display:flex;justify-content:space-around;text-align:center;padding:12px 8px"><div><b>${+r.left_team || 0}</b><br><span class="note">Left team</span></div><div><b>${+r.right_team || 0}</b><br><span class="note">Right team</span></div><div><b>${(+r.left_team || 0) + (+r.right_team || 0)}</b><br><span class="note">Total team</span></div></div>
   <div class="tv" id="tv"><div class="tzb"><button id="tzin" type="button" aria-label="Zoom in">+</button><button id="tzout" type="button" aria-label="Zoom out">−</button><button id="tzfit" type="button" aria-label="Show all" style="font-size:11px">Fit</button></div>
     <div class="tw" id="tw" style="width:${B.W}px;height:${B.H}px">${treeLinksSvg(B)}${B.nodes.map(treeNodeHtml).join("")}</div></div>
   <p class="note">Pinch to zoom and drag to move. Tap an ID to see its team. Tap a vacant place to register a new member there. LBV and RBV show the whole BV of today, including the BV matched today. After the day closes at 11:59 PM IST, from 12:00 AM only the carry forward BV is shown.</p>`;
