@@ -570,12 +570,13 @@ async function home() {
   const cur = activeMe();
   const [w, b, n, dc, iw, lf] = await Promise.all([
     sb.from("members").select("wallet_balance,rank_level").eq("user_id", cur.member_code).maybeSingle(),
-    sb.from("binary_state").select("*").eq("user_id", cur.member_code).maybeSingle(),
+    sb.rpc("my_bv_today"),
     sb.from("notifications").select("*").or(`user_id.eq.${cur.member_code},user_id.is.null`).order("created_at", {ascending: false}).limit(5),
     sb.rpc("my_direct_count"),
     sb.rpc("my_income_wallets", {p_user: cur.member_code}),
     myLifestyle(cur.member_code)]);
-  const L = +(b.data?.left_bv || 0), R = +(b.data?.right_bv || 0);
+  const bv = (Array.isArray(b.data) ? b.data[0] : b.data) || {}, L = +(bv.day_left || 0), R = +(bv.day_right || 0);
+  const n2 = v => { v = +v || 0; return Number.isInteger(v) ? String(v) : v.toFixed(2); };
   const incBal = Object.fromEntries((iw.data || []).map(r => [r.income_type, +r.balance]));
   $("#v").innerHTML = `<section class="hero"><p>Wallet balance</p><div class="bal">${inr(w.data?.wallet_balance)}</div></section>
   ${incomeCard(incBal, 0, false)}
@@ -585,7 +586,14 @@ async function home() {
   <section class="card"><h2>Your two legs</h2>
     <div class="bar"><i style="flex:${L || 0.0001}"></i><i class="r" style="flex:${R || 0.0001}"></i></div>
     <div class="lr"><span>Left ${L} BV</span><span>Right ${R} BV</span></div>
-    <p class="note">BV that is not matched yet stays here until the other leg catches up.</p></section>
+    <p class="note">Left and Right show the whole BV of today, including the BV matched today.</p></section>
+  <section class="card"><h2>Today's BV</h2>
+    <div class="row"><span>Pairs matched</span><b>${+bv.pairs_today || 0}</b></div>
+    <div class="row"><span>Matched BV (Left / Right)</span><b>${n2(bv.matched_left)} / ${n2(bv.matched_right)}</b></div>
+    <div class="row"><span>Forfeited BV</span><b>${n2(bv.forfeited_today)}</b></div>
+    <div class="row"><span>Pair match income</span><b>${inr(bv.income_today)}</b></div>
+    <div class="row"><span>Carry forward (Left / Right)</span><b>${n2(bv.carry_left)} / ${n2(bv.carry_right)}</b></div>
+    <p class="note">The day closes at 11:59 PM IST. From 12:00 AM the matched and forfeited BV are gone and only the carry forward BV shows in Left and Right.</p></section>
   <section class="card"><h2>My business</h2>
     <div class="row"><span>Direct associates</span><b>${dc.data ?? 0}</b></div>
     <div class="row"><span>Rank</span><b>${esc(RANKS[w.data?.rank_level || 0])}</b></div></section>
