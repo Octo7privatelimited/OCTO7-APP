@@ -34,7 +34,7 @@ const TREE_SC = (() => {
   return a;
 })();
 const TREE_WINDOW = 4;          /* how many levels are drawn together, from the main level downwards */
-const TREE_UP = 3;              /* how many levels above the main level are still drawn (fading) */
+const TREE_UP = 2;              /* how many levels above the main level are still drawn (fading) */
 const TREE_UP_STEP = 0.3;       /* how much fainter each level above the main level gets */
 const TREE_MAX_BOX = 1.7;       /* the biggest size an ID of the main level is drawn at */
 const TREE_MIN_BOX = 0.2;       /* on-screen size where a small ID starts to appear */
