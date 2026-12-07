@@ -15,12 +15,13 @@ function showTree(code) {
 }
 
 /* ---------- the tree picture ----------
-   Every ID gets a fixed place on one board (depth d, slot i). Only a window of TREE_WINDOW levels is drawn at a time.
-   The window starts at the first level whose boxes are not bigger than TREE_MAX_BOX, so when the person zooms in
-   the levels above disappear as one, and the same size of IDs stays on the screen.
+   Every ID gets a fixed place on one board (depth d, slot i). Only a window of levels is drawn at a time.
+   The window starts at the first level whose boxes are not bigger than TREE_MAX_BOX (the main level),
+   and goes TREE_WINDOW levels down from it. TREE_UP more levels above it are also drawn, fading out one by one,
+   so when the person zooms in the upper levels do not disappear all at once.
    An ID or a line is never dropped because of the edge of the screen: whatever is on the screen is drawn completely
    and the edge of the box just cuts it, so a line never loses its ID.
-   The first level of the window gets only a short line above it, so no line ends in the middle of nowhere.
+   The first level that is drawn gets only a short line above it, so no line ends in the middle of nowhere.
    Very small IDs fade in as the zoom grows. */
 const TREE_LEVELS = 10;     /* levels below the top ID; get_my_team gives 10 levels, so more would show nothing new */
 const TREE_BASE = 130;      /* width of one slot at depth 3; every level above doubles it, every level below halves it */
@@ -32,8 +33,10 @@ const TREE_SC = (() => {
   while (a.length <= TREE_LEVELS) a.push(a[a.length - 1] / 2);
   return a;
 })();
-const TREE_WINDOW = 4;          /* how many levels are drawn together */
-const TREE_MAX_BOX = 1.7;       /* the biggest size an ID is drawn at; the levels above that are not drawn */
+const TREE_WINDOW = 4;          /* how many levels are drawn together, from the main level downwards */
+const TREE_UP = 3;              /* how many levels above the main level are still drawn (fading) */
+const TREE_UP_STEP = 0.3;       /* how much fainter each level above the main level gets */
+const TREE_MAX_BOX = 1.7;       /* the biggest size an ID of the main level is drawn at */
 const TREE_MIN_BOX = 0.2;       /* on-screen size where a small ID starts to appear */
 const TREE_MIN_SPAN = 0.12;     /* extra on-screen size until it is fully clear */
 const TREE_MAX_ZOOM = 160;
@@ -136,24 +139,29 @@ function treeGestures(box, layer, svg, B, onTap) {
   const pool = new Map();   /* boxes that are on the screen now, by key */
 
   const mk = n => { const t = document.createElement("div"); t.innerHTML = treeNodeHtml(n); return t.firstElementChild; };
-  /* the first level of the window: the first level whose boxes are not bigger than TREE_MAX_BOX */
+  /* the main level: the first level whose boxes are not bigger than TREE_MAX_BOX */
   const firstDepth = () => {
     for (let d = 0; d <= TREE_LEVELS; d++) if (TREE_SC[d] * s <= TREE_MAX_BOX) return d;
     return TREE_LEVELS;
   };
-  /* how clear a level is at the current zoom: 0 hidden, 1 fully clear */
+  /* how clear a level is at the current zoom: 0 hidden, 1 fully clear (small levels fade in) */
   const depthO = d => {
     const o = (TREE_SC[d] * s - TREE_MIN_BOX) / TREE_MIN_SPAN;
-    return Math.round(Math.max(0, Math.min(1, o)) * 20) / 20;
+    return Math.max(0, Math.min(1, o));
   };
 
   const render = () => {
     raf = 0;
     const bw = box.clientWidth, bh = box.clientHeight, pad = 20, seen = new Set();
-    const f = firstDepth(), last = Math.min(TREE_LEVELS, f + TREE_WINDOW - 1);
+    const f = firstDepth(), fd = Math.max(0, f - TREE_UP), last = Math.min(TREE_LEVELS, f + TREE_WINDOW - 1);
+    /* clearness of a level: levels above the main level get fainter one by one */
+    const lvO = d => {
+      const up = d < f ? Math.max(0.1, 1 - TREE_UP_STEP * (f - d - 1)) : 1;
+      return Math.round(depthO(d) * up * 20) / 20;
+    };
     /* boxes: every box of the window that touches the screen is drawn completely */
-    for (let d = f; d <= last; d++) {
-      const o = depthO(d), k = TREE_SC[d] * s;
+    for (let d = fd; d <= last; d++) {
+      const o = lvO(d), k = TREE_SC[d] * s;
       if (o <= 0) continue;
       const half = TREE_NW * k / 2, hh = TREE_NODE_H * 1.1 * k;
       for (const n of B.levels[d]) {
@@ -170,17 +178,17 @@ function treeGestures(box, layer, svg, B, onTap) {
       if (!seen.has(key)) { el.remove(); pool.delete(key); }
     }
     /* lines: dashed (vacant) first, so the solid ones are on top.
-       The first level of the window gets only a short line above it, the others get the full line to their parent. */
+       The first level that is drawn gets only a short line above it, the others get the full line to their parent. */
     const dashed = [], solid = [];
-    for (let d = Math.max(f, 1); d <= last; d++) {
-      const o = depthO(d);
+    for (let d = Math.max(fd, 1); d <= last; d++) {
+      const o = lvO(d);
       if (o <= 0) continue;
       const sc = d <= 4 ? Math.max(TREE_SC[d], 0.35) : TREE_SC[d];
       for (const l of B.linksBy[d]) {
         const x1 = x + l.x1 * s, y1 = y + l.y1 * s, x2 = x + l.x2 * s, y2 = y + l.y2 * s;
         if (Math.max(x1, x2) < -pad || Math.min(x1, x2) > bw + pad || y2 < -pad || y1 > bh + pad) continue;
         const sw = Math.max((l.vac ? 0.7 : 1) * 1.8 * sc * s, 0.6);
-        const path = d === f
+        const path = d === fd
           ? `M${x2.toFixed(2)} ${(y2 - (y2 - y1) * 0.5).toFixed(2)} V${y2.toFixed(2)}`
           : treeLinePath(x1, y1, x2, y2, 10 * s);
         const d0 = `<path d="${path}" fill="none" stroke="#8b94a0" stroke-width="${sw.toFixed(2)}"`;
@@ -332,4 +340,4 @@ async function newreg() {
     await ctx.tmp.auth.signOut();
     $("#rf").outerHTML = okCard(code, "Ask the member to log in with this ID and password. To start, the member needs an activation pin from the company.");
   }});
-      }
+          }
