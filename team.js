@@ -24,12 +24,13 @@ function showTree(code) {
    The first level that is drawn gets only a short line above it, so no line ends in the middle of nowhere.
    Very small IDs fade in as the zoom grows. */
 const TREE_LEVELS = 10;     /* levels below the top ID; get_my_team gives 10 levels, so more would show nothing new */
-const TREE_BASE = 130;      /* width of one slot at depth 3; every level above doubles it, every level below halves it */
+const TREE_BASE = 130;      /* width of one slot at depth 3 is TREE_BASE * 1.25; the board is TREE_BASE * 10 wide */
+const TREE_BOARD_W = TREE_BASE * 10;
 const TREE_NW = 180;        /* width of the box that holds one ID with its two BV labels */
 const TREE_NODE_H = 82;     /* height of one ID box at scale 1 */
 /* size of an ID box at depth 0..TREE_LEVELS; from depth 5 every level is half of the one above */
 const TREE_SC = (() => {
-  const a = [2.6, 1.6, 1.1, 0.72, 0.36];
+  const a = [2.6, 2.0, 1.6, 0.8, 0.4];
   while (a.length <= TREE_LEVELS) a.push(a[a.length - 1] / 2);
   return a;
 })();
@@ -85,7 +86,7 @@ function treeCss() {
 function treeBuild(T, rootCode) {
   const by = {}, kids = {};
   T.forEach(r => { by[r.member_code] = r; if (r.parent_code) kids[r.parent_code + "|" + r.side] = r; });
-  const W = TREE_BASE * 8, H = TREE_TOP[TREE_LEVELS] + TREE_NODE_H * TREE_SC[TREE_LEVELS] + 40;
+  const W = TREE_BOARD_W, H = TREE_TOP[TREE_LEVELS] + TREE_NODE_H * TREE_SC[TREE_LEVELS] + 40;
   const pos = (d, i) => ({cx: (i + 0.5) * (W / Math.pow(2, d)), top: TREE_TOP[d]});
   const levels = [], linksBy = [];
   for (let d = 0; d <= TREE_LEVELS; d++) { levels.push([]); linksBy.push([]); }
@@ -219,7 +220,7 @@ function treeGestures(box, layer, svg, B, onTap) {
   /* start view: the top ID and the levels below it */
   const home = () => {
     const bw = box.clientWidth;
-    s = clampS(Math.min(0.8, bw / 1000));
+    s = clampS(Math.min(0.8, bw / (B.W + 20)));
     x = bw / 2 - (B.W / 2) * s; y = 6; apply();
   };
   const fit = () => {
@@ -340,4 +341,4 @@ async function newreg() {
     await ctx.tmp.auth.signOut();
     $("#rf").outerHTML = okCard(code, "Ask the member to log in with this ID and password. To start, the member needs an activation pin from the company.");
   }});
-          }
+}
