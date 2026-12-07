@@ -15,14 +15,13 @@ function showTree(code) {
 }
 
 /* ---------- the tree picture ----------
-   Every ID gets a fixed place on one board (depth d, slot i). Only the IDs that are fully inside the screen
-   and big enough to read are drawn, and they are redrawn when the person moves or zooms the board.
-   So the number of drawn boxes stays small however many IDs the tree has.
-   An ID that is cut by the edge of the screen is not drawn at all, so there are never half IDs.
-   A line is drawn only together with the ID it leads into, so there are never lines without an ID.
-   The top ID is drawn largest and every level below it is drawn smaller.
-   Levels from TREE_SHOW_FROM downwards fade in only when the person zooms in far enough.
-   An ID is never drawn bigger than TREE_MAX_BOX, so about three levels are on the screen at the biggest zoom. */
+   Every ID gets a fixed place on one board (depth d, slot i). Only a window of TREE_WINDOW levels is drawn at a time.
+   The window starts at the first level whose boxes are not bigger than TREE_MAX_BOX, so when the person zooms in
+   the levels above disappear as one, and the same size of IDs stays on the screen.
+   An ID or a line is never dropped because of the edge of the screen: whatever is on the screen is drawn completely
+   and the edge of the box just cuts it, so a line never loses its ID.
+   The first level of the window gets only a short line above it, so no line ends in the middle of nowhere.
+   Very small IDs fade in as the zoom grows. */
 const TREE_LEVELS = 10;     /* levels below the top ID; get_my_team gives 10 levels, so more would show nothing new */
 const TREE_BASE = 130;      /* width of one slot at depth 3; every level above doubles it, every level below halves it */
 const TREE_NW = 180;        /* width of the box that holds one ID with its two BV labels */
@@ -33,11 +32,10 @@ const TREE_SC = (() => {
   while (a.length <= TREE_LEVELS) a.push(a[a.length - 1] / 2);
   return a;
 })();
-const TREE_SHOW_FROM = 4;       /* first depth that appears only after zooming in */
-const TREE_REVEAL_START = 0.3;  /* on-screen size (box scale x zoom) where a level starts to appear */
-const TREE_REVEAL_SPAN = 0.2;   /* extra on-screen size until the level is fully clear */
-const TREE_MAX_BOX = 1.7;       /* the biggest size an ID is drawn at; a bigger one is not drawn */
-const TREE_EDGE = 3;            /* pixels of room allowed at the edge of the screen when checking that an ID is fully inside */
+const TREE_WINDOW = 4;          /* how many levels are drawn together */
+const TREE_MAX_BOX = 1.7;       /* the biggest size an ID is drawn at; the levels above that are not drawn */
+const TREE_MIN_BOX = 0.2;       /* on-screen size where a small ID starts to appear */
+const TREE_MIN_SPAN = 0.12;     /* extra on-screen size until it is fully clear */
 const TREE_MAX_ZOOM = 160;
 const TREE_MOVE_MIN = 10;       /* a finger must move this many pixels before the board starts to move */
 const TREE_PILL_H = 46;
@@ -94,9 +92,7 @@ function treeBuild(T, rootCode) {
     if (d >= TREE_LEVELS) return;
     for (const sd of ["L", "R"]) {
       const j = i * 2 + (sd === "R" ? 1 : 0), c = pos(d + 1, j), k = kids[r.member_code + "|" + sd];
-      /* ck is the key of the box the line leads into */
-      const link = {x1: p.cx, y1: p.top + TREE_NODE_H * TREE_SC[d], x2: c.cx, y2: c.top, vac: !k, d: d + 1,
-        ck: k ? "c:" + k.member_code : "v:" + r.member_code + "|" + sd};
+      const link = {x1: p.cx, y1: p.top + TREE_NODE_H * TREE_SC[d], x2: c.cx, y2: c.top, vac: !k, d: d + 1};
       if (k) {
         linksBy[d + 1].push(link);
         walk(k, d + 1, j);
@@ -140,46 +136,54 @@ function treeGestures(box, layer, svg, B, onTap) {
   const pool = new Map();   /* boxes that are on the screen now, by key */
 
   const mk = n => { const t = document.createElement("div"); t.innerHTML = treeNodeHtml(n); return t.firstElementChild; };
-  /* how clear a depth is at the current zoom: 0 hidden, 1 fully clear */
+  /* the first level of the window: the first level whose boxes are not bigger than TREE_MAX_BOX */
+  const firstDepth = () => {
+    for (let d = 0; d <= TREE_LEVELS; d++) if (TREE_SC[d] * s <= TREE_MAX_BOX) return d;
+    return TREE_LEVELS;
+  };
+  /* how clear a level is at the current zoom: 0 hidden, 1 fully clear */
   const depthO = d => {
-    if (d < TREE_SHOW_FROM) return 1;
-    const o = (TREE_SC[d] * s - TREE_REVEAL_START) / TREE_REVEAL_SPAN;
+    const o = (TREE_SC[d] * s - TREE_MIN_BOX) / TREE_MIN_SPAN;
     return Math.round(Math.max(0, Math.min(1, o)) * 20) / 20;
   };
 
   const render = () => {
     raf = 0;
     const bw = box.clientWidth, bh = box.clientHeight, pad = 20, seen = new Set();
-    /* boxes: only the ones that are fully inside the screen */
-    for (let d = 0; d <= TREE_LEVELS; d++) {
+    const f = firstDepth(), last = Math.min(TREE_LEVELS, f + TREE_WINDOW - 1);
+    /* boxes: every box of the window that touches the screen is drawn completely */
+    for (let d = f; d <= last; d++) {
       const o = depthO(d), k = TREE_SC[d] * s;
-      if (o <= 0 || k > TREE_MAX_BOX) continue;
-      const half = TREE_NW * k / 2, hh = TREE_NODE_H * k;
+      if (o <= 0) continue;
+      const half = TREE_NW * k / 2, hh = TREE_NODE_H * 1.1 * k;
       for (const n of B.levels[d]) {
         const sx = x + n.cx * s, sy = y + n.top * s;
-        if (sx - half < -TREE_EDGE || sx + half > bw + TREE_EDGE || sy < -TREE_EDGE || sy + hh > bh + TREE_EDGE) continue;
+        if (sx + half < -pad || sx - half > bw + pad || sy > bh + pad || sy + hh < -pad) continue;
         let el = pool.get(n.key);
         if (!el) { el = mk(n); pool.set(n.key, el); layer.appendChild(el); }
         seen.add(n.key);
         el.style.transform = `translate(${(sx - TREE_NW / 2).toFixed(2)}px,${sy.toFixed(2)}px) scale(${k.toFixed(5)})`;
-        if (d >= TREE_SHOW_FROM && el._o !== o) { el._o = o; el.style.opacity = o; }
+        if (el._o !== o) { el._o = o; el.style.opacity = o; }
       }
     }
     for (const [key, el] of pool) {
       if (!seen.has(key)) { el.remove(); pool.delete(key); }
     }
-    /* lines: only the ones that lead into a box that is drawn; dashed (vacant) first, so the solid ones are on top */
+    /* lines: dashed (vacant) first, so the solid ones are on top.
+       The first level of the window gets only a short line above it, the others get the full line to their parent. */
     const dashed = [], solid = [];
-    for (let d = 1; d <= TREE_LEVELS; d++) {
+    for (let d = Math.max(f, 1); d <= last; d++) {
       const o = depthO(d);
       if (o <= 0) continue;
-      const sc = d <= TREE_SHOW_FROM ? Math.max(TREE_SC[d], 0.35) : TREE_SC[d];
+      const sc = d <= 4 ? Math.max(TREE_SC[d], 0.35) : TREE_SC[d];
       for (const l of B.linksBy[d]) {
-        if (!seen.has(l.ck)) continue;
         const x1 = x + l.x1 * s, y1 = y + l.y1 * s, x2 = x + l.x2 * s, y2 = y + l.y2 * s;
         if (Math.max(x1, x2) < -pad || Math.min(x1, x2) > bw + pad || y2 < -pad || y1 > bh + pad) continue;
         const sw = Math.max((l.vac ? 0.7 : 1) * 1.8 * sc * s, 0.6);
-        const d0 = `<path d="${treeLinePath(x1, y1, x2, y2, 10 * s)}" fill="none" stroke="#8b94a0" stroke-width="${sw.toFixed(2)}"`;
+        const path = d === f
+          ? `M${x2.toFixed(2)} ${(y2 - (y2 - y1) * 0.5).toFixed(2)} V${y2.toFixed(2)}`
+          : treeLinePath(x1, y1, x2, y2, 10 * s);
+        const d0 = `<path d="${path}" fill="none" stroke="#8b94a0" stroke-width="${sw.toFixed(2)}"`;
         if (l.vac) {
           const da = Math.max(2, 4 * sc * s).toFixed(2);
           dashed.push(`${d0} stroke-dasharray="${da} ${da}" opacity="${(o * 0.6).toFixed(2)}"/>`);
@@ -204,7 +208,7 @@ function treeGestures(box, layer, svg, B, onTap) {
     const wx = (px - x) / s, wy = (py - y) / s;
     s = ns; x = px - wx * s; y = py - wy * s; apply();
   };
-  /* start view: the top ID and the two levels below it */
+  /* start view: the top ID and the levels below it */
   const home = () => {
     const bw = box.clientWidth;
     s = clampS(Math.min(0.8, bw / 1000));
@@ -328,4 +332,4 @@ async function newreg() {
     await ctx.tmp.auth.signOut();
     $("#rf").outerHTML = okCard(code, "Ask the member to log in with this ID and password. To start, the member needs an activation pin from the company.");
   }});
-    }
+      }
