@@ -349,7 +349,7 @@ async function bvrun() {
   adm();
   const r = await call(sb.from("binary_runs").select("*").order("created_at", {ascending: false}).limit(30));
   const M = await mmap(r.map(x => x.user_id));
-  $("#v").innerHTML = `<div class="card"><h2>BV matching</h2><p class="note">Pair matching, the ₹5,000 daily cap and forfeit happen automatically whenever BV is added. Nothing needs to be run daily.</p></div>
+  $("#v").innerHTML = `<div class="card"><h2>BV matching</h2><p class="note">Pair matching, the daily cap of the rank (Associate and Bronze 2,000, Silver and Gold 3,000, Platinum 4,000, Sapphire 5,000, Emerald 6,000, Diamond 7,000) and forfeit happen automatically whenever BV is added. Nothing needs to be run daily.</p></div>
   <div class="card"><h2>12 month FIFO expiry</h2><p class="note">Removes BV older than 12 months for members who have made their first withdrawal. Run it once a day.</p><button class="btn" id="ex">Run FIFO expiry now</button></div>
   <div class="card"><h2>Recent matching</h2>${r.map(x => `<div class="row"><span>${mc(M[x.user_id], x.user_id)}<br><span class="note">${esc(x.run_date)}, ${x.pairs} pair(s)${+x.forfeited_bv ? ", forfeited " + x.forfeited_bv + " BV" : ""}</span></span><b>${inr(x.income)}</b></div>`).join("") || '<p class="mut">No matching yet.</p>'}</div>`;
   $("#ex").onclick = e => act(e.target, async () => { const n = await call(sb.rpc("expire_old_bv")); toast(`Done. ${n} BV entries expired.`); await bvrun(); });
