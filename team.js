@@ -15,12 +15,14 @@ function showTree(code) {
 }
 
 /* ---------- the tree picture ----------
-   Every ID gets a fixed place on one board (depth d, slot i). Only the IDs that are inside the screen
+   Every ID gets a fixed place on one board (depth d, slot i). Only the IDs that are fully inside the screen
    and big enough to read are drawn, and they are redrawn when the person moves or zooms the board.
    So the number of drawn boxes stays small however many IDs the tree has.
+   An ID that is cut by the edge of the screen is not drawn at all, so there are never half IDs.
+   A line is drawn only together with the ID it leads into, so there are never lines without an ID.
    The top ID is drawn largest and every level below it is drawn smaller.
    Levels from TREE_SHOW_FROM downwards fade in only when the person zooms in far enough.
-   Levels above the zoomed part disappear once their boxes get as wide as the screen. */
+   An ID is never drawn bigger than TREE_MAX_BOX, so about three levels are on the screen at the biggest zoom. */
 const TREE_LEVELS = 10;     /* levels below the top ID; get_my_team gives 10 levels, so more would show nothing new */
 const TREE_BASE = 130;      /* width of one slot at depth 3; every level above doubles it, every level below halves it */
 const TREE_NW = 180;        /* width of the box that holds one ID with its two BV labels */
@@ -32,9 +34,10 @@ const TREE_SC = (() => {
   return a;
 })();
 const TREE_SHOW_FROM = 4;       /* first depth that appears only after zooming in */
-const TREE_REVEAL_START = 0.45; /* on-screen size (box scale x zoom) where a level starts to appear */
-const TREE_REVEAL_SPAN = 0.35;  /* extra on-screen size until the level is fully clear */
-const TREE_MAX_BOX = 2.2;       /* a box bigger than this on screen (about the width of the screen) is not drawn */
+const TREE_REVEAL_START = 0.3;  /* on-screen size (box scale x zoom) where a level starts to appear */
+const TREE_REVEAL_SPAN = 0.2;   /* extra on-screen size until the level is fully clear */
+const TREE_MAX_BOX = 1.7;       /* the biggest size an ID is drawn at; a bigger one is not drawn */
+const TREE_EDGE = 3;            /* pixels of room allowed at the edge of the screen when checking that an ID is fully inside */
 const TREE_MAX_ZOOM = 160;
 const TREE_MOVE_MIN = 10;       /* a finger must move this many pixels before the board starts to move */
 const TREE_PILL_H = 46;
@@ -91,7 +94,9 @@ function treeBuild(T, rootCode) {
     if (d >= TREE_LEVELS) return;
     for (const sd of ["L", "R"]) {
       const j = i * 2 + (sd === "R" ? 1 : 0), c = pos(d + 1, j), k = kids[r.member_code + "|" + sd];
-      const link = {x1: p.cx, y1: p.top + TREE_NODE_H * TREE_SC[d], x2: c.cx, y2: c.top, vac: !k, d: d + 1};
+      /* ck is the key of the box the line leads into */
+      const link = {x1: p.cx, y1: p.top + TREE_NODE_H * TREE_SC[d], x2: c.cx, y2: c.top, vac: !k, d: d + 1,
+        ck: k ? "c:" + k.member_code : "v:" + r.member_code + "|" + sd};
       if (k) {
         linksBy[d + 1].push(link);
         walk(k, d + 1, j);
@@ -145,14 +150,14 @@ function treeGestures(box, layer, svg, B, onTap) {
   const render = () => {
     raf = 0;
     const bw = box.clientWidth, bh = box.clientHeight, pad = 20, seen = new Set();
-    /* boxes */
+    /* boxes: only the ones that are fully inside the screen */
     for (let d = 0; d <= TREE_LEVELS; d++) {
       const o = depthO(d), k = TREE_SC[d] * s;
       if (o <= 0 || k > TREE_MAX_BOX) continue;
-      const half = TREE_NW * k / 2, hh = TREE_NODE_H * 1.1 * k;
+      const half = TREE_NW * k / 2, hh = TREE_NODE_H * k;
       for (const n of B.levels[d]) {
         const sx = x + n.cx * s, sy = y + n.top * s;
-        if (sx + half < -pad || sx - half > bw + pad || sy > bh + pad || sy + hh < -pad) continue;
+        if (sx - half < -TREE_EDGE || sx + half > bw + TREE_EDGE || sy < -TREE_EDGE || sy + hh > bh + TREE_EDGE) continue;
         let el = pool.get(n.key);
         if (!el) { el = mk(n); pool.set(n.key, el); layer.appendChild(el); }
         seen.add(n.key);
@@ -163,13 +168,14 @@ function treeGestures(box, layer, svg, B, onTap) {
     for (const [key, el] of pool) {
       if (!seen.has(key)) { el.remove(); pool.delete(key); }
     }
-    /* lines: dashed (vacant) first, so the solid ones are on top */
+    /* lines: only the ones that lead into a box that is drawn; dashed (vacant) first, so the solid ones are on top */
     const dashed = [], solid = [];
     for (let d = 1; d <= TREE_LEVELS; d++) {
       const o = depthO(d);
-      if (o <= 0 || TREE_SC[d - 1] * s > TREE_MAX_BOX) continue;
+      if (o <= 0) continue;
       const sc = d <= TREE_SHOW_FROM ? Math.max(TREE_SC[d], 0.35) : TREE_SC[d];
       for (const l of B.linksBy[d]) {
+        if (!seen.has(l.ck)) continue;
         const x1 = x + l.x1 * s, y1 = y + l.y1 * s, x2 = x + l.x2 * s, y2 = y + l.y2 * s;
         if (Math.max(x1, x2) < -pad || Math.min(x1, x2) > bw + pad || y2 < -pad || y1 > bh + pad) continue;
         const sw = Math.max((l.vac ? 0.7 : 1) * 1.8 * sc * s, 0.6);
@@ -322,4 +328,4 @@ async function newreg() {
     await ctx.tmp.auth.signOut();
     $("#rf").outerHTML = okCard(code, "Ask the member to log in with this ID and password. To start, the member needs an activation pin from the company.");
   }});
-      }
+    }
