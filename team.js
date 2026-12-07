@@ -55,10 +55,10 @@ function treeCss() {
 }
 
 /* the ID and its two sides as board positions: depth d, slot i (0 is the left most slot of that level) */
-function treeBuild(T, rootCode, levels = TREE_LEVELS) {
+function treeBuild(T, rootCode, levels = TREE_LEVELS, boardW = TREE_CELL * Math.pow(2, 10)) {
   const by = {}; T.forEach(r => by[r.member_code] = r);
   const kid = (c, sd) => T.find(r => r.parent_code === c && r.side === sd);
-  const W = TREE_CELL * Math.pow(2, levels), H = levels * TREE_LH + 100;
+  const W = boardW, H = levels * TREE_LH + 100;
   const pos = (d, i) => ({cx: (i + 0.5) * (W / Math.pow(2, d)), top: d * TREE_LH + 10});
   const nodes = [], links = [];
   const walk = (r, d, i) => {
@@ -102,13 +102,14 @@ function treeLinksSvg(B) {
 
 /* pinch zoom with two fingers, move with one finger, tap an ID to make it the top of the tree */
 function treeGestures(box, wrap, T, rootCode, onTap) {
-  let B = treeBuild(T, rootCode, TREE_LEVELS);
+  const boardW = TREE_CELL * Math.pow(2, 10);
+  let B = treeBuild(T, rootCode, TREE_LEVELS, boardW);
   let curLevels = TREE_LEVELS;
   let s = 1, x = 0, y = 0;
   const pts = new Map();
   let one = null, pinch = null, moved = 0, wasPinch = false;
   const renderBoard = (lv) => {
-    B = treeBuild(T, rootCode, lv);
+    B = treeBuild(T, rootCode, lv, boardW);
     wrap.style.width = `${B.W}px`;
     wrap.style.height = `${B.H}px`;
     wrap.innerHTML = `${treeLinksSvg(B)}${B.nodes.map(treeNodeHtml).join("")}`;
