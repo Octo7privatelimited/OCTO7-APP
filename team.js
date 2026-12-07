@@ -55,10 +55,10 @@ function treeCss() {
 }
 
 /* the ID and its two sides as board positions: depth d, slot i (0 is the left most slot of that level) */
-function treeBuild(T, rootCode, levels = TREE_LEVELS, boardW = TREE_CELL * Math.pow(2, 10)) {
+function treeBuild(T, rootCode, levels = TREE_LEVELS) {
   const by = {}; T.forEach(r => by[r.member_code] = r);
   const kid = (c, sd) => T.find(r => r.parent_code === c && r.side === sd);
-  const W = boardW, H = levels * TREE_LH + 100;
+  const W = TREE_CELL * Math.pow(2, levels), H = levels * TREE_LH + 100;
   const pos = (d, i) => ({cx: (i + 0.5) * (W / Math.pow(2, d)), top: d * TREE_LH + 10});
   const nodes = [], links = [];
   const walk = (r, d, i) => {
@@ -102,47 +102,42 @@ function treeLinksSvg(B) {
 
 /* pinch zoom with two fingers, move with one finger, tap an ID to make it the top of the tree */
 function treeGestures(box, wrap, T, rootCode, onTap) {
-  const boardW = TREE_CELL * Math.pow(2, 10);
-  let B = treeBuild(T, rootCode, TREE_LEVELS, boardW);
-  let curLevels = TREE_LEVELS;
+  let B = treeBuild(T, rootCode, TREE_LEVELS);
+  let curLv = TREE_LEVELS;
   let s = 1, x = 0, y = 0;
   const pts = new Map();
   let one = null, pinch = null, moved = 0, wasPinch = false;
-  const renderBoard = (lv) => {
-    B = treeBuild(T, rootCode, lv, boardW);
+  const apply = () => { wrap.style.transform = `translate(${x}px,${y}px) scale(${s})`; };
+  const rect = () => box.getBoundingClientRect();
+  const clampS = v => Math.max(0.2, Math.min(2.5, v));
+  const paint = (lv) => {
+    curLv = lv;
+    B = treeBuild(T, rootCode, curLv);
     wrap.style.width = `${B.W}px`;
     wrap.style.height = `${B.H}px`;
     wrap.innerHTML = `${treeLinksSvg(B)}${B.nodes.map(treeNodeHtml).join("")}`;
   };
-  const syncZoomLevels = () => {
-    const targetLv = Math.min(10, Math.max(TREE_LEVELS, TREE_LEVELS + Math.floor((s - 0.8) / 0.35)));
-    if (targetLv !== curLevels) {
-      curLevels = targetLv;
-      renderBoard(curLevels);
+  const stepLevels = () => {
+    const wantLv = Math.min(10, Math.max(TREE_LEVELS, TREE_LEVELS + Math.floor((s - 1) / 0.4)));
+    if (wantLv > curLv) {
+      paint(wantLv);
     }
   };
-  const apply = () => {
-    syncZoomLevels();
-    wrap.style.transform = `translate(${x}px,${y}px) scale(${s})`;
-  };
-  const rect = () => box.getBoundingClientRect();
-  const clampS = v => Math.max(0.2, Math.min(2.5, v));
   /* zoom so that the board point under (px, py) stays under the same screen point */
   const zoomAt = (px, py, ns) => {
     ns = clampS(ns);
     const wx = (px - x) / s, wy = (py - y) / s;
     s = ns; x = px - wx * s; y = py - wy * s; apply();
+    stepLevels();
   };
   const home = () => {
-    curLevels = TREE_LEVELS;
-    renderBoard(curLevels);
+    paint(TREE_LEVELS);
     const bw = box.clientWidth;
     s = clampS(Math.min(0.8, bw / (4 * TREE_CELL)));
     x = bw / 2 - (B.W / 2) * s; y = 8; apply();
   };
   const fit = () => {
-    curLevels = TREE_LEVELS;
-    renderBoard(curLevels);
+    paint(TREE_LEVELS);
     const bw = box.clientWidth, bh = box.clientHeight;
     s = clampS(Math.min(1, bw / B.W, (bh - 12) / B.H));
     x = (bw - B.W * s) / 2; y = 6; apply();
@@ -177,6 +172,7 @@ function treeGestures(box, wrap, T, rootCode, onTap) {
     if (!pts.has(e.pointerId)) return;
     pts.delete(e.pointerId);
     if (pts.size === 0) {
+      if (wasPinch) stepLevels();
       if (one && moved < 8 && !wasPinch && e.type === "pointerup") {
         const el = one.target && one.target.closest ? one.target.closest("[data-c],[data-p]") : null;
         if (el) onTap(el);
