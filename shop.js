@@ -3,7 +3,8 @@ const SHOP_TABS = ["All", "Mens", "Womens", "Kids", "Combos", "Offers"];
 const SHOP_FIRST = 4;   /* products of each set on the first screen of All */
 const SHOP_STEP = 8;    /* products added by every View More */
 const SHOP_OFFERS = [["special", "Special Offer"], ["seasonal", "Seasonal Offers"], ["clearance", "Stock Clearance Offer"]];
-let shopTab = "All", shopOffer = "special", shopMore = 0, shopOpen = null, shopView = "catalog";
+const SHOP_OFFER_CATS = ["All", "Womens", "Mens", "Kids"];
+let shopTab = "All", shopOffer = "special", shopOfferCat = "All", shopMore = 0, shopOpen = null, shopView = "catalog";
 let shopSel = {size: "", colour: "", qty: 1}, shopLines = [], shopOwner = "";
 let shopData = {items: [], orders: [], sw: [], clearanceOn: false};
 
@@ -20,9 +21,13 @@ function shopCss() {
 .pc{display:flex;flex-direction:column;gap:4px;text-align:left;background:var(--tcard,#fff);border:1px solid var(--tline,#e2e5e9);border-radius:14px;padding:8px;font:inherit;color:inherit;cursor:pointer;min-width:0}
 .pc .pn{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pc .pp{font-weight:700}
+.pc .oos{color:#d64545;font-weight:700;font-size:.85rem}
+.pc.out .pimg{opacity:.45}
 #v img.pimg{padding:0 !important;box-shadow:none !important}
 .pimg{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:10px;display:block}
 .pimg.pph{display:flex;align-items:center;justify-content:center;background:#e9ecef;color:#8a94a0}
+.pthb{flex:0 0 auto;width:56px;padding:0;border:2px solid transparent;border-radius:10px;background:none;cursor:pointer}
+.pthb.on{border-color:#1b1e23}
 .sh3{margin:18px 0 8px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{border:1px solid var(--tline,#d5d9de);background:transparent;color:inherit;border-radius:10px;padding:8px 14px;font:inherit;cursor:pointer}
@@ -35,11 +40,14 @@ const shopImgUrl = p => {
   if (/^https?:/i.test(p)) return p;
   try { return sb.storage.from("product-images").getPublicUrl(p).data.publicUrl; } catch (_) { return ""; }
 };
-const shopImg = x => {
-  const u = shopImgUrl(x.image_path);
-  return u ? `<img class="pimg" src="${esc(u)}" alt="${esc(x.name)}" loading="lazy" onerror="this.style.opacity=0">` : `<span class="pimg pph">${ic("package")}</span>`;
+/* a product can have many photos; the first one is the cover */
+const shopPhotos = x => (x.image_paths && x.image_paths.length) ? x.image_paths : (x.image_path ? [x.image_path] : []);
+const shopImgOf = (path, name) => {
+  const u = shopImgUrl(path);
+  return u ? `<img class="pimg" src="${esc(u)}" alt="${esc(name)}" loading="lazy" onerror="this.style.opacity=0">` : `<span class="pimg pph">${ic("package")}</span>`;
 };
-const shopCard = x => `<button class="pc" data-open="${x.id}" type="button">${shopImg(x)}<span class="pn">${esc(x.name)}</span><span class="pp">${inr(x.price)}</span></button>`;
+const shopImg = x => shopImgOf(shopPhotos(x)[0], x.name);
+const shopCard = x => `<button class="pc${x.in_stock === false ? " out" : ""}" data-open="${x.id}" type="button">${shopImg(x)}<span class="pn">${esc(x.name)}</span><span class="pp">${inr(x.price)}</span>${x.in_stock === false ? '<span class="oos">Out of Stock</span>' : ""}</button>`;
 const shopGrid = list => list.length ? `<div class="pg">${list.map(shopCard).join("")}</div>` : '<p class="mut">No products here yet.</p>';
 
 /* entering the shop page always starts at the catalog; the cart is kept for the same member */
@@ -56,7 +64,7 @@ async function shopLoad() {
     sb.from("catalog_switches").select("*").order("sort")]);
   const sw = s.data || [];
   shopData = {items: p.data || [], orders: o.data || [], sw, clearanceOn: sw.some(x => x.kind === "clearance" && x.active)};
-  shopLines = shopLines.filter(l => shopData.items.some(x => x.id === l.product_id));
+  shopLines = shopLines.filter(l => { const x = shopData.items.find(i => i.id === l.product_id); return x && x.in_stock !== false; });
   shopRender();
 }
 function shopRender() {
@@ -76,7 +84,8 @@ function shopRender() {
   shopPaint();
 }
 function shopBodyHtml() {
-  const I = shopData.items, by = c => I.filter(x => x.catalog_category === c);
+  /* a product of category All is listed under Womens, Mens and Kids too */
+  const I = shopData.items, by = c => I.filter(x => x.catalog_category === c || x.catalog_category === "All");
   if (shopTab === "All") {
     /* first screen: a set of Womens, Mens, Kids and Combos; View More then shows only what has not been shown before */
     const seen = new Set(), sets = [];
@@ -98,18 +107,22 @@ function shopBodyHtml() {
     return shopGrid(by(shopTab)) + (I.some(x => x.is_combo) ? '<button class="btn" id="mc" type="button" style="margin-top:14px">More Combos</button>' : "");
   }
   if (shopTab === "Combos") return shopGrid(I.filter(x => x.is_combo));
-  /* Offers: Special Offer is the default, Seasonal Offers shows only the headings the admin has turned ON, Stock Clearance only when it is ON */
+  /* Offers: Special Offer is the default, Seasonal Offers shows only the headings the admin has turned ON, Stock Clearance only when it is ON;
+     the customer can narrow every offer list to Womens, Mens or Kids */
   const tabs = SHOP_OFFERS.filter(([k]) => k !== "clearance" || shopData.clearanceOn);
   if (!tabs.some(([k]) => k === shopOffer)) shopOffer = "special";
   const pills = `<div class="pills">${tabs.map(([k, l]) => `<button class="pill${k === shopOffer ? " on" : ""}" data-off="${k}" type="button">${l}</button>`).join("")}</div>`;
+  const catPills = `<div class="pills">${SHOP_OFFER_CATS.map(c => `<button class="pill${c === shopOfferCat ? " on" : ""}" data-ocat="${c}" type="button">${c}</button>`).join("")}</div>`;
+  const inCat = list => shopOfferCat === "All" ? list : list.filter(x => x.catalog_category === shopOfferCat || x.catalog_category === "All");
   let body = "";
-  if (shopOffer === "special") body = shopGrid(I.filter(x => x.offer_type === "special"));
-  else if (shopOffer === "clearance") body = shopGrid(I.filter(x => x.offer_type === "clearance"));
+  if (shopOffer === "special") body = shopGrid(inCat(I.filter(x => x.offer_type === "special")));
+  else if (shopOffer === "clearance") body = shopGrid(inCat(I.filter(x => x.offer_type === "clearance")));
   else {
     const on = shopData.sw.filter(s => s.kind === "season" && s.active);
-    body = on.length ? on.map(s => `<h3 class="sh3">${esc(s.heading)}</h3>${shopGrid(I.filter(x => x.offer_type === "seasonal" && x.season_key === s.key))}`).join("") : '<p class="mut">No seasonal offers right now.</p>';
+    const secs = on.map(s => [s, inCat(I.filter(x => x.offer_type === "seasonal" && x.season_key === s.key))]).filter(([, l]) => l.length);
+    body = secs.length ? secs.map(([s, l]) => `<h3 class="sh3">${esc(s.heading)}</h3>${shopGrid(l)}`).join("") : (on.length ? '<p class="mut">No products here yet.</p>' : '<p class="mut">No seasonal offers right now.</p>');
   }
-  return pills + body;
+  return pills + catPills + body;
 }
 function shopPaint() {
   const body = $("#shopBody");
@@ -123,25 +136,33 @@ function shopPaint() {
     shopRender(); window.scrollTo(0, 0);
   });
   body.querySelectorAll("[data-off]").forEach(b => b.onclick = () => { shopOffer = b.dataset.off; shopPaint(); });
+  body.querySelectorAll("[data-ocat]").forEach(b => b.onclick = () => { shopOfferCat = b.dataset.ocat; shopPaint(); });
   const vm = $("#vm", body); if (vm) vm.onclick = () => { shopMore += SHOP_STEP; shopPaint(); };
   const mc = $("#mc", body); if (mc) mc.onclick = () => { shopTab = "Combos"; shopPaint(); };
 }
 
-/* the page of one product: size, colour and quantity are chosen here, then Add to cart or Buy now */
+/* the page of one product: photos, size, colour and quantity are chosen here, then Add to cart or Buy now */
 function shopDetailView(x) {
-  const sizes = x.sizes || [], colours = x.colours || [];
+  const sizes = x.sizes || [], colours = x.colours || [], photos = shopPhotos(x), out = x.in_stock === false;
   const chips = (list, key, cur) => `<div class="chips">${list.map(s => `<button class="chip${s === cur ? " on" : ""}" data-${key}="${esc(s)}" type="button">${esc(s)}</button>`).join("")}</div>`;
   $("#v").innerHTML = `<button class="link" id="sb" type="button">← Back to products</button>
-  <div class="card" style="margin-top:8px">${shopImg(x)}
+  <div class="card" style="margin-top:8px"><div id="mainBox">${shopImg(x)}</div>
+    ${photos.length > 1 ? `<div class="pills" id="thumbs" style="padding-top:10px">${photos.map((p, i) => `<button class="pthb${i === 0 ? " on" : ""}" data-ph="${i}" type="button"><img class="pimg" src="${esc(shopImgUrl(p))}" alt="" loading="lazy"></button>`).join("")}</div>` : ""}
     <h2 style="margin:12px 0 4px">${esc(x.name)}</h2><b>${inr(x.price)}</b>${x.is_combo ? ' <span class="tag">Combo</span>' : ""}
     ${x.description ? `<p class="note" style="margin:8px 0 0">${esc(x.description)}</p>` : ""}
     ${x.is_combo && x.combo_items ? `<p style="margin:10px 0 0"><b>This combo includes</b><br><span class="note">${esc(x.combo_items)}</span></p>` : ""}
+    ${out ? '<p style="margin:14px 0 0;color:#d64545;font-weight:700">Out of Stock</p><button class="btn" type="button" disabled style="margin-top:12px">Out of Stock</button>' : `
     ${sizes.length ? `<p class="note" style="margin:14px 0 6px">Size</p>${chips(sizes, "size", shopSel.size)}` : ""}
     ${colours.length ? `<p class="note" style="margin:14px 0 6px">Colour</p>${chips(colours, "colour", shopSel.colour)}` : ""}
     <div class="row" style="border:0;padding:14px 0 0"><span>Quantity</span><div class="qty"><button data-d="-1" type="button" aria-label="Less">−</button><span id="dq">${shopSel.qty}</span><button data-d="1" type="button" aria-label="More">+</button></div></div>
     <button class="btn" id="ac" type="button" style="margin-top:12px">Add to cart</button>
-    <button class="btn" id="bn" type="button" style="margin-top:8px">Buy now</button></div>`;
+    <button class="btn" id="bn" type="button" style="margin-top:8px">Buy now</button>`}</div>`;
   $("#sb").onclick = () => { shopOpen = null; shopRender(); window.scrollTo(0, 0); };
+  $("#v").querySelectorAll("[data-ph]").forEach(b => b.onclick = () => {
+    $("#mainBox").innerHTML = shopImgOf(photos[+b.dataset.ph], x.name);
+    $("#v").querySelectorAll("[data-ph]").forEach(c => c.classList.toggle("on", c === b));
+  });
+  if (out) return;
   const pick = (key, field) => $("#v").querySelectorAll(`[data-${key}]`).forEach(b => b.onclick = () => {
     shopSel[field] = b.dataset[key];
     $("#v").querySelectorAll(`[data-${key}]`).forEach(c => c.classList.toggle("on", c === b));
@@ -192,4 +213,4 @@ function shopCartView() {
     await call(sb.rpc("place_cart_order", {p_items: items}));
     shopLines = []; toast("Order placed."); await shopLoad();
   });
-}
+    }
