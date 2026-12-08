@@ -68,9 +68,11 @@ function treeCss() {
 .tp{width:84px;flex:none;height:${TREE_PILL_H}px;border-radius:${TREE_PILL_H / 2}px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:11px;line-height:1.15;overflow:hidden;background:rgba(127,127,127,.16);border:2px solid rgba(127,127,127,.5);cursor:pointer}
 .tp.root{border-width:3px;background:rgba(217,190,130,.2)}
 .tp.vac{border-style:dashed;opacity:.8}
+.tp.ok{border-color:#16a34a}
+.tp.pe{border-color:#d97706}
 .tc .tp{width:172px;height:70px;border-radius:35px;font-size:30px;font-weight:600;line-height:1.1;border-width:4px}
-.tc .tp.ok{border-color:#16a34a;background:rgba(22,163,74,.22)}
-.tc .tp.pe{border-color:#d97706;background:rgba(217,119,6,.22)}
+.tc .tp.ok{background:rgba(22,163,74,.22)}
+.tc .tp.pe{background:rgba(217,119,6,.22)}
 .tbr{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:nowrap;white-space:nowrap}
 .tct{font-size:10px;line-height:1;opacity:.75;white-space:nowrap}
 .tbd{font-size:10px;line-height:1;padding:3px 9px;border-radius:999px;font-weight:600}
@@ -128,7 +130,7 @@ function treeNodeHtml(n, cmp) {
   }
   return `<div class="tn" data-d="${n.d}"><div class="tnr">
     <div class="tbv"><i>LBV</i><b>${treeBv(r.left_bv)}</b></div>
-    <div class="tp${n.root ? " root" : ""}"${n.root ? "" : ` data-c="${esc(r.member_code)}"`}><span>${idStack(r.member_code)}</span></div>
+    <div class="tp ${st[1]}${n.root ? " root" : ""}"${n.root ? "" : ` data-c="${esc(r.member_code)}"`}><span>${idStack(r.member_code)}</span></div>
     <div class="tbv"><i>RBV</i><b>${treeBv(r.right_bv)}</b></div></div>
     <div class="tbr"><span class="tbd ${st[1]}">${st[0]}</span></div>
     <div class="tct">L ${+r.left_team || 0} &middot; R ${+r.right_team || 0}</div></div>`;
@@ -239,6 +241,25 @@ function treeGestures(box, layer, svg, B, onTap) {
     y = bh / 2 - ncy * s;
     apply();
   };
+  /* the deepest level that has anything to show, and the zoom and board height where that level is fully clear */
+  let maxD = 0;
+  for (let d = 0; d <= TREE_LEVELS; d++) if (B.levels[d].length) maxD = d;
+  const sDive = Math.min(TREE_MAX_ZOOM, 1.2 / TREE_SC[maxD]);
+  const diveY = TREE_TOP[maxD] + TREE_NODE_H * TREE_SC[maxD] / 2;
+  /* a finger dragged up: zoom in step by step towards the deep levels under the finger, so the lower IDs come up
+     from below, growing as they come. It is the exact reverse of pullBack: dragging back down undoes it. */
+  const pushIn = (stepX, stepY, fx) => {
+    const bw = box.clientWidth, bh = box.clientHeight;
+    const cx = (bw / 2 - x) / s, cy = (bh / 2 - y) / s;   /* board point at the middle of the box */
+    const tx = (fx - x) / s, ty = diveY;                   /* board point under the finger, and the deep level */
+    const ns = Math.min(sDive, s * Math.exp(-TREE_PULL_GAIN * stepY / bh));
+    const b = Math.log(ns / s) / Math.log(sDive / s);      /* share of the way to the deep view */
+    const ncx = cx + (tx - cx) * b, ncy = cy + (ty - cy) * b;
+    s = ns;
+    x = bw / 2 - ncx * s + stepX;
+    y = bh / 2 - ncy * s;
+    apply();
+  };
   box.addEventListener("pointerdown", e => {
     if (e.target.closest(".tzb")) return;
     try { box.setPointerCapture(e.pointerId); } catch (_) {}
@@ -266,7 +287,9 @@ function treeGestures(box, layer, svg, B, onTap) {
       if (moved >= TREE_MOVE_MIN) {
         const stepX = e.clientX - one.lx, stepY = e.clientY - one.ly;
         one.lx = e.clientX; one.ly = e.clientY;
-        if (stepY > 0 && s > sHome * 1.02) pullBack(stepX, stepY);
+        const upDown = Math.abs(stepY) >= Math.abs(stepX);   /* mostly vertical drag */
+        if (upDown && stepY > 0 && s > sHome * 1.02) pullBack(stepX, stepY);
+        else if (upDown && stepY < 0 && s < sDive * 0.98) pushIn(stepX, stepY, e.clientX - rect().left);
         else { x += stepX; y += stepY; apply(); }
       }
     }
@@ -317,7 +340,7 @@ async function team() {
   <div class="tv" id="tv"><div class="tzb"><button id="tzin" type="button" aria-label="Zoom in">+</button><button id="tzout" type="button" aria-label="Zoom out">−</button><button id="tzfit" type="button" aria-label="Show all" style="font-size:11px">Fit</button></div>
     <svg id="tsvg" style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none"></svg>
     <div class="tw" id="tw"></div></div>
-  <p class="note">Pinch to zoom and drag to move. Zoom in to see the IDs further down. When zoomed in, drag down to zoom out and bring the upper IDs back. Tap an ID to make it the top of the tree and see its team. Tap a vacant place to register a new member there. LBV and RBV show the whole BV of today, including the BV matched today. After the day closes at 11:59 PM IST, from 12:00 AM only the carry forward BV is shown.</p>`;
+  <p class="note">Pinch to zoom and drag to move. Zoom in to see the IDs further down. Drag up to bring the lower IDs up, drag down to bring the upper IDs back. Tap an ID to make it the top of the tree and see its team. Tap a vacant place to register a new member there. LBV and RBV show the whole BV of today, including the BV matched today. After the day closes at 11:59 PM IST, from 12:00 AM only the carry forward BV is shown.</p>`;
   /* search: the searched User ID becomes the top of the tree and its downline is shown below it */
   $("#sf").onsubmit = e => {
     e.preventDefault();
