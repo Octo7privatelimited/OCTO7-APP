@@ -264,7 +264,7 @@ const SIZE_CHOICES = ["XS", "S", "M", "L", "XL", "XXL", "3XL"];
 const csvList = s => [...new Set(String(s || "").split(",").map(x => x.trim()).filter(Boolean))];
 let prodFilter = "all";
 const newUuid = () => crypto.randomUUID ? crypto.randomUUID() : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === "x" ? r : (r & 3 | 8)).toString(16); });
-const prodPhotos = x => (x.image_paths && x.image_paths.length) ? x.image_paths : (x.image_path ? [x.image_path] : []);
+const prodPhotos = x => x.image_paths || [];
 const prodImgUrl = p => {
   if (/^https?:/i.test(p)) return p;
   try { return sb.storage.from("product-images").getPublicUrl(p).data.publicUrl; } catch (_) { return ""; }
@@ -299,20 +299,18 @@ async function prodm() {
     call(sb.from("catalog_switches").select("*").order("sort")),
     sb.from("product_stock").select("product_id,qty")]);
   const stock = Object.fromEntries((st.data || []).map(r => [r.product_id, r.qty]));
-  const head = Object.fromEntries(sw.map(s => [s.key, s.heading]));
+  const swOf = Object.fromEntries(sw.map(s => [s.key, s]));
+  const clearance = sw.find(s => s.kind === "clearance");
   const typeOf = x => {
-    if (x.offer_type === "seasonal") return "Seasonal: " + (head[x.season_key] || "");
+    if (x.offer_type === "seasonal") { const s = swOf[x.season_key]; return "Seasonal: " + (s ? s.heading + (s.active ? ", ON" : ", OFF") : ""); }
+    if (x.offer_type === "clearance") return "Stock Clearance Offer" + (clearance ? (clearance.active ? ", ON" : ", OFF") : "");
     const o = OFFER_NAMES.find(z => z[0] === (x.offer_type || ""));
     return o ? o[1] : "Normal Product";
   };
   const qtyOf = x => stock[x.id] === undefined ? "Quantity not set" : "Quantity " + stock[x.id];
   const shown = p.filter(x => prodFilter === "all" || (prodFilter === "normal" ? !x.offer_type : x.offer_type === prodFilter));
   const thumb = x => { const u = prodPhotos(x)[0]; return u ? `<img src="${esc(prodImgUrl(u))}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:10px;flex:none">` : ""; };
-  $("#v").innerHTML = `<div class="card"><h2>Seasonal offers and stock clearance</h2>
-    <p class="note">A season or festival is created when you save a Seasonal Offer product with its Festive Edits name. Change a heading and press Save. Turn a season or festival ON only while it runs and OFF when it ends. Customers see only the headings that are ON. Stock Clearance Offer is shown to customers only while it is ON.</p>
-    ${sw.map(s => `<div style="margin:10px 0">${s.kind === "clearance" ? `<b>${esc(s.heading)}</b>` : `<label>Heading<input data-swh="${esc(s.key)}" value="${esc(s.heading)}"></label>`}
-      <div style="display:flex;gap:8px;margin-top:6px">${s.kind === "clearance" ? "" : `<button class="btn" data-sw="${esc(s.key)}" data-m="save" type="button">Save</button>`}<button class="btn" data-sw="${esc(s.key)}" data-m="toggle" type="button">${s.active ? "ON, tap to turn OFF" : "OFF, tap to turn ON"}</button></div></div>`).join("")}</div>
-  <button class="btn" id="addp" type="button">Add a product</button>
+  $("#v").innerHTML = `<button class="btn" id="addp" type="button">Add a product</button>
   <label style="margin-top:12px">Show<select id="pfil">${[["all", "All products"], ["normal", "Normal Products"], ["special", "Special Offer"], ["seasonal", "Seasonal Offer"], ["clearance", "Stock Clearance Offer"]].map(([k, l]) => `<option value="${k}"${k === prodFilter ? " selected" : ""}>${l}</option>`).join("")}</select></label>
   ${shown.map(x => `<div class="card"><div class="row" style="border:0;align-items:flex-start"><span style="display:flex;gap:10px;min-width:0">${thumb(x)}<span><b>${esc(x.name)}</b>${x.active ? "" : ' <span class="tag">Hidden</span>'}<br><span class="note">${inr(x.price)}, ${+x.pv} BV${x.pool_category ? ", Category " + x.pool_category : ", no pool category: no level income on repurchase"}${x.hsn_code ? ", HSN " + esc(x.hsn_code) : ""}${x.gst_percent !== null && x.gst_percent !== undefined ? ", GST " + +x.gst_percent + "%" : ""}<br>${esc(typeOf(x))}${x.catalog_category ? ", " + esc(x.catalog_category) : ""}${x.is_combo ? ", Combo" : ""}${(x.sizes || []).length ? "<br>Sizes: " + esc(x.sizes.join(", ")) : ""}${(x.colours || []).length ? "<br>Colours: " + esc(x.colours.join(", ")) : ""}<br>${qtyOf(x)}${stock[x.id] === 0 ? ' <span class="tag">Out of Stock</span>' : ""}</span></span></span><button class="link" data-pv="${x.id}" data-to="${x.active ? 0 : 1}" type="button">${x.active ? "Hide" : "Show"}</button></div>
     <button class="btn" data-pe="${x.id}" type="button">Edit</button>
@@ -337,14 +335,9 @@ async function prodm() {
     await removeProductFiles(paths);
     toast("Product deleted."); await prodm();
   }));
-  $("#v").querySelectorAll("[data-sw]").forEach(b => b.onclick = () => act(b, async () => {
-    const k = b.dataset.sw, s = sw.find(z => z.key === k), h = $(`[data-swh="${k}"]`);
-    await call(sb.rpc("set_catalog_switch", {p_key: k, p_heading: h ? h.value : s.heading, p_active: b.dataset.m === "toggle" ? !s.active : s.active}));
-    toast("Saved."); await prodm();
-  }));
 }
 
-/* one form for adding and for editing a product */
+/* one form for adding and for editing a product; the ON/OFF of a season or of Stock Clearance is set here only */
 function prodForm(x, sw, stock) {
   const isNew = !x; x = x || {};
   const id = x.id || newUuid();
@@ -367,6 +360,7 @@ function prodForm(x, sw, stock) {
     <label>Product type<select name="ot">${OFFER_NAMES.map(([k, l]) => `<option value="${k}"${(x.offer_type || "") === k ? " selected" : ""}>${l}</option>`).join("")}</select></label>
     <div data-season hidden><label>Festive Edits<input name="season" list="seasonlist" autocomplete="off" placeholder="Example: Christmas Edits" value="${esc(head[x.season_key] || "")}"></label>
       <datalist id="seasonlist">${sw.filter(s => s.kind === "season").map(s => `<option value="${esc(s.heading)}"></option>`).join("")}</datalist></div>
+    <div data-on hidden><label style="display:flex;align-items:center;gap:10px;margin:8px 0"><input type="checkbox" name="on" style="width:auto;flex:none"><span id="onl"></span></label></div>
     <label>Category<select name="cc" required><option value="" disabled${x.catalog_category ? "" : " selected"}>Choose category</option>${CAT_NAMES.map(c => `<option value="${c}"${x.catalog_category === c ? " selected" : ""}>${c}</option>`).join("")}</select></label>
     <label style="display:flex;align-items:center;gap:10px;margin:8px 0"><input type="checkbox" name="combo" style="width:auto;flex:none"${x.is_combo ? " checked" : ""}><span>This is a combo (more than one item)</span></label>
     <label>Items in the combo<input name="ci" value="${esc(x.combo_items || "")}" placeholder="Example: Shirt, Pant, Belt"></label>
@@ -386,9 +380,24 @@ function prodForm(x, sw, stock) {
     $("#szs").querySelector("[data-all]").onclick = () => { if (all) sizesSel.clear(); else SIZE_CHOICES.forEach(s => sizesSel.add(s)); paintSizes(); };
     $("#szs").querySelectorAll("[data-sz]").forEach(b => b.onclick = () => { const s = b.dataset.sz; if (sizesSel.has(s)) sizesSel.delete(s); else sizesSel.add(s); paintSizes(); });
   };
-  const syncSeason = () => { f.querySelector("[data-season]").hidden = g("ot").value !== "seasonal"; };
-  paintPhotos(); paintSizes(); syncSeason();
-  g("ot").onchange = syncSeason;
+  /* the season field and the ON tick show only for a Seasonal Offer; the ON tick also shows for Stock Clearance */
+  const syncType = () => {
+    const t = g("ot").value;
+    f.querySelector("[data-season]").hidden = t !== "seasonal";
+    f.querySelector("[data-on]").hidden = t !== "seasonal" && t !== "clearance";
+    if (t === "seasonal") {
+      const s = sw.find(z => z.kind === "season" && z.heading.toLowerCase() === g("season").value.trim().toLowerCase());
+      g("on").checked = s ? s.active : true;
+      $("#onl").textContent = "Show this Festive Edits to customers now (ON). It applies to every product of this season.";
+    } else if (t === "clearance") {
+      const s = sw.find(z => z.kind === "clearance");
+      g("on").checked = !!(s && s.active);
+      $("#onl").textContent = "Show Stock Clearance Offer to customers now (ON). It applies to every clearance product.";
+    }
+  };
+  paintPhotos(); paintSizes(); syncType();
+  g("ot").onchange = syncType;
+  g("season").onchange = syncType;
   $("#pb").onclick = () => prodm();
   f.onsubmit = e => {
     e.preventDefault();
@@ -404,7 +413,8 @@ function prodForm(x, sw, stock) {
           name: g("name").value.trim(), description: g("description").value.trim(), price: +g("price").value, pv: +g("pv").value,
           pool_category: g("cat").value ? +g("cat").value : null, hsn_code: g("hsn").value.trim(), gst_percent: g("gst").value === "" ? null : +g("gst").value,
           catalog_category: g("cc").value, is_combo: g("combo").checked, combo_items: g("ci").value.trim(),
-          offer_type: type || null, season_title: type === "seasonal" ? season : null, sizes, colours: csvList(g("cl").value),
+          offer_type: type || null, season_title: type === "seasonal" ? season : null, offer_on: (type === "seasonal" || type === "clearance") ? g("on").checked : null,
+          sizes, colours: csvList(g("cl").value),
           image_paths: photos.concat(uploaded), stock_qty: qtyTxt === "" ? null : +qtyTxt}}));
       } catch (ex) { await removeProductFiles(uploaded); throw ex; }
       await removeProductFiles(origPhotos.filter(p => !photos.includes(p)));
@@ -432,4 +442,4 @@ async function pubedit() {
     e.preventDefault(); const d = Object.fromEntries(new FormData(e.target));
     act($(".btn"), async () => { for (const [k, v] of Object.entries(d)) await call(sb.rpc("set_public_page", {p_key: k, p_value: v.trim()})); Object.assign(cfg, d); toast("Saved."); });
   };
-                                                             }
+                                                   }
