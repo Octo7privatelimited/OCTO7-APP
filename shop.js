@@ -41,7 +41,7 @@ const shopImgUrl = p => {
   try { return sb.storage.from("product-images").getPublicUrl(p).data.publicUrl; } catch (_) { return ""; }
 };
 /* a product can have many photos; the first one is the cover */
-const shopPhotos = x => (x.image_paths && x.image_paths.length) ? x.image_paths : (x.image_path ? [x.image_path] : []);
+const shopPhotos = x => x.image_paths || [];
 const shopImgOf = (path, name) => {
   const u = shopImgUrl(path);
   return u ? `<img class="pimg" src="${esc(u)}" alt="${esc(name)}" loading="lazy" onerror="this.style.opacity=0">` : `<span class="pimg pph">${ic("package")}</span>`;
@@ -213,4 +213,4 @@ function shopCartView() {
     await call(sb.rpc("place_cart_order", {p_items: items}));
     shopLines = []; toast("Order placed."); await shopLoad();
   });
-    }
+      }
