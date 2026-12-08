@@ -270,19 +270,31 @@ const prodImgUrl = p => {
   try { return sb.storage.from("product-images").getPublicUrl(p).data.publicUrl; } catch (_) { return ""; }
 };
 const chipStyle = on => `padding:8px 14px;border-radius:10px;border:1px solid var(--line);font:inherit;background:${on ? "var(--brand)" : "var(--bg)"};color:${on ? "var(--on)" : "var(--ink)"}`;
-/* the picture is made smaller on the phone before it is uploaded */
+
+/* item types per category: the same names as the tiles in shop.js ("Combo" is the combo tick, not an item type) */
+const ITEM_TYPES = (() => {
+  const w = ["Sarees", "Churidars", "T-Shirts", "Kurtas", "Sports Wear", "Casuals"], m = ["Shirts", "T-Shirts", "Jeans", "Sports Wear", "Casuals"], k = ["Girls", "Boys", "Infants", "Teens", "Sports Wear", "Casuals"];
+  return {Womens: w, Mens: m, Kids: k, All: [...new Set([...w, ...m, ...k])]};
+})();
+const adminOff = x => x.mrp && +x.mrp > +x.price ? Math.round((x.mrp - x.price) / x.mrp * 100) : 0;
+const adminPrice = x => (adminOff(x) ? `<s>${inr(x.mrp)}</s> ` : "") + inr(x.price) + (adminOff(x) ? ` (${adminOff(x)}% OFF)` : "");
+
+/* the picture is made smaller on the phone before it is uploaded; WebP when the phone can make it, else JPEG */
 async function shrinkImage(file) {
   try {
-    const bmp = await createImageBitmap(file), s = Math.min(1, 1000 / Math.max(bmp.width, bmp.height));
+    const bmp = await createImageBitmap(file), s = Math.min(1, 900 / Math.max(bmp.width, bmp.height));
     const c = document.createElement("canvas"); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
     c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    const w = await new Promise(r => c.toBlob(r, "image/webp", 0.8));
+    if (w && w.type === "image/webp") return w;
     const b = await new Promise(r => c.toBlob(r, "image/jpeg", 0.82));
     return b || file;
   } catch (_) { return file; }
 }
 async function uploadProductImage(id, file) {
-  const blob = await shrinkImage(file), path = `${id}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}.jpg`;
-  const {error} = await sb.storage.from("product-images").upload(path, blob, {contentType: "image/jpeg", upsert: false});
+  const blob = await shrinkImage(file), ext = blob.type === "image/webp" ? "webp" : blob.type === "image/png" ? "png" : "jpg";
+  const path = `${id}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${ext}`;
+  const {error} = await sb.storage.from("product-images").upload(path, blob, {contentType: blob.type || "image/jpeg", upsert: false});
   if (error) throw new Error(error.message);
   return path;
 }
@@ -312,7 +324,7 @@ async function prodm() {
   const thumb = x => { const u = prodPhotos(x)[0]; return u ? `<img src="${esc(prodImgUrl(u))}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:10px;flex:none">` : ""; };
   $("#v").innerHTML = `<button class="btn" id="addp" type="button">Add a product</button>
   <label style="margin-top:12px">Show<select id="pfil">${[["all", "All products"], ["normal", "Normal Products"], ["special", "Special Offer"], ["seasonal", "Seasonal Offer"], ["clearance", "Stock Clearance Offer"]].map(([k, l]) => `<option value="${k}"${k === prodFilter ? " selected" : ""}>${l}</option>`).join("")}</select></label>
-  ${shown.map(x => `<div class="card"><div class="row" style="border:0;align-items:flex-start"><span style="display:flex;gap:10px;min-width:0">${thumb(x)}<span><b>${esc(x.name)}</b>${x.active ? "" : ' <span class="tag">Hidden</span>'}<br><span class="note">${inr(x.price)}, ${+x.pv} BV${x.pool_category ? ", Category " + x.pool_category : ", no pool category: no level income on repurchase"}${x.hsn_code ? ", HSN " + esc(x.hsn_code) : ""}${x.gst_percent !== null && x.gst_percent !== undefined ? ", GST " + +x.gst_percent + "%" : ""}<br>${esc(typeOf(x))}${x.catalog_category ? ", " + esc(x.catalog_category) : ""}${x.is_combo ? ", Combo" : ""}${(x.sizes || []).length ? "<br>Sizes: " + esc(x.sizes.join(", ")) : ""}${(x.colours || []).length ? "<br>Colours: " + esc(x.colours.join(", ")) : ""}<br>${qtyOf(x)}${stock[x.id] === 0 ? ' <span class="tag">Out of Stock</span>' : ""}</span></span></span><button class="link" data-pv="${x.id}" data-to="${x.active ? 0 : 1}" type="button">${x.active ? "Hide" : "Show"}</button></div>
+  ${shown.map(x => `<div class="card"><div class="row" style="border:0;align-items:flex-start"><span style="display:flex;gap:10px;min-width:0">${thumb(x)}<span><b>${esc(x.name)}</b>${x.active ? "" : ' <span class="tag">Hidden</span>'}<br><span class="note">${adminPrice(x)}, ${+x.pv} BV${x.pool_category ? ", Category " + x.pool_category : ", no pool category: no level income on repurchase"}${x.hsn_code ? ", HSN " + esc(x.hsn_code) : ""}${x.gst_percent !== null && x.gst_percent !== undefined ? ", GST " + +x.gst_percent + "%" : ""}<br>${esc(typeOf(x))}${x.catalog_category ? ", " + esc(x.catalog_category) : ""}${x.item_type ? ", " + esc(x.item_type) : ""}${x.is_combo ? ", Combo" : ""}${(x.sizes || []).length ? "<br>Sizes: " + esc(x.sizes.join(", ")) : ""}${(x.colours || []).length ? "<br>Colours: " + esc(x.colours.join(", ")) : ""}<br>${qtyOf(x)}${stock[x.id] === 0 ? ' <span class="tag">Out of Stock</span>' : ""}</span></span></span><button class="link" data-pv="${x.id}" data-to="${x.active ? 0 : 1}" type="button">${x.active ? "Hide" : "Show"}</button></div>
     <button class="btn" data-pe="${x.id}" type="button">Edit</button>
     ${x.offer_type ? `<button class="btn" data-pn="${x.id}" type="button">Move to Normal Products</button>` : ""}
     <button class="btn ghost" data-pd="${x.id}" type="button">Delete</button></div>`).join("") || '<p class="mut">No products here.</p>'}`;
@@ -352,7 +364,9 @@ function prodForm(x, sw, stock) {
     <label>Description<input name="description" value="${esc(x.description || "")}"></label>
     <p class="note" style="margin:0 0 6px">Photos</p><div id="ph" style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:8px"></div>
     <label>Add photos (you can choose many)<input name="img" type="file" accept="image/*" multiple></label>
-    <label>Price (₹)<input name="price" type="number" min="1" step="0.01" required inputmode="decimal" value="${x.price ?? ""}"></label>
+    <label>Original price (₹), shown cut with a line<input name="mrp" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Example: 2500" value="${x.mrp ?? ""}"></label>
+    <label>Offer price (₹), the customer pays this<input name="price" type="number" min="1" step="0.01" required inputmode="decimal" placeholder="Example: 1200" value="${x.price ?? ""}"></label>
+    <label>Discount (% OFF), worked out from the two prices; you can also type it here to set the offer price<input name="off" type="number" min="0" max="99" step="1" inputmode="decimal"></label>
     <label>PV (BV)<input name="pv" type="number" min="0" step="0.01" required inputmode="decimal" value="${x.pv ?? 0}"></label>
     <label>HSN code<input name="hsn" autocomplete="off" value="${esc(x.hsn_code || "")}"></label>
     <label>GST % included in the price (empty = company rate)<input name="gst" type="number" min="0" max="100" step="0.01" inputmode="decimal" value="${x.gst_percent ?? ""}"></label>
@@ -362,6 +376,7 @@ function prodForm(x, sw, stock) {
       <datalist id="seasonlist">${sw.filter(s => s.kind === "season").map(s => `<option value="${esc(s.heading)}"></option>`).join("")}</datalist></div>
     <div data-on hidden><label style="display:flex;align-items:center;gap:10px;margin:8px 0"><input type="checkbox" name="on" style="width:auto;flex:none"><span id="onl"></span></label></div>
     <label>Category<select name="cc" required><option value="" disabled${x.catalog_category ? "" : " selected"}>Choose category</option>${CAT_NAMES.map(c => `<option value="${c}"${x.catalog_category === c ? " selected" : ""}>${c}</option>`).join("")}</select></label>
+    <label>Item type (the small tile the customer taps)<select name="it"></select></label>
     <label style="display:flex;align-items:center;gap:10px;margin:8px 0"><input type="checkbox" name="combo" style="width:auto;flex:none"${x.is_combo ? " checked" : ""}><span>This is a combo (more than one item)</span></label>
     <label>Items in the combo<input name="ci" value="${esc(x.combo_items || "")}" placeholder="Example: Shirt, Pant, Belt"></label>
     <p class="note" style="margin:0 0 6px">Sizes</p><div id="szs" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px"></div>
@@ -380,6 +395,21 @@ function prodForm(x, sw, stock) {
     $("#szs").querySelector("[data-all]").onclick = () => { if (all) sizesSel.clear(); else SIZE_CHOICES.forEach(s => sizesSel.add(s)); paintSizes(); };
     $("#szs").querySelectorAll("[data-sz]").forEach(b => b.onclick = () => { const s = b.dataset.sz; if (sizesSel.has(s)) sizesSel.delete(s); else sizesSel.add(s); paintSizes(); });
   };
+  /* the item types follow the chosen category */
+  const paintItems = () => {
+    const cur = g("it").value || x.item_type || "", list = ITEM_TYPES[g("cc").value] || ITEM_TYPES.All;
+    g("it").innerHTML = '<option value="">No item type</option>' + list.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join("");
+    g("it").value = list.includes(cur) ? cur : "";
+  };
+  /* original price, offer price and % OFF stay in step */
+  const calcOff = () => {
+    const m = +g("mrp").value, p = +g("price").value;
+    g("off").value = m > 0 && p > 0 && m > p ? Math.round((m - p) / m * 100) : "";
+  };
+  const calcPrice = () => {
+    const m = +g("mrp").value, o = +g("off").value;
+    if (m > 0 && o > 0 && o < 100) g("price").value = Math.round(m * (100 - o)) / 100;
+  };
   /* the season field and the ON tick show only for a Seasonal Offer; the ON tick also shows for Stock Clearance */
   const syncType = () => {
     const t = g("ot").value;
@@ -395,27 +425,35 @@ function prodForm(x, sw, stock) {
       $("#onl").textContent = "Show Stock Clearance Offer to customers now (ON). It applies to every clearance product.";
     }
   };
-  paintPhotos(); paintSizes(); syncType();
+  paintPhotos(); paintSizes(); paintItems(); calcOff(); syncType();
   g("ot").onchange = syncType;
   g("season").onchange = syncType;
+  g("cc").onchange = paintItems;
+  g("mrp").oninput = calcOff;
+  g("price").oninput = calcOff;
+  g("off").oninput = calcPrice;
   $("#pb").onclick = () => prodm();
   f.onsubmit = e => {
     e.preventDefault();
     act($(".btn", f), async () => {
       const type = g("ot").value, season = g("season").value.trim(), qtyTxt = g("qty").value.trim();
+      const mrpTxt = g("mrp").value.trim(), price = +g("price").value;
       if (type === "seasonal" && !season) throw new Error("Write the Festive Edits name, for example Christmas Edits.");
       if (isNew && qtyTxt === "") throw new Error("Enter the quantity.");
+      if (mrpTxt !== "" && +mrpTxt < price) throw new Error("The original price must not be lower than the offer price.");
       const sizes = [...new Set([...SIZE_CHOICES.filter(s => sizesSel.has(s)), ...csvList(g("osz").value)])];
       const uploaded = [];
       try {
         for (const file of [...g("img").files]) uploaded.push(await uploadProductImage(id, file));
         await call(sb.rpc("save_product", {p_id: id, p_data: {
-          name: g("name").value.trim(), description: g("description").value.trim(), price: +g("price").value, pv: +g("pv").value,
+          name: g("name").value.trim(), description: g("description").value.trim(), price, pv: +g("pv").value,
           pool_category: g("cat").value ? +g("cat").value : null, hsn_code: g("hsn").value.trim(), gst_percent: g("gst").value === "" ? null : +g("gst").value,
           catalog_category: g("cc").value, is_combo: g("combo").checked, combo_items: g("ci").value.trim(),
           offer_type: type || null, season_title: type === "seasonal" ? season : null, offer_on: (type === "seasonal" || type === "clearance") ? g("on").checked : null,
           sizes, colours: csvList(g("cl").value),
           image_paths: photos.concat(uploaded), stock_qty: qtyTxt === "" ? null : +qtyTxt}}));
+        /* the original price and the item type are saved straight on the product row */
+        await call(sb.from("products").update({mrp: mrpTxt === "" ? null : +mrpTxt, item_type: g("it").value || null}).eq("id", id));
       } catch (ex) { await removeProductFiles(uploaded); throw ex; }
       await removeProductFiles(origPhotos.filter(p => !photos.includes(p)));
       toast("Product saved."); await prodm();
@@ -442,4 +480,4 @@ async function pubedit() {
     e.preventDefault(); const d = Object.fromEntries(new FormData(e.target));
     act($(".btn"), async () => { for (const [k, v] of Object.entries(d)) await call(sb.rpc("set_public_page", {p_key: k, p_value: v.trim()})); Object.assign(cfg, d); toast("Saved."); });
   };
-                                                   }
+}
