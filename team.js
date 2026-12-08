@@ -21,7 +21,7 @@ function showTree(code) {
    The top ID is drawn largest and every level below it is drawn smaller.
    Levels from TREE_SHOW_FROM downwards fade in only when the person zooms in far enough.
    When the board is small on the screen, an ID is drawn as one big pill (compact) so that it stays readable.
-   When zoomed in, dragging a finger down zooms out step by step and brings the upper IDs back into view. */
+   A finger dragged up zooms in step by step and brings the lower IDs up from below; dragged down it zooms out and brings the upper IDs back. */
 const TREE_LEVELS = 10;     /* levels below the top ID; get_my_team gives 10 levels, so more would show nothing new */
 const TREE_BASE = 130;      /* width of one slot at depth 3; every level above doubles it, every level below halves it */
 const TREE_NW = 180;        /* width of the box that holds one ID with its two BV labels */
@@ -34,13 +34,15 @@ const TREE_SC = (() => {
   return a;
 })();
 const TREE_SHOW_FROM = 4;       /* first depth that appears only after zooming in */
-const TREE_REVEAL_START = 0.45; /* on-screen size (box scale x zoom) where a level starts to appear */
-const TREE_REVEAL_SPAN = 0.35;  /* extra on-screen size until the level is fully clear */
+const TREE_REVEAL_START = 0.18; /* on-screen size (box scale x zoom) where a level starts to appear; it is drawn as a compact pill, so it is readable early */
+const TREE_REVEAL_SPAN = 0.17;  /* extra on-screen size until the level is fully clear */
 const TREE_COMPACT_BELOW = 0.4; /* an ID smaller than this on screen is drawn as one big readable pill */
 const TREE_MAX_BOX = 6;         /* a box bigger than this on screen is not drawn; it is far bigger than the screen */
 const TREE_MAX_ZOOM = 160;
 const TREE_MOVE_MIN = 10;       /* a finger must move this many pixels before the board starts to move */
-const TREE_PULL_GAIN = 3;       /* how fast a downward drag zooms out when the board is zoomed in */
+const TREE_PULL_GAIN = 1.5;     /* how fast a vertical drag zooms; one box height of drag changes the zoom by this many e-folds */
+const TREE_PINCH_POWER = 0.8;   /* below 1 makes a two finger pinch zoom more slowly than the fingers move */
+const TREE_DIVE_SIZE = 0.7;     /* on-screen size of the deepest level when a drag up has zoomed in all the way */
 const TREE_PILL_H = 46;
 /* top edge of every depth, so bigger boxes get more room and the small ones sit closer */
 const TREE_TOP = (() => {
@@ -113,7 +115,7 @@ function treeBuild(T, rootCode) {
     }
   };
   walk(by[rootCode], 0, 0);
-  return {W, H, levels, linksBy, by};
+  return {W, H, levels, linksBy};
 }
 /* one ID box; cmp = true draws it as one big pill with the status shown by its colour */
 function treeNodeHtml(n, cmp) {
@@ -241,10 +243,10 @@ function treeGestures(box, layer, svg, B, onTap) {
     y = bh / 2 - ncy * s;
     apply();
   };
-  /* the deepest level that has anything to show, and the zoom and board height where that level is fully clear */
+  /* the deepest level that has anything to show, and the zoom and board height where that level is clear */
   let maxD = 0;
   for (let d = 0; d <= TREE_LEVELS; d++) if (B.levels[d].length) maxD = d;
-  const sDive = Math.min(TREE_MAX_ZOOM, 1.2 / TREE_SC[maxD]);
+  const sDive = Math.min(TREE_MAX_ZOOM, TREE_DIVE_SIZE / TREE_SC[maxD]);
   const diveY = TREE_TOP[maxD] + TREE_NODE_H * TREE_SC[maxD] / 2;
   /* a finger dragged up: zoom in step by step towards the deep levels under the finger, so the lower IDs come up
      from below, growing as they come. It is the exact reverse of pullBack: dragging back down undoes it. */
@@ -278,7 +280,7 @@ function treeGestures(box, layer, svg, B, onTap) {
     if (pts.size >= 2 && pinch) {
       const [a, b] = [...pts.values()], r = rect();
       const mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top;
-      s = clampS(pinch.s * (Math.hypot(a.x - b.x, a.y - b.y) / pinch.d));
+      s = clampS(pinch.s * Math.pow(Math.hypot(a.x - b.x, a.y - b.y) / pinch.d, TREE_PINCH_POWER));
       x = mx - pinch.wx * s; y = my - pinch.wy * s; apply();
     } else if (pts.size === 1 && one) {
       const dx = e.clientX - one.sx, dy = e.clientY - one.sy;
