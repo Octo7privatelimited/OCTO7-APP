@@ -15,33 +15,32 @@ function showTree(code) {
 }
 
 /* ---------- the tree picture ----------
-   Every ID gets a fixed place on one board (depth d, slot i). Only a window of levels is drawn at a time.
-   The window starts at the first level whose boxes are not bigger than TREE_MAX_BOX (the main level),
-   and goes TREE_WINDOW levels down from it. TREE_UP more levels above it are also drawn, fading out one by one,
-   so when the person zooms in the upper levels do not disappear all at once.
-   An ID or a line is never dropped because of the edge of the screen: whatever is on the screen is drawn completely
-   and the edge of the box just cuts it, so a line never loses its ID.
-   The first level that is drawn gets only a short line above it, so no line ends in the middle of nowhere.
-   Very small IDs fade in as the zoom grows. */
+   Every ID gets a fixed place on one board (depth d, slot i). Only the IDs that are inside the screen
+   and big enough to read are drawn, and they are redrawn when the person moves or zooms the board.
+   So the number of drawn boxes stays small however many IDs the tree has.
+   The top ID is drawn largest and every level below it is drawn smaller.
+   Levels from TREE_SHOW_FROM downwards fade in only when the person zooms in far enough.
+   When the board is small on the screen, an ID is drawn as one big pill (compact) so that it stays readable.
+   When zoomed in, dragging a finger down zooms out step by step and brings the upper IDs back into view. */
 const TREE_LEVELS = 10;     /* levels below the top ID; get_my_team gives 10 levels, so more would show nothing new */
-const TREE_BASE = 130;      /* width of one slot at depth 3 is TREE_BASE * 1.25; the board is TREE_BASE * 10 wide */
-const TREE_BOARD_W = TREE_BASE * 10;
+const TREE_BASE = 130;      /* width of one slot at depth 3; every level above doubles it, every level below halves it */
 const TREE_NW = 180;        /* width of the box that holds one ID with its two BV labels */
 const TREE_NODE_H = 82;     /* height of one ID box at scale 1 */
-/* size of an ID box at depth 0..TREE_LEVELS; from depth 5 every level is half of the one above */
+/* size of an ID box at depth 0..TREE_LEVELS; from depth 5 every level is half of the one above.
+   Depth 3 and below cannot be bigger: the box would be wider than its slot. */
 const TREE_SC = (() => {
-  const a = [2.6, 2.0, 1.6, 0.8, 0.4];
+  const a = [3.2, 2.1, 1.4, 0.72, 0.36];
   while (a.length <= TREE_LEVELS) a.push(a[a.length - 1] / 2);
   return a;
 })();
-const TREE_WINDOW = 4;          /* how many levels are drawn together, from the main level downwards */
-const TREE_UP = 2;              /* how many levels above the main level are still drawn (fading) */
-const TREE_UP_STEP = 0.3;       /* how much fainter each level above the main level gets */
-const TREE_MAX_BOX = 1.7;       /* the biggest size an ID of the main level is drawn at */
-const TREE_MIN_BOX = 0.2;       /* on-screen size where a small ID starts to appear */
-const TREE_MIN_SPAN = 0.12;     /* extra on-screen size until it is fully clear */
+const TREE_SHOW_FROM = 4;       /* first depth that appears only after zooming in */
+const TREE_REVEAL_START = 0.45; /* on-screen size (box scale x zoom) where a level starts to appear */
+const TREE_REVEAL_SPAN = 0.35;  /* extra on-screen size until the level is fully clear */
+const TREE_COMPACT_BELOW = 0.4; /* an ID smaller than this on screen is drawn as one big readable pill */
+const TREE_MAX_BOX = 6;         /* a box bigger than this on screen is not drawn; it is far bigger than the screen */
 const TREE_MAX_ZOOM = 160;
 const TREE_MOVE_MIN = 10;       /* a finger must move this many pixels before the board starts to move */
+const TREE_PULL_GAIN = 3;       /* how fast a downward drag zooms out when the board is zoomed in */
 const TREE_PILL_H = 46;
 /* top edge of every depth, so bigger boxes get more room and the small ones sit closer */
 const TREE_TOP = (() => {
@@ -69,6 +68,9 @@ function treeCss() {
 .tp{width:84px;flex:none;height:${TREE_PILL_H}px;border-radius:${TREE_PILL_H / 2}px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:11px;line-height:1.15;overflow:hidden;background:rgba(127,127,127,.16);border:2px solid rgba(127,127,127,.5);cursor:pointer}
 .tp.root{border-width:3px;background:rgba(217,190,130,.2)}
 .tp.vac{border-style:dashed;opacity:.8}
+.tc .tp{width:172px;height:70px;border-radius:35px;font-size:30px;font-weight:600;line-height:1.1;border-width:4px}
+.tc .tp.ok{border-color:#16a34a;background:rgba(22,163,74,.22)}
+.tc .tp.pe{border-color:#d97706;background:rgba(217,119,6,.22)}
 .tbr{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:nowrap;white-space:nowrap}
 .tct{font-size:10px;line-height:1;opacity:.75;white-space:nowrap}
 .tbd{font-size:10px;line-height:1;padding:3px 9px;border-radius:999px;font-weight:600}
@@ -86,7 +88,7 @@ function treeCss() {
 function treeBuild(T, rootCode) {
   const by = {}, kids = {};
   T.forEach(r => { by[r.member_code] = r; if (r.parent_code) kids[r.parent_code + "|" + r.side] = r; });
-  const W = TREE_BOARD_W, H = TREE_TOP[TREE_LEVELS] + TREE_NODE_H * TREE_SC[TREE_LEVELS] + 40;
+  const W = TREE_BASE * 8, H = TREE_TOP[TREE_LEVELS] + TREE_NODE_H * TREE_SC[TREE_LEVELS] + 40;
   const pos = (d, i) => ({cx: (i + 0.5) * (W / Math.pow(2, d)), top: TREE_TOP[d]});
   const levels = [], linksBy = [];
   for (let d = 0; d <= TREE_LEVELS; d++) { levels.push([]); linksBy.push([]); }
@@ -111,11 +113,19 @@ function treeBuild(T, rootCode) {
   walk(by[rootCode], 0, 0);
   return {W, H, levels, linksBy, by};
 }
-function treeNodeHtml(n) {
+/* one ID box; cmp = true draws it as one big pill with the status shown by its colour */
+function treeNodeHtml(n, cmp) {
   if (n.vac) {
-    return `<div class="tn" data-d="${n.d}"><div class="tnr"><div class="tbv"></div><div class="tp vac" data-p="${esc(n.parent)}" data-s="${n.sd}"><span>+ ${n.sd === "L" ? "Left" : "Right"}</span></div><div class="tbv"></div></div><div class="tbd va">Vacant</div></div>`;
+    const lab = n.sd === "L" ? "Left" : "Right";
+    if (cmp) {
+      return `<div class="tn tc" data-d="${n.d}"><div class="tp vac" data-p="${esc(n.parent)}" data-s="${n.sd}"><span>+ ${lab}</span></div></div>`;
+    }
+    return `<div class="tn" data-d="${n.d}"><div class="tnr"><div class="tbv"></div><div class="tp vac" data-p="${esc(n.parent)}" data-s="${n.sd}"><span>+ ${lab}</span></div><div class="tbv"></div></div><div class="tbd va">Vacant</div></div>`;
   }
   const r = n.r, st = r.status === "active" ? ["Active", "ok"] : [treeLabel(r.status), "pe"];
+  if (cmp) {
+    return `<div class="tn tc" data-d="${n.d}"><div class="tp ${st[1]}${n.root ? " root" : ""}"${n.root ? "" : ` data-c="${esc(r.member_code)}"`}><span>${idStack(r.member_code)}</span></div></div>`;
+  }
   return `<div class="tn" data-d="${n.d}"><div class="tnr">
     <div class="tbv"><i>LBV</i><b>${treeBv(r.left_bv)}</b></div>
     <div class="tp${n.root ? " root" : ""}"${n.root ? "" : ` data-c="${esc(r.member_code)}"`}><span>${idStack(r.member_code)}</span></div>
@@ -132,67 +142,57 @@ function treeLinePath(x1, y1, x2, y2, rmax) {
 }
 
 /* pinch zoom with two fingers, move with one finger, tap an ID to make it the top of the tree.
+   While zoomed in, a finger dragged down zooms out and brings the upper IDs back, down to the start view.
    Boxes and lines are redrawn for the part of the board that is on the screen. */
 function treeGestures(box, layer, svg, B, onTap) {
   let s = 1, x = 0, y = 0, raf = 0;
+  let sHome = 1;            /* zoom of the start view */
   const pts = new Map();
   let one = null, pinch = null, moved = 0, wasPinch = false;
   const pool = new Map();   /* boxes that are on the screen now, by key */
 
-  const mk = n => { const t = document.createElement("div"); t.innerHTML = treeNodeHtml(n); return t.firstElementChild; };
-  /* the main level: the first level whose boxes are not bigger than TREE_MAX_BOX */
-  const firstDepth = () => {
-    for (let d = 0; d <= TREE_LEVELS; d++) if (TREE_SC[d] * s <= TREE_MAX_BOX) return d;
-    return TREE_LEVELS;
-  };
-  /* how clear a level is at the current zoom: 0 hidden, 1 fully clear (small levels fade in) */
+  const mk = (n, cmp) => { const t = document.createElement("div"); t.innerHTML = treeNodeHtml(n, cmp); return t.firstElementChild; };
+  /* how clear a depth is at the current zoom: 0 hidden, 1 fully clear */
   const depthO = d => {
-    const o = (TREE_SC[d] * s - TREE_MIN_BOX) / TREE_MIN_SPAN;
-    return Math.max(0, Math.min(1, o));
+    if (d < TREE_SHOW_FROM) return 1;
+    const o = (TREE_SC[d] * s - TREE_REVEAL_START) / TREE_REVEAL_SPAN;
+    return Math.round(Math.max(0, Math.min(1, o)) * 20) / 20;
   };
 
   const render = () => {
     raf = 0;
     const bw = box.clientWidth, bh = box.clientHeight, pad = 20, seen = new Set();
-    const f = firstDepth(), fd = Math.max(0, f - TREE_UP), last = Math.min(TREE_LEVELS, f + TREE_WINDOW - 1);
-    /* clearness of a level: levels above the main level get fainter one by one */
-    const lvO = d => {
-      const up = d < f ? Math.max(0.1, 1 - TREE_UP_STEP * (f - d - 1)) : 1;
-      return Math.round(depthO(d) * up * 20) / 20;
-    };
-    /* boxes: every box of the window that touches the screen is drawn completely */
-    for (let d = fd; d <= last; d++) {
-      const o = lvO(d), k = TREE_SC[d] * s;
-      if (o <= 0) continue;
+    /* boxes */
+    for (let d = 0; d <= TREE_LEVELS; d++) {
+      const o = depthO(d), k = TREE_SC[d] * s;
+      if (o <= 0 || k > TREE_MAX_BOX) continue;
+      const cmp = k < TREE_COMPACT_BELOW;
       const half = TREE_NW * k / 2, hh = TREE_NODE_H * 1.1 * k;
       for (const n of B.levels[d]) {
         const sx = x + n.cx * s, sy = y + n.top * s;
         if (sx + half < -pad || sx - half > bw + pad || sy > bh + pad || sy + hh < -pad) continue;
-        let el = pool.get(n.key);
-        if (!el) { el = mk(n); pool.set(n.key, el); layer.appendChild(el); }
-        seen.add(n.key);
+        const pk = n.key + (cmp ? "~" : "");
+        let el = pool.get(pk);
+        if (!el) { el = mk(n, cmp); pool.set(pk, el); layer.appendChild(el); }
+        seen.add(pk);
         el.style.transform = `translate(${(sx - TREE_NW / 2).toFixed(2)}px,${sy.toFixed(2)}px) scale(${k.toFixed(5)})`;
-        if (el._o !== o) { el._o = o; el.style.opacity = o; }
+        if (d >= TREE_SHOW_FROM && el._o !== o) { el._o = o; el.style.opacity = o; }
       }
     }
     for (const [key, el] of pool) {
       if (!seen.has(key)) { el.remove(); pool.delete(key); }
     }
-    /* lines: dashed (vacant) first, so the solid ones are on top.
-       The first level that is drawn gets only a short line above it, the others get the full line to their parent. */
+    /* lines: dashed (vacant) first, so the solid ones are on top */
     const dashed = [], solid = [];
-    for (let d = Math.max(fd, 1); d <= last; d++) {
-      const o = lvO(d);
-      if (o <= 0) continue;
-      const sc = d <= 4 ? Math.max(TREE_SC[d], 0.35) : TREE_SC[d];
+    for (let d = 1; d <= TREE_LEVELS; d++) {
+      const o = depthO(d);
+      if (o <= 0 || TREE_SC[d - 1] * s > TREE_MAX_BOX) continue;
+      const sc = d <= TREE_SHOW_FROM ? Math.max(TREE_SC[d], 0.35) : TREE_SC[d];
       for (const l of B.linksBy[d]) {
         const x1 = x + l.x1 * s, y1 = y + l.y1 * s, x2 = x + l.x2 * s, y2 = y + l.y2 * s;
         if (Math.max(x1, x2) < -pad || Math.min(x1, x2) > bw + pad || y2 < -pad || y1 > bh + pad) continue;
         const sw = Math.max((l.vac ? 0.7 : 1) * 1.8 * sc * s, 0.6);
-        const path = d === fd
-          ? `M${x2.toFixed(2)} ${(y2 - (y2 - y1) * 0.5).toFixed(2)} V${y2.toFixed(2)}`
-          : treeLinePath(x1, y1, x2, y2, 10 * s);
-        const d0 = `<path d="${path}" fill="none" stroke="#8b94a0" stroke-width="${sw.toFixed(2)}"`;
+        const d0 = `<path d="${treeLinePath(x1, y1, x2, y2, 10 * s)}" fill="none" stroke="#8b94a0" stroke-width="${sw.toFixed(2)}"`;
         if (l.vac) {
           const da = Math.max(2, 4 * sc * s).toFixed(2);
           dashed.push(`${d0} stroke-dasharray="${da} ${da}" opacity="${(o * 0.6).toFixed(2)}"/>`);
@@ -217,22 +217,33 @@ function treeGestures(box, layer, svg, B, onTap) {
     const wx = (px - x) / s, wy = (py - y) / s;
     s = ns; x = px - wx * s; y = py - wy * s; apply();
   };
-  /* start view: the top ID and the levels below it */
+  /* start view: the top ID and the three levels below it, all clear; Fit button shows the same view */
   const home = () => {
     const bw = box.clientWidth;
-    s = clampS(Math.min(0.8, bw / (B.W + 20)));
-    x = bw / 2 - (B.W / 2) * s; y = 6; apply();
-  };
-  const fit = () => {
-    const bw = box.clientWidth, bh = box.clientHeight;
-    s = clampS(Math.min(1, bw / B.W, (bh - 12) / B.H));
+    s = clampS(Math.min(0.8, (bw - 4) / B.W));
+    sHome = s;
     x = (bw - B.W * s) / 2; y = 6; apply();
+  };
+  /* a finger dragged down while zoomed in: zoom out step by step and slide the view towards the start view,
+     so the upper IDs come back one by one and the deep IDs shrink away towards the bottom and fade out.
+     Dragging fully down ends exactly in the start view. */
+  const pullBack = (stepX, stepY) => {
+    const bw = box.clientWidth, bh = box.clientHeight;
+    const cx = (bw / 2 - x) / s, cy = (bh / 2 - y) / s;   /* board point at the middle of the box */
+    const ns = Math.max(sHome, s * Math.exp(-TREE_PULL_GAIN * stepY / bh));
+    const b = Math.log(s / ns) / Math.log(s / sHome);      /* share of the way to the start view */
+    const hx = B.W / 2, hy = (bh / 2 - 6) / sHome;         /* board point at the middle of the start view */
+    const ncx = cx + (hx - cx) * b, ncy = cy + (hy - cy) * b;
+    s = ns;
+    x = bw / 2 - ncx * s + stepX;
+    y = bh / 2 - ncy * s;
+    apply();
   };
   box.addEventListener("pointerdown", e => {
     if (e.target.closest(".tzb")) return;
     try { box.setPointerCapture(e.pointerId); } catch (_) {}
     pts.set(e.pointerId, {x: e.clientX, y: e.clientY});
-    if (pts.size === 1) { one = {sx: e.clientX, sy: e.clientY, ox: x, oy: y, target: e.target}; moved = 0; wasPinch = false; }
+    if (pts.size === 1) { one = {sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, target: e.target}; moved = 0; wasPinch = false; }
     else if (pts.size === 2) {
       const [a, b] = [...pts.values()], r = rect();
       const mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top;
@@ -252,7 +263,12 @@ function treeGestures(box, layer, svg, B, onTap) {
       const dx = e.clientX - one.sx, dy = e.clientY - one.sy;
       moved = Math.max(moved, Math.hypot(dx, dy));
       /* a small touch never moves the board; it moves only after a real drag */
-      if (moved >= TREE_MOVE_MIN) { x = one.ox + dx; y = one.oy + dy; apply(); }
+      if (moved >= TREE_MOVE_MIN) {
+        const stepX = e.clientX - one.lx, stepY = e.clientY - one.ly;
+        one.lx = e.clientX; one.ly = e.clientY;
+        if (stepY > 0 && s > sHome * 1.02) pullBack(stepX, stepY);
+        else { x += stepX; y += stepY; apply(); }
+      }
     }
   });
   const end = e => {
@@ -267,7 +283,7 @@ function treeGestures(box, layer, svg, B, onTap) {
     } else if (pts.size === 1) {
       /* one finger is left after a pinch: carry on moving with it, without a jump */
       const [p] = [...pts.values()];
-      one = {sx: p.x, sy: p.y, ox: x, oy: y, target: null}; moved = 99; pinch = null;
+      one = {sx: p.x, sy: p.y, lx: p.x, ly: p.y, target: null}; moved = 99; pinch = null;
     }
   };
   box.addEventListener("pointerup", end);
@@ -279,7 +295,7 @@ function treeGestures(box, layer, svg, B, onTap) {
   }, {passive: false});
   $("#tzin").onclick = () => zoomAt(box.clientWidth / 2, box.clientHeight / 2, s * 1.25);
   $("#tzout").onclick = () => zoomAt(box.clientWidth / 2, box.clientHeight / 2, s / 1.25);
-  $("#tzfit").onclick = fit;
+  $("#tzfit").onclick = home;
   home();
 }
 
@@ -301,7 +317,7 @@ async function team() {
   <div class="tv" id="tv"><div class="tzb"><button id="tzin" type="button" aria-label="Zoom in">+</button><button id="tzout" type="button" aria-label="Zoom out">−</button><button id="tzfit" type="button" aria-label="Show all" style="font-size:11px">Fit</button></div>
     <svg id="tsvg" style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none"></svg>
     <div class="tw" id="tw"></div></div>
-  <p class="note">Pinch to zoom and drag to move. Zoom in to see the IDs further down. Tap an ID to make it the top of the tree and see its team. Tap a vacant place to register a new member there. LBV and RBV show the whole BV of today, including the BV matched today. After the day closes at 11:59 PM IST, from 12:00 AM only the carry forward BV is shown.</p>`;
+  <p class="note">Pinch to zoom and drag to move. Zoom in to see the IDs further down. When zoomed in, drag down to zoom out and bring the upper IDs back. Tap an ID to make it the top of the tree and see its team. Tap a vacant place to register a new member there. LBV and RBV show the whole BV of today, including the BV matched today. After the day closes at 11:59 PM IST, from 12:00 AM only the carry forward BV is shown.</p>`;
   /* search: the searched User ID becomes the top of the tree and its downline is shown below it */
   $("#sf").onsubmit = e => {
     e.preventDefault();
