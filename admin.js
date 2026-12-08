@@ -258,9 +258,18 @@ async function kycr() {
 
 /* ---- products, BV, website pages ---- */
 const POOL_CATS = [50, 100, 150, 200, 250];
-const CAT_NAMES = ["Mens", "Womens", "Kids"];
-const OFFER_NAMES = [["special", "Special Offer"], ["seasonal", "Seasonal Offer"], ["clearance", "Stock Clearance Offer"]];
+const CAT_NAMES = ["Womens", "Mens", "Kids", "All"];
+const OFFER_NAMES = [["", "Normal Product"], ["special", "Special Offer"], ["seasonal", "Seasonal Offer"], ["clearance", "Stock Clearance Offer"]];
+const SIZE_CHOICES = ["XS", "S", "M", "L", "XL", "XXL", "3XL"];
 const csvList = s => [...new Set(String(s || "").split(",").map(x => x.trim()).filter(Boolean))];
+let prodFilter = "all";
+const newUuid = () => crypto.randomUUID ? crypto.randomUUID() : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === "x" ? r : (r & 3 | 8)).toString(16); });
+const prodPhotos = x => (x.image_paths && x.image_paths.length) ? x.image_paths : (x.image_path ? [x.image_path] : []);
+const prodImgUrl = p => {
+  if (/^https?:/i.test(p)) return p;
+  try { return sb.storage.from("product-images").getPublicUrl(p).data.publicUrl; } catch (_) { return ""; }
+};
+const chipStyle = on => `padding:8px 14px;border-radius:10px;border:1px solid var(--line);font:inherit;background:${on ? "var(--brand)" : "var(--bg)"};color:${on ? "var(--on)" : "var(--ink)"}`;
 /* the picture is made smaller on the phone before it is uploaded */
 async function shrinkImage(file) {
   try {
@@ -272,78 +281,136 @@ async function shrinkImage(file) {
   } catch (_) { return file; }
 }
 async function uploadProductImage(id, file) {
-  const blob = await shrinkImage(file), path = `${id}/${Date.now()}.jpg`;
+  const blob = await shrinkImage(file), path = `${id}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}.jpg`;
   const {error} = await sb.storage.from("product-images").upload(path, blob, {contentType: "image/jpeg", upsert: false});
   if (error) throw new Error(error.message);
   return path;
 }
-/* the catalog fields are the same in the Add form and in every product: category, combo, offer, season, sizes, colours, picture */
-const catFields = (x, seasons, isNew) => `
-  <label>Category<select name="cc"${isNew ? " required" : ""}>${isNew ? '<option value="" disabled selected>Choose category</option>' : '<option value="">No category</option>'}${CAT_NAMES.map(c => `<option value="${c}"${x.catalog_category === c ? " selected" : ""}>${c}</option>`).join("")}</select></label>
-  <label style="display:flex;align-items:center;gap:10px;margin:8px 0"><input type="checkbox" name="combo" style="width:auto;flex:none"${x.is_combo ? " checked" : ""}><span>This is a combo (more than one item)</span></label>
-  <label>Items in the combo<input name="ci" value="${esc(x.combo_items || "")}" placeholder="Example: Shirt, Pant, Belt"></label>
-  <label>Offer<select name="ot"><option value="">No offer</option>${OFFER_NAMES.map(([k, l]) => `<option value="${k}"${x.offer_type === k ? " selected" : ""}>${l}</option>`).join("")}</select></label>
-  <label>Season or festival (only for Seasonal Offer)<select name="sk"><option value="">Choose</option>${seasons.map(s => `<option value="${esc(s.key)}"${x.season_key === s.key ? " selected" : ""}>${esc(s.heading)}</option>`).join("")}</select></label>
-  <label>Sizes, separated by commas<input name="sz" value="${esc((x.sizes || []).join(", "))}" placeholder="S, M, L, XL"></label>
-  <label>Colours, separated by commas<input name="cl" value="${esc((x.colours || []).join(", "))}" placeholder="Red, Blue, Black"></label>
-  <label>Picture<input name="img" type="file" accept="image/*"></label>`;
-function readCatFields(box) {
-  const g = n => box.querySelector(`[name="${n}"]`), ot = g("ot").value;
-  if (ot === "seasonal" && !g("sk").value) throw new Error("Choose the season or festival for a Seasonal Offer.");
-  return {catalog_category: g("cc").value || null, is_combo: g("combo").checked, combo_items: g("ci").value.trim() || null,
-    offer_type: ot || null, season_key: ot === "seasonal" ? g("sk").value : null, sizes: csvList(g("sz").value), colours: csvList(g("cl").value)};
-}
+const removeProductFiles = async paths => {
+  const list = (paths || []).filter(p => p && !/^https?:/i.test(p));
+  if (list.length) await sb.storage.from("product-images").remove(list);
+};
+
+/* the product list: edit, hide, move to Normal Products, delete; the quantity is shown here only, never to customers */
 async function prodm() {
   adm();
-  const [p, sw] = await Promise.all([call(sb.from("products").select("*").order("created_at", {ascending: false})), call(sb.from("catalog_switches").select("*").order("sort"))]);
-  const seasons = sw.filter(s => s.kind === "season");
-  const catOpts = sel => `<option value="">No category</option>${POOL_CATS.map(c => `<option value="${c}"${+sel === c ? " selected" : ""}>Category ${c}</option>`).join("")}`;
-  const tagLine = x => [x.catalog_category, x.is_combo ? "Combo" : "", x.offer_type ? (OFFER_NAMES.find(o => o[0] === x.offer_type) || [])[1] : ""].filter(Boolean).join(", ");
+  const [p, sw, st] = await Promise.all([
+    call(sb.from("products").select("*").order("created_at", {ascending: false})),
+    call(sb.from("catalog_switches").select("*").order("sort")),
+    sb.from("product_stock").select("product_id,qty")]);
+  const stock = Object.fromEntries((st.data || []).map(r => [r.product_id, r.qty]));
+  const head = Object.fromEntries(sw.map(s => [s.key, s.heading]));
+  const typeOf = x => {
+    if (x.offer_type === "seasonal") return "Seasonal: " + (head[x.season_key] || "");
+    const o = OFFER_NAMES.find(z => z[0] === (x.offer_type || ""));
+    return o ? o[1] : "Normal Product";
+  };
+  const qtyOf = x => stock[x.id] === undefined ? "Quantity not set" : "Quantity " + stock[x.id];
+  const shown = p.filter(x => prodFilter === "all" || (prodFilter === "normal" ? !x.offer_type : x.offer_type === prodFilter));
+  const thumb = x => { const u = prodPhotos(x)[0]; return u ? `<img src="${esc(prodImgUrl(u))}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:10px;flex:none">` : ""; };
   $("#v").innerHTML = `<div class="card"><h2>Seasonal offers and stock clearance</h2>
-    <p class="note">Change a heading and press Save. Turn a season or festival ON only while it runs and OFF when it ends. Customers see only the headings that are ON. Stock Clearance Offer is shown to customers only while it is ON.</p>
+    <p class="note">A season or festival is created when you save a Seasonal Offer product with its Festive Edits name. Change a heading and press Save. Turn a season or festival ON only while it runs and OFF when it ends. Customers see only the headings that are ON. Stock Clearance Offer is shown to customers only while it is ON.</p>
     ${sw.map(s => `<div style="margin:10px 0">${s.kind === "clearance" ? `<b>${esc(s.heading)}</b>` : `<label>Heading<input data-swh="${esc(s.key)}" value="${esc(s.heading)}"></label>`}
       <div style="display:flex;gap:8px;margin-top:6px">${s.kind === "clearance" ? "" : `<button class="btn" data-sw="${esc(s.key)}" data-m="save" type="button">Save</button>`}<button class="btn" data-sw="${esc(s.key)}" data-m="toggle" type="button">${s.active ? "ON, tap to turn OFF" : "OFF, tap to turn ON"}</button></div></div>`).join("")}</div>
-  <form id="pf2" class="card"><h2>Add a product</h2><label>Name<input name="name" required></label><label>Description<input name="description"></label>
-    <label>Price (₹)<input name="price" type="number" min="1" step="0.01" required inputmode="decimal"></label><label>BV (business volume)<input name="pv" type="number" min="0" step="0.01" value="0" required inputmode="decimal"></label>
-    <label>HSN code<input name="hsn" autocomplete="off"></label>
-    <label>GST % included in the price (empty = company rate)<input name="gst" type="number" min="0" max="100" step="0.01" inputmode="decimal"></label>
-    <label>Pool category<select name="cat" required><option value="" disabled selected>Choose category</option>${POOL_CATS.map(c => `<option value="${c}">Category ${c}</option>`).join("")}</select></label>
-    ${catFields({}, seasons, true)}
-    <button class="btn">Add product</button></form>
-  ${p.map(x => `<div class="card" data-box="${x.id}"><div class="row" style="border:0"><span><b>${esc(x.name)}</b><br><span class="note">${inr(x.price)}, ${+x.pv} BV${x.pool_category ? ", Category " + x.pool_category : ", no pool category: no level income on repurchase"}${x.hsn_code ? ", HSN " + esc(x.hsn_code) : ""}${x.gst_percent !== null && x.gst_percent !== undefined ? ", GST " + +x.gst_percent + "%" : ""}<br>${esc(tagLine(x)) || "No catalog details yet"}${(x.sizes || []).length ? "<br>Sizes: " + esc(x.sizes.join(", ")) : ""}${(x.colours || []).length ? "<br>Colours: " + esc(x.colours.join(", ")) : ""}</span></span><button class="link" data-id="${x.id}" data-a="${x.active ? 0 : 1}">${x.active ? "Hide" : "Show"}</button></div>
-    <label>Pool category<select data-cat="${x.id}">${catOpts(x.pool_category)}</select></label>
-    <div style="display:flex;gap:8px;align-items:flex-end"><label style="flex:1">HSN code<input data-hsn="${x.id}" value="${esc(x.hsn_code || "")}" autocomplete="off"></label><label style="flex:1">GST %<input data-gst="${x.id}" type="number" min="0" max="100" step="0.01" inputmode="decimal" value="${x.gst_percent ?? ""}"></label><button class="btn" data-tax="${x.id}" type="button" style="width:auto;padding:0 16px">Save</button></div>
-    <details style="margin-top:10px"><summary>Catalog details</summary>${catFields(x, seasons, false)}<button class="btn" data-savecat="${x.id}" type="button">Save catalog details</button></details></div>`).join("")}`;
-  $("#pf2").onsubmit = e => {
-    e.preventDefault(); const form = e.target, f = Object.fromEntries(new FormData(form));
-    act($(".btn", form), async () => {
-      const row = await call(sb.from("products").insert({name: f.name.trim(), description: f.description.trim() || null, price: +f.price, pv: +f.pv, pool_category: +f.cat, hsn_code: f.hsn.trim() || null, gst_percent: f.gst === "" ? null : +f.gst, ...readCatFields(form)}).select("id").single());
-      const file = form.querySelector('[name="img"]').files[0];
-      if (file) await call(sb.from("products").update({image_path: await uploadProductImage(row.id, file)}).eq("id", row.id));
-      toast("Product added."); await prodm();
-    });
-  };
-  $("#v").querySelectorAll("[data-a]").forEach(b => b.onclick = () => act(b, async () => { await call(sb.from("products").update({active: b.dataset.a === "1"}).eq("id", b.dataset.id)); await prodm(); }));
-  $("#v").querySelectorAll("[data-tax]").forEach(b => b.onclick = () => act(b, async () => {
-    const id = b.dataset.tax, hsn = $(`[data-hsn="${id}"]`).value, gst = $(`[data-gst="${id}"]`).value;
-    await call(sb.rpc("set_product_tax", {p_product: id, p_hsn: hsn, p_gst: gst === "" ? null : +gst}));
-    toast("Tax details saved."); await prodm();
+  <button class="btn" id="addp" type="button">Add a product</button>
+  <label style="margin-top:12px">Show<select id="pfil">${[["all", "All products"], ["normal", "Normal Products"], ["special", "Special Offer"], ["seasonal", "Seasonal Offer"], ["clearance", "Stock Clearance Offer"]].map(([k, l]) => `<option value="${k}"${k === prodFilter ? " selected" : ""}>${l}</option>`).join("")}</select></label>
+  ${shown.map(x => `<div class="card"><div class="row" style="border:0;align-items:flex-start"><span style="display:flex;gap:10px;min-width:0">${thumb(x)}<span><b>${esc(x.name)}</b>${x.active ? "" : ' <span class="tag">Hidden</span>'}<br><span class="note">${inr(x.price)}, ${+x.pv} BV${x.pool_category ? ", Category " + x.pool_category : ", no pool category: no level income on repurchase"}${x.hsn_code ? ", HSN " + esc(x.hsn_code) : ""}${x.gst_percent !== null && x.gst_percent !== undefined ? ", GST " + +x.gst_percent + "%" : ""}<br>${esc(typeOf(x))}${x.catalog_category ? ", " + esc(x.catalog_category) : ""}${x.is_combo ? ", Combo" : ""}${(x.sizes || []).length ? "<br>Sizes: " + esc(x.sizes.join(", ")) : ""}${(x.colours || []).length ? "<br>Colours: " + esc(x.colours.join(", ")) : ""}<br>${qtyOf(x)}${stock[x.id] === 0 ? ' <span class="tag">Out of Stock</span>' : ""}</span></span></span><button class="link" data-pv="${x.id}" data-to="${x.active ? 0 : 1}" type="button">${x.active ? "Hide" : "Show"}</button></div>
+    <button class="btn" data-pe="${x.id}" type="button">Edit</button>
+    ${x.offer_type ? `<button class="btn" data-pn="${x.id}" type="button">Move to Normal Products</button>` : ""}
+    <button class="btn ghost" data-pd="${x.id}" type="button">Delete</button></div>`).join("") || '<p class="mut">No products here.</p>'}`;
+  $("#addp").onclick = () => { prodForm(null, sw, stock); window.scrollTo(0, 0); };
+  $("#pfil").onchange = e => { prodFilter = e.target.value; prodm(); };
+  $("#v").querySelectorAll("[data-pe]").forEach(b => b.onclick = () => { prodForm(p.find(z => z.id === b.dataset.pe), sw, stock); window.scrollTo(0, 0); });
+  $("#v").querySelectorAll("[data-pv]").forEach(b => b.onclick = () => act(b, async () => {
+    await call(sb.from("products").update({active: b.dataset.to === "1"}).eq("id", b.dataset.pv));
+    await prodm();
   }));
-  $("#v").querySelectorAll("[data-cat]").forEach(s => s.onchange = () => act(s, async () => {
-    await call(sb.rpc("set_product_pool_category", {p_product: s.dataset.cat, p_category: s.value ? +s.value : null}));
-    toast("Category saved."); await prodm();
+  $("#v").querySelectorAll("[data-pn]").forEach(b => b.onclick = () => act(b, async () => {
+    if (!confirm("Move this product to Normal Products?")) return;
+    await call(sb.rpc("move_product_to_normal", {p_product: b.dataset.pn}));
+    toast("Moved to Normal Products."); await prodm();
   }));
-  $("#v").querySelectorAll("[data-savecat]").forEach(b => b.onclick = () => act(b, async () => {
-    const id = b.dataset.savecat, box = b.closest("[data-box]"), patch = readCatFields(box), file = box.querySelector('[name="img"]').files[0];
-    if (file) patch.image_path = await uploadProductImage(id, file);
-    await call(sb.from("products").update(patch).eq("id", id));
-    toast("Catalog details saved."); await prodm();
+  $("#v").querySelectorAll("[data-pd]").forEach(b => b.onclick = () => act(b, async () => {
+    const x = p.find(z => z.id === b.dataset.pd);
+    if (!confirm("Delete " + x.name + " for ever? This cannot be undone. Old orders keep their records.")) return;
+    const paths = await call(sb.rpc("delete_product", {p_product: x.id}));
+    await removeProductFiles(paths);
+    toast("Product deleted."); await prodm();
   }));
   $("#v").querySelectorAll("[data-sw]").forEach(b => b.onclick = () => act(b, async () => {
     const k = b.dataset.sw, s = sw.find(z => z.key === k), h = $(`[data-swh="${k}"]`);
     await call(sb.rpc("set_catalog_switch", {p_key: k, p_heading: h ? h.value : s.heading, p_active: b.dataset.m === "toggle" ? !s.active : s.active}));
     toast("Saved."); await prodm();
   }));
+}
+
+/* one form for adding and for editing a product */
+function prodForm(x, sw, stock) {
+  const isNew = !x; x = x || {};
+  const id = x.id || newUuid();
+  const origPhotos = prodPhotos(x), photos = origPhotos.slice();
+  const sizesSel = new Set((x.sizes || []).filter(s => SIZE_CHOICES.includes(s)));
+  const otherSizes = (x.sizes || []).filter(s => !SIZE_CHOICES.includes(s)).join(", ");
+  const head = Object.fromEntries(sw.map(s => [s.key, s.heading]));
+  const qty = stock[x.id];
+  $("#v").innerHTML = `<button class="link" id="pb" type="button">← Back to products</button>
+  <form id="pf2" class="card"><h2>${isNew ? "Add a product" : "Edit product"}</h2>
+    <label>Name<input name="name" required value="${esc(x.name || "")}"></label>
+    <label>Description<input name="description" value="${esc(x.description || "")}"></label>
+    <p class="note" style="margin:0 0 6px">Photos</p><div id="ph" style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:8px"></div>
+    <label>Add photos (you can choose many)<input name="img" type="file" accept="image/*" multiple></label>
+    <label>Price (₹)<input name="price" type="number" min="1" step="0.01" required inputmode="decimal" value="${x.price ?? ""}"></label>
+    <label>PV (BV)<input name="pv" type="number" min="0" step="0.01" required inputmode="decimal" value="${x.pv ?? 0}"></label>
+    <label>HSN code<input name="hsn" autocomplete="off" value="${esc(x.hsn_code || "")}"></label>
+    <label>GST % included in the price (empty = company rate)<input name="gst" type="number" min="0" max="100" step="0.01" inputmode="decimal" value="${x.gst_percent ?? ""}"></label>
+    <label>Pool category<select name="cat"${isNew ? " required" : ""}>${isNew ? '<option value="" disabled selected>Choose category</option>' : '<option value="">No category</option>'}${POOL_CATS.map(c => `<option value="${c}"${+x.pool_category === c ? " selected" : ""}>Category ${c}</option>`).join("")}</select></label>
+    <label>Product type<select name="ot">${OFFER_NAMES.map(([k, l]) => `<option value="${k}"${(x.offer_type || "") === k ? " selected" : ""}>${l}</option>`).join("")}</select></label>
+    <div data-season hidden><label>Festive Edits<input name="season" list="seasonlist" autocomplete="off" placeholder="Example: Christmas Edits" value="${esc(head[x.season_key] || "")}"></label>
+      <datalist id="seasonlist">${sw.filter(s => s.kind === "season").map(s => `<option value="${esc(s.heading)}"></option>`).join("")}</datalist></div>
+    <label>Category<select name="cc" required><option value="" disabled${x.catalog_category ? "" : " selected"}>Choose category</option>${CAT_NAMES.map(c => `<option value="${c}"${x.catalog_category === c ? " selected" : ""}>${c}</option>`).join("")}</select></label>
+    <label style="display:flex;align-items:center;gap:10px;margin:8px 0"><input type="checkbox" name="combo" style="width:auto;flex:none"${x.is_combo ? " checked" : ""}><span>This is a combo (more than one item)</span></label>
+    <label>Items in the combo<input name="ci" value="${esc(x.combo_items || "")}" placeholder="Example: Shirt, Pant, Belt"></label>
+    <p class="note" style="margin:0 0 6px">Sizes</p><div id="szs" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px"></div>
+    <label>Other sizes, separated by commas<input name="osz" value="${esc(otherSizes)}" placeholder="Example: Free Size, 28, 30"></label>
+    <label>Colours, separated by commas<input name="cl" value="${esc((x.colours || []).join(", "))}" placeholder="Red, Blue, Black"></label>
+    <label>Quantity in stock (shown only here, never to customers)<input name="qty" type="number" min="0" step="1" inputmode="numeric" value="${qty ?? ""}"${isNew ? " required" : ""} placeholder="${qty === undefined ? "Not set" : ""}"></label>
+    <button class="btn">Save product</button></form>`;
+  const f = $("#pf2"), g = n => f.elements[n];
+  const paintPhotos = () => {
+    $("#ph").innerHTML = photos.map((p, i) => `<div style="position:relative"><img src="${esc(prodImgUrl(p))}" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:10px;display:block"><button type="button" data-rp="${i}" aria-label="Remove photo" style="position:absolute;top:-6px;right:-6px;width:26px;height:26px;border-radius:13px;border:0;background:#fff;color:#17171b;font-weight:700">×</button></div>`).join("") || '<span class="note">No photo yet.</span>';
+    $("#ph").querySelectorAll("[data-rp]").forEach(b => b.onclick = () => { photos.splice(+b.dataset.rp, 1); paintPhotos(); });
+  };
+  const paintSizes = () => {
+    const all = SIZE_CHOICES.every(s => sizesSel.has(s));
+    $("#szs").innerHTML = `<button type="button" data-all="1" style="${chipStyle(all)}">All Sizes</button>` + SIZE_CHOICES.map(s => `<button type="button" data-sz="${s}" style="${chipStyle(sizesSel.has(s))}">${s}</button>`).join("");
+    $("#szs").querySelector("[data-all]").onclick = () => { if (all) sizesSel.clear(); else SIZE_CHOICES.forEach(s => sizesSel.add(s)); paintSizes(); };
+    $("#szs").querySelectorAll("[data-sz]").forEach(b => b.onclick = () => { const s = b.dataset.sz; if (sizesSel.has(s)) sizesSel.delete(s); else sizesSel.add(s); paintSizes(); });
+  };
+  const syncSeason = () => { f.querySelector("[data-season]").hidden = g("ot").value !== "seasonal"; };
+  paintPhotos(); paintSizes(); syncSeason();
+  g("ot").onchange = syncSeason;
+  $("#pb").onclick = () => prodm();
+  f.onsubmit = e => {
+    e.preventDefault();
+    act($(".btn", f), async () => {
+      const type = g("ot").value, season = g("season").value.trim(), qtyTxt = g("qty").value.trim();
+      if (type === "seasonal" && !season) throw new Error("Write the Festive Edits name, for example Christmas Edits.");
+      if (isNew && qtyTxt === "") throw new Error("Enter the quantity.");
+      const sizes = [...new Set([...SIZE_CHOICES.filter(s => sizesSel.has(s)), ...csvList(g("osz").value)])];
+      const uploaded = [];
+      try {
+        for (const file of [...g("img").files]) uploaded.push(await uploadProductImage(id, file));
+        await call(sb.rpc("save_product", {p_id: id, p_data: {
+          name: g("name").value.trim(), description: g("description").value.trim(), price: +g("price").value, pv: +g("pv").value,
+          pool_category: g("cat").value ? +g("cat").value : null, hsn_code: g("hsn").value.trim(), gst_percent: g("gst").value === "" ? null : +g("gst").value,
+          catalog_category: g("cc").value, is_combo: g("combo").checked, combo_items: g("ci").value.trim(),
+          offer_type: type || null, season_title: type === "seasonal" ? season : null, sizes, colours: csvList(g("cl").value),
+          image_paths: photos.concat(uploaded), stock_qty: qtyTxt === "" ? null : +qtyTxt}}));
+      } catch (ex) { await removeProductFiles(uploaded); throw ex; }
+      await removeProductFiles(origPhotos.filter(p => !photos.includes(p)));
+      toast("Product saved."); await prodm();
+    });
+  };
 }
 async function bvrun() {
   adm();
@@ -365,4 +432,4 @@ async function pubedit() {
     e.preventDefault(); const d = Object.fromEntries(new FormData(e.target));
     act($(".btn"), async () => { for (const [k, v] of Object.entries(d)) await call(sb.rpc("set_public_page", {p_key: k, p_value: v.trim()})); Object.assign(cfg, d); toast("Saved."); });
   };
-}
+                                                             }
