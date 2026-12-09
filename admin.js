@@ -311,9 +311,12 @@ function catFlat(list, parent = null, depth = 0) {
 async function catm() {
   adm();
   const list = await call(sb.from("categories").select("*").order("sort"));
-  const mains = new Set(list.filter(c => c.main_key).map(c => c.id));
+  /* All needs no tile of its own: it shows every product */
+  const skip = new Set(list.filter(c => c.main_key === "all").map(c => c.id));
+  for (let more = true; more;) { more = false; for (const c of list) if (c.parent_id && skip.has(c.parent_id) && !skip.has(c.id)) { skip.add(c.id); more = true; } }
+  const vis = list.filter(c => !skip.has(c.id));
   $("#v").innerHTML = `<div class="card"><p class="note">Every tile and sub-tile can be turned ON or OFF; only ON tiles are shown to customers. Products are shown at the last tile. The heading inside the Festive Edits tile can be changed at any time, for example Onam Edit, Diwali Edit or Christmas Edit.</p></div>` +
-    catFlat(list).map(({c, depth}) => {
+    catFlat(vis).map(({c, depth}) => {
       const main = !!c.main_key, canRename = !main, fest = c.main_key === "festive";
       return `<div class="card" style="margin-left:${Math.min(depth, 4) * 12}px"><div class="row" style="border:0"><span><b>${esc(c.name)}</b>${fest ? `<br><span class="note">Heading inside: ${esc(c.heading || "not set")}</span>` : ""}</span><span class="tag">${c.is_active ? "ON" : "OFF"}</span></div>
       <button class="btn" data-ct="${c.id}" data-a="tog" type="button">${c.is_active ? "Turn OFF" : "Turn ON"}</button>
@@ -368,7 +371,7 @@ async function prodm() {
   $("#v").innerHTML = `<button class="btn" id="addp" type="button">Add a product</button>
   <button class="btn" id="tilp" type="button" style="margin-top:8px">Tile pictures</button>
   <label style="margin-top:12px">Show<select id="pfil">${[["all", "All products"], ["normal", "Normal Products"], ["special", "Special Offer"], ["seasonal", "Seasonal Offer"], ["clearance", "Stock Clearance Offer"]].map(([k, l]) => `<option value="${k}"${k === prodFilter ? " selected" : ""}>${l}</option>`).join("")}</select></label>
-  ${shown.map(x => `<div class="card"><div class="row" style="border:0;align-items:flex-start"><span style="display:flex;gap:10px;min-width:0">${thumb(x)}<span><b>${esc(x.name)}</b>${x.active ? "" : ' <span class="tag">Hidden</span>'}<br><span class="note">${adminPrice(x)}, ${+x.pv} BV${x.pool_category ? ", Category " + x.pool_category : ", no pool category: no level income on repurchase"}${x.hsn_code ? ", HSN " + esc(x.hsn_code) : ""}${x.gst_percent !== null && x.gst_percent !== undefined ? ", GST " + +x.gst_percent + "%" : ""}<br>${esc(typeOf(x))}${x.catalog_category ? ", " + esc(x.catalog_category) : ""}${x.item_type ? ", " + esc(x.item_type) : ""}${x.is_combo ? ", Combo" : ""}${(x.sizes || []).length ? "<br>Sizes: " + esc(x.sizes.join(", ")) : ""}${(x.colours || []).length ? "<br>Colours: " + esc(x.colours.join(", ")) : ""}<br>${qtyOf(x)}${stock[x.id] === 0 ? ' <span class="tag">Out of Stock</span>' : ""}</span></span></span><button class="link" data-pv="${x.id}" data-to="${x.active ? 0 : 1}" type="button">${x.active ? "Hide" : "Show"}</button></div>
+  ${shown.map(x => `<div class="card"><div class="row" style="border:0;align-items:flex-start"><span style="display:flex;gap:10px;min-width:0">${thumb(x)}<span><b>${esc(x.name)}</b>${x.active ? "" : ' <span class="tag">Hidden</span>'}<br><span class="note">${adminPrice(x)}, ${+x.pv} PV${x.pool_category ? ", Category " + x.pool_category : ", no pool category: no level income on repurchase"}${x.hsn_code ? ", HSN " + esc(x.hsn_code) : ""}${x.gst_percent !== null && x.gst_percent !== undefined ? ", GST " + +x.gst_percent + "%" : ""}<br>${esc(typeOf(x))}${x.catalog_category ? ", " + esc(x.catalog_category) : ""}${x.item_type ? ", " + esc(x.item_type) : ""}${x.is_combo ? ", Combo" : ""}${(x.sizes || []).length ? "<br>Sizes: " + esc(x.sizes.join(", ")) : ""}${(x.colours || []).length ? "<br>Colours: " + esc(x.colours.join(", ")) : ""}<br>${qtyOf(x)}${stock[x.id] === 0 ? ' <span class="tag">Out of Stock</span>' : ""}</span></span></span><button class="link" data-pv="${x.id}" data-to="${x.active ? 0 : 1}" type="button">${x.active ? "Hide" : "Show"}</button></div>
     <button class="btn" data-pe="${x.id}" type="button">Edit</button>
     ${x.offer_type ? `<button class="btn" data-pn="${x.id}" type="button">Move to Normal Products</button>` : ""}
     <button class="btn ghost" data-pd="${x.id}" type="button">Delete</button></div>`).join("") || '<p class="mut">No products here.</p>'}`;
@@ -426,28 +429,36 @@ function prodForm(x, sw, stock, ct) {
   const head = Object.fromEntries(sw.map(s => [s.key, s.heading]));
   const qty = stock[x.id];
   const fest = (ct.list || []).find(c => c.main_key === "festive");
-  const festIds = new Set(fest ? [fest.id, ...ct.list.filter(c => c.parent_id === fest.id).map(c => c.id)] : []);
-  const linked = new Set((ct.links || []).filter(l => l.product_id === x.id).map(l => l.category_id));
+  const T = ct.list || [], MAIN_OF = {Mens: "men", Womens: "women", Kids: "kids"};
+  const kidsOf = id => T.filter(c => c.parent_id === id).sort((p, q) => p.sort - q.sort);
+  const rootOf = c => { while (c && c.parent_id) c = T.find(z => z.id === c.parent_id); return c; };
+  /* the tile this product sits in now (one normal tile, and maybe one Festive Edits tile) */
+  let chain = [], festOn = false, ccInit = x.catalog_category || "";
+  for (const l of (ct.links || []).filter(l => l.product_id === x.id)) {
+    const node = T.find(c => c.id === l.category_id), root = rootOf(node);
+    if (!root) continue;
+    if (root.main_key === "festive") { festOn = true; continue; }
+    const path = []; for (let c = node; c && c.parent_id; c = T.find(z => z.id === c.parent_id)) path.unshift(c.id);
+    chain = path; if (!ccInit) ccInit = {men: "Mens", women: "Womens", kids: "Kids"}[root.main_key] || "";
+  }
   $("#v").innerHTML = `<button class="link" id="pb" type="button">← Back to products</button>
   <form id="pf2" class="card"><h2>${isNew ? "Add a product" : "Edit product"}</h2>
     <label>Name<input name="name" required value="${esc(x.name || "")}"></label>
-    <label>Description<input name="description" value="${esc(x.description || "")}"></label>
     <p class="note" style="margin:0 0 6px">Photos</p><div id="ph" style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:8px"></div>
     <label>Add photos (you can choose many)<input name="img" type="file" accept="image/*" multiple></label>
     <label>Original price (₹), shown cut with a line<input name="mrp" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Example: 2500" value="${x.mrp ?? ""}"></label>
     <label>Offer price (₹), the customer pays this<input name="price" type="number" min="1" step="0.01" required inputmode="decimal" placeholder="Example: 1200" value="${x.price ?? ""}"></label>
     <label>Discount (% OFF), worked out from the two prices; you can also type it here to set the offer price<input name="off" type="number" min="0" max="99" step="1" inputmode="decimal"></label>
-    <label>PV (BV)<input name="pv" type="number" min="0" step="0.01" required inputmode="decimal" value="${x.pv ?? 0}"></label>
+    <label>PV<input name="pv" type="number" min="0" step="0.01" required inputmode="decimal" value="${x.pv ?? 0}"></label>
     <label>HSN code<input name="hsn" autocomplete="off" value="${esc(x.hsn_code || "")}"></label>
     <label>GST % included in the price (empty = company rate)<input name="gst" type="number" min="0" max="100" step="0.01" inputmode="decimal" value="${x.gst_percent ?? ""}"></label>
     <label>Pool category<select name="cat"${isNew ? " required" : ""}>${isNew ? '<option value="" disabled selected>Choose category</option>' : '<option value="">No category</option>'}${POOL_CATS.map(c => `<option value="${c}"${+x.pool_category === c ? " selected" : ""}>Category ${c}</option>`).join("")}</select></label>
     <label>Product type<select name="ot">${OFFER_NAMES.filter(o => o[0] !== "seasonal").map(([k, l]) => `<option value="${k}"${(x.offer_type || "") === k ? " selected" : ""}>${l}</option>`).join("")}</select></label>
     <div data-on hidden><label style="display:flex;align-items:center;gap:10px;margin:8px 0"><input type="checkbox" name="on" style="width:auto;flex:none"><span id="onl"></span></label></div>
-    <p class="note" style="margin:0 0 6px">Show this product in these tiles</p>
-    <div id="ctp" style="margin-bottom:10px">${catFlat(ct.list || []).map(({c, depth}) => `<label style="display:flex;align-items:center;gap:10px;margin:6px 0 6px ${Math.min(depth, 4) * 16}px"><input type="checkbox" name="ctile" value="${c.id}" style="width:auto;flex:none"${linked.has(c.id) ? " checked" : ""}><span>${esc(c.name)}${c.is_active ? "" : " (OFF)"}</span></label>`).join("") || '<span class="note">No tiles yet. Run the category SQL first.</span>'}</div>
+    <label>Category<select name="cc" required><option value="" disabled>Choose category</option>${[["Mens", "Men"], ["Womens", "Women"], ["Kids", "Kids"]].map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select></label>
+    <div id="ctsel"></div>
+    <label style="display:flex;align-items:center;gap:10px;margin:8px 0"><input type="checkbox" name="fest" style="width:auto;flex:none"><span>Also show this product in Festive Edits</span></label>
     <div data-fh hidden><label>Festive Edits heading (shown inside the Festive Edits tile)<input name="fh" autocomplete="off" placeholder="Example: Christmas Edit" value="${esc(fest ? fest.heading || "" : "")}"></label></div>
-    <label>Category<select name="cc"><option value=""${x.catalog_category ? "" : " selected"}>No category</option>${CAT_NAMES.map(c => `<option value="${c}"${x.catalog_category === c ? " selected" : ""}>${c}</option>`).join("")}</select></label>
-    <label>Item type (the small tile the customer taps)<select name="it"></select></label>
     <label style="display:flex;align-items:center;gap:10px;margin:8px 0"><input type="checkbox" name="combo" style="width:auto;flex:none"${x.is_combo ? " checked" : ""}><span>This is a combo (more than one item)</span></label>
     <label>Items in the combo<input name="ci" value="${esc(x.combo_items || "")}" placeholder="Example: Shirt, Pant, Belt"></label>
     <p class="note" style="margin:0 0 6px">Sizes</p><div id="szs" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px"></div>
@@ -466,11 +477,16 @@ function prodForm(x, sw, stock, ct) {
     $("#szs").querySelector("[data-all]").onclick = () => { if (all) sizesSel.clear(); else SIZE_CHOICES.forEach(s => sizesSel.add(s)); paintSizes(); };
     $("#szs").querySelectorAll("[data-sz]").forEach(b => b.onclick = () => { const s = b.dataset.sz; if (sizesSel.has(s)) sizesSel.delete(s); else sizesSel.add(s); paintSizes(); });
   };
-  /* the item types follow the chosen category */
-  const paintItems = () => {
-    const cur = g("it").value || x.item_type || "", list = ITEM_TYPES[g("cc").value] || ITEM_TYPES.All;
-    g("it").innerHTML = '<option value="">No item type</option>' + list.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join("");
-    g("it").value = list.includes(cur) ? cur : "";
+  /* the tile of the product: Category, then one list for every level, down to the last tile */
+  const paintTiles = () => {
+    let parent = T.find(c => c.main_key === MAIN_OF[g("cc").value]), h = "", i = 0;
+    while (parent) {
+      const kids = kidsOf(parent.id); if (!kids.length) break;
+      h += `<label>${i ? "Then choose" : "Tile"}<select data-lv="${i}"><option value="">Choose</option>${kids.map(k => `<option value="${k.id}"${chain[i] === k.id ? " selected" : ""}>${esc(k.name)}${k.is_active ? "" : " (OFF)"}</option>`).join("")}</select></label>`;
+      parent = kids.find(k => k.id === chain[i]); i++;
+    }
+    $("#ctsel").innerHTML = h;
+    $("#ctsel").querySelectorAll("[data-lv]").forEach(sel => sel.onchange = () => { chain = chain.slice(0, +sel.dataset.lv); if (sel.value) chain.push(sel.value); paintTiles(); });
   };
   /* original price, offer price and % OFF stay in step */
   const calcOff = () => {
@@ -491,11 +507,12 @@ function prodForm(x, sw, stock, ct) {
       $("#onl").textContent = "Show Stock Clearance Offer to customers now (ON). It applies to every clearance product.";
     }
   };
-  const syncFh = () => { f.querySelector("[data-fh]").hidden = ![...f.querySelectorAll('input[name="ctile"]:checked')].some(z => festIds.has(z.value)); };
-  $("#ctp").onchange = syncFh;
-  paintPhotos(); paintSizes(); paintItems(); calcOff(); syncType(); syncFh();
+  const syncFh = () => { f.querySelector("[data-fh]").hidden = !g("fest").checked; };
+  g("cc").value = ccInit; g("fest").checked = festOn;
+  g("fest").onchange = syncFh;
+  paintPhotos(); paintSizes(); paintTiles(); calcOff(); syncType(); syncFh();
   g("ot").onchange = syncType;
-  g("cc").onchange = paintItems;
+  g("cc").onchange = () => { chain = []; paintTiles(); };
   g("mrp").oninput = calcOff;
   g("price").oninput = calcOff;
   g("off").oninput = calcPrice;
@@ -507,22 +524,27 @@ function prodForm(x, sw, stock, ct) {
       const mrpTxt = g("mrp").value.trim(), price = +g("price").value;
       if (isNew && qtyTxt === "") throw new Error("Enter the quantity.");
       if (mrpTxt !== "" && +mrpTxt < price) throw new Error("The original price must not be lower than the offer price.");
+      const ccKey = MAIN_OF[g("cc").value], root = T.find(c => c.main_key === ccKey), leaf = chain[chain.length - 1];
+      if (!root) throw new Error("Choose the category: Men, Women or Kids.");
+      if (!leaf || kidsOf(leaf).length) throw new Error("Choose the last tile, for example Women > Ethnic Wear > Kurtas & Kurtis > Straight Kurtas.");
+      const catIds = [leaf], festTile = fest && kidsOf(fest.id).find(c => c.name.toLowerCase() === root.name.toLowerCase());
+      if (g("fest").checked) { if (!festTile) throw new Error("Festive Edits has no " + root.name + " tile."); catIds.push(festTile.id); }
       const sizes = [...new Set([...SIZE_CHOICES.filter(s => sizesSel.has(s)), ...csvList(g("osz").value)])];
       const uploaded = [];
       try {
         for (const file of [...g("img").files]) uploaded.push(await uploadProductImage(id, file));
         await call(sb.rpc("save_product", {p_id: id, p_data: {
-          name: g("name").value.trim(), description: g("description").value.trim(), price, pv: +g("pv").value,
+          name: g("name").value.trim(), price, pv: +g("pv").value,
           pool_category: g("cat").value ? +g("cat").value : null, hsn_code: g("hsn").value.trim(), gst_percent: g("gst").value === "" ? null : +g("gst").value,
           catalog_category: g("cc").value, is_combo: g("combo").checked, combo_items: g("ci").value.trim(),
           offer_type: type || null, offer_on: type === "clearance" ? g("on").checked : null,
-          category_ids: [...f.querySelectorAll('input[name="ctile"]:checked')].map(z => z.value),
+          category_ids: catIds,
           sizes, colours: csvList(g("cl").value),
           image_paths: photos.concat(uploaded), stock_qty: qtyTxt === "" ? null : +qtyTxt}}));
         /* the original price and the item type are saved straight on the product row */
         const fh = g("fh").value.trim();
-        if (fest && fh && !f.querySelector("[data-fh]").hidden) await call(sb.from("categories").update({heading: fh}).eq("id", fest.id));
-        await call(sb.from("products").update({mrp: mrpTxt === "" ? null : +mrpTxt, item_type: g("it").value || null}).eq("id", id));
+        if (fest && fh && g("fest").checked) await call(sb.from("categories").update({heading: fh}).eq("id", fest.id));
+        await call(sb.from("products").update({mrp: mrpTxt === "" ? null : +mrpTxt}).eq("id", id));
       } catch (ex) { await removeProductFiles(uploaded); throw ex; }
       await removeProductFiles(origPhotos.filter(p => !photos.includes(p)));
       toast("Product saved."); await prodm();
@@ -549,4 +571,4 @@ async function pubedit() {
     e.preventDefault(); const d = Object.fromEntries(new FormData(e.target));
     act($(".btn"), async () => { for (const [k, v] of Object.entries(d)) await call(sb.rpc("set_public_page", {p_key: k, p_value: v.trim()})); Object.assign(cfg, d); toast("Saved."); });
   };
-        }
+                             }
