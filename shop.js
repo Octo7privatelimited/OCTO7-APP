@@ -3,7 +3,7 @@ const SHOP_TABS = ["All", "Mens", "Womens", "Kids"];
 const SHOP_TAB_LABEL = {Mens: "Men", Womens: "Women"};
 /* the small swipeable tiles of every tab; "Combo" shows the products marked as a combo, the others match products.item_type */
 const SHOP_ITEMS = (() => {
-  const w = ["Sarees", "Churidars", "T-Shirts", "Kurtas", "Sports Wear", "Casuals"],
+  const w = ["Sarees", "Churidars", "T-Shirts", "Kurtas", "Sports Wear"],
     m = ["Shirts", "T-Shirts", "Jeans", "Sports Wear", "Casuals"],
     k = ["Girls", "Boys", "Infants", "Teens"];
   return {Womens: [...w, "Combo"], Mens: [...m, "Combo"], Kids: [...k, "Combo"], All: [...new Set([...w, ...m, ...k])].concat("Combo")};
@@ -11,7 +11,7 @@ const SHOP_ITEMS = (() => {
 const SHOP_OFFERS = [["special", "Special Offer"], ["seasonal", "Seasonal Offers"], ["clearance", "Stock Clearance Offer"]];
 const SHOP_OFFER_CATS = ["All", "Womens", "Mens", "Kids"];
 const SHOP_SORTS = [["new", "What's New"], ["low", "Price: Low to High"], ["high", "Price: High to Low"], ["disc", "Discount"]];
-const shopFilterNew = () => ({min: "", max: "", sizes: [], colours: []});
+const shopFilterNew = () => ({disc: 0, min: "", max: "", sizes: [], colours: []});
 let shopTab = "All", shopItem = "", shopOffer = "special", shopOfferCat = "All", shopOpen = null, shopView = "list";
 let shopFilter = shopFilterNew(), shopSort = "new";
 let shopSel = {size: "", colour: "", qty: 1}, shopLines = [], shopOwner = "";
@@ -26,12 +26,12 @@ function shopCss() {
 .pill{flex:0 0 auto;border:1px solid var(--tline,#d5d9de);background:transparent;color:inherit;border-radius:999px;padding:8px 16px;font:inherit;cursor:pointer;white-space:nowrap}
 .pill.on{background:#1b1e23;color:#fff;border-color:#1b1e23}
 .mtabs{display:flex;width:100vw;margin:0 0 6px calc(50% - 50vw)}
-.mfill{flex:0 0 14px;border-bottom:1.5px solid #1b1e23}
-.mtab{flex:1;position:relative;background:none;border:0;border-bottom:1.5px solid #1b1e23;padding:11px 0;font:inherit;font-weight:600;font-size:.85rem;letter-spacing:.1em;text-transform:uppercase;color:inherit;cursor:pointer;white-space:nowrap}
-.mtab.on{border:1.5px solid #1b1e23;border-bottom:0;border-radius:18px 18px 0 0;padding:9.5px 0 12.5px;font-weight:700}
-.mtab.on::before,.mtab.on::after{content:"";position:absolute;bottom:0;width:14px;height:14px;box-sizing:border-box;pointer-events:none}
-.mtab.on::before{right:100%;border-right:1.5px solid #1b1e23;border-bottom:1.5px solid #1b1e23;border-bottom-right-radius:14px}
-.mtab.on::after{left:100%;border-left:1.5px solid #1b1e23;border-bottom:1.5px solid #1b1e23;border-bottom-left-radius:14px}
+.mfill{flex:0 0 12px;border-bottom:1.5px solid #1b1e23}
+.mtabs .mtab{flex:1;position:relative;box-sizing:border-box;background:none;border:0;border-bottom:1.5px solid #1b1e23;border-radius:0;padding:7px 0 !important;margin:0 !important;min-height:0 !important;height:auto !important;line-height:1.2;box-shadow:none;font:inherit;font-weight:600;font-size:.8rem;letter-spacing:.1em;text-transform:uppercase;color:inherit;cursor:pointer;white-space:nowrap}
+.mtabs .mtab.on{border:1.5px solid #1b1e23;border-bottom:0;border-radius:12px 12px 0 0;padding:5.5px 0 8.5px !important;font-weight:700}
+.mtab.on::before,.mtab.on::after{content:"";position:absolute;bottom:0;width:12px;height:12px;box-sizing:border-box;pointer-events:none}
+.mtab.on::before{right:100%;border-right:1.5px solid #1b1e23;border-bottom:1.5px solid #1b1e23;border-bottom-right-radius:12px}
+.mtab.on::after{left:100%;border-left:1.5px solid #1b1e23;border-bottom:1.5px solid #1b1e23;border-bottom-left-radius:12px}
 .tiles{display:flex;gap:14px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .tiles::-webkit-scrollbar{display:none}
 .tile{flex:0 0 auto;width:84px;display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer}
@@ -96,6 +96,7 @@ function shopApply(list) {
   const r = list.filter(x => {
     const p = +x.price;
     if (p < min || p > max) return false;
+    if (f.disc && shopOff(x) < f.disc) return false;
     if (f.sizes.length && !(x.sizes || []).some(s => f.sizes.includes(s))) return false;
     if (f.colours.length && !(x.colours || []).some(c => f.colours.includes(c))) return false;
     return true;
@@ -103,7 +104,7 @@ function shopApply(list) {
   const s = shopSorters[shopSort];
   return s ? r.slice().sort(s) : r;
 }
-const shopFilterCount = () => { const f = shopFilter; return (f.min !== "" || f.max !== "" ? 1 : 0) + (f.sizes.length ? 1 : 0) + (f.colours.length ? 1 : 0); };
+const shopFilterCount = () => { const f = shopFilter; return (f.disc ? 1 : 0) + (f.min !== "" || f.max !== "" ? 1 : 0) + (f.sizes.length ? 1 : 0) + (f.colours.length ? 1 : 0); };
 const shopBar = () => `<div class="fsb"><button id="fbtn" type="button">Filter${shopFilterCount() ? " (" + shopFilterCount() + ")" : ""}</button><button id="sbtn" type="button">Sort</button><button class="cartb" id="goCart" type="button">Cart (${shopLines.reduce((t, l) => t + l.qty, 0)})</button></div>`;
 function shopSheet() {
   const m = document.createElement("div"); m.className = "bsb";
@@ -120,16 +121,18 @@ function shopSortSheet() {
 function shopFilterSheet() {
   const base = shopTab === "Offers" ? shopData.items : shopTabList();
   const sizes = [...new Set(base.flatMap(x => x.sizes || []))], colours = [...new Set(base.flatMap(x => x.colours || []))];
-  const d = {min: shopFilter.min, max: shopFilter.max, sizes: [...shopFilter.sizes], colours: [...shopFilter.colours]};
+  const d = {disc: shopFilter.disc, min: shopFilter.min, max: shopFilter.max, sizes: [...shopFilter.sizes], colours: [...shopFilter.colours]};
   const m = shopSheet(), box = m.firstChild;
   const chip = (k, v) => `<button class="chip${d[k].includes(v) ? " on" : ""}" data-k="${k}" data-v="${esc(v)}" type="button">${esc(v)}</button>`;
   const sync = () => { d.min = $("#fmin", box).value.trim(); d.max = $("#fmax", box).value.trim(); };
   const paint = () => {
     box.innerHTML = `<h2 style="margin:0 0 6px">Filter</h2>
+    <h3 class="sh3">Discount / Offer</h3><div class="chips">${[[0, "Any"], [10, "10% & above"], [25, "25% & above"], [50, "50% & above"], [70, "70% & above"]].map(([v, l]) => `<button class="chip${d.disc === v ? " on" : ""}" data-disc="${v}" type="button">${l}</button>`).join("")}</div>
     <h3 class="sh3">Price range (₹)</h3><div style="display:flex;gap:10px"><input id="fmin" type="number" min="0" inputmode="numeric" placeholder="Min" value="${esc(d.min)}"><input id="fmax" type="number" min="0" inputmode="numeric" placeholder="Max" value="${esc(d.max)}"></div>
     ${sizes.length ? `<h3 class="sh3">Size</h3><div class="chips">${sizes.map(s => chip("sizes", s)).join("")}</div>` : ""}
     ${colours.length ? `<h3 class="sh3">Colour</h3><div class="chips">${colours.map(c => chip("colours", c)).join("")}</div>` : ""}
     <div style="display:flex;gap:10px;margin-top:18px"><button class="btn ghost" id="fclr" type="button">Clear</button><button class="btn" id="fdone" type="button">Apply</button></div>`;
+    box.querySelectorAll("[data-disc]").forEach(b => b.onclick = () => { sync(); d.disc = +b.dataset.disc; paint(); });
     box.querySelectorAll("[data-k]").forEach(b => b.onclick = () => {
       sync(); const a = d[b.dataset.k], v = b.dataset.v, i = a.indexOf(v);
       if (i < 0) a.push(v); else a.splice(i, 1);
