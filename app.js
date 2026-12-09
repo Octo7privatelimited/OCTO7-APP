@@ -22,30 +22,14 @@ const PAGES = {
 const ID_KEY = "octo7_active_member_id";
 const PAGE_KEY = "octo7_last_page";
 
-/* one single source for the active ID: the shared variable "me" (core.js) */
-activeMe = function () { return (typeof me !== "undefined" && me) ? me : {}; };
-
+/* the page to open at start: the link hash first, then the last page of this session.
+   go() in portal.js saves the page and the hash. */
 function getSavedPage() {
   const h = String(location.hash || "").replace(/^#/, "").trim();
   if (h && PAGES[h]) return h;
   const s = String(sessionStorage.getItem(PAGE_KEY) || "").trim();
   if (s && PAGES[s]) return s;
   return null;
-}
-
-function savePage(p) {
-  if (!p || !PAGES[p]) return;
-  sessionStorage.setItem(PAGE_KEY, p);
-  if (location.hash !== `#${p}`) history.replaceState(null, "", `#${p}`);
-}
-
-if (typeof window.go === "function" && !window.__octo7Go) {
-  const _go = window.go;
-  window.go = function (p, push = true) {
-    if (PAGES[p]) savePage(p);
-    return _go.call(this, p, push);
-  };
-  window.__octo7Go = true;
 }
 
 /* ---------- ID names: Main ID / Left Child ID / Right Child ID / Staff ID ---------- */
@@ -135,27 +119,6 @@ async function openSwitchIdModal() {
   });
 }
 window.openSwitchIdModal = openSwitchIdModal;
-
-/* the Member Portal header shows the User ID under the name (the sub pages show only their title) */
-function idPill() {
-  if (!me || !me.user_id || !app) return;
-  /* Member Portal header: only the member's name and, below it, the User ID */
-  const oldSub = app.querySelector(".pt-sub:not(#ptid)");
-  if (oldSub) oldSub.remove();
-  const nm = app.querySelector(".pt-name-wrap h1.nm");
-  if (nm) {
-    let idEl = $("#ptid");
-    if (!idEl) {
-      idEl = document.createElement("span");
-      idEl.id = "ptid";
-      idEl.className = "pt-sub";
-      idEl.style.cssText = "margin-top:3px;margin-bottom:0;font-weight:600;letter-spacing:.02em";
-      nm.after(idEl);
-    }
-    if (idEl.textContent !== me.user_id) idEl.textContent = me.user_id;
-  }
-}
-new MutationObserver(idPill).observe(app, {childList: true, subtree: true});
 
 async function boot(session) {
   if (!session) { if (typeof welcomeView === "function") welcomeView(); return; }
