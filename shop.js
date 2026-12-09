@@ -1,5 +1,5 @@
 /* OCTO7 | shop.js - products, product page, cart and orders */
-const SHOP_TABS = ["All", "Mens", "Womens", "Kids", "Offers"];
+const SHOP_TABS = ["All", "Mens", "Womens", "Kids"];
 const SHOP_TAB_LABEL = {Mens: "Men", Womens: "Women"};
 /* the small swipeable tiles of every tab; "Combo" shows the products marked as a combo, the others match products.item_type */
 const SHOP_ITEMS = (() => {
@@ -26,13 +26,15 @@ function shopCss() {
 .pills::-webkit-scrollbar{display:none}
 .pill{flex:0 0 auto;border:1px solid var(--tline,#d5d9de);background:transparent;color:inherit;border-radius:999px;padding:8px 16px;font:inherit;cursor:pointer;white-space:nowrap}
 .pill.on{background:#1b1e23;color:#fff;border-color:#1b1e23}
-.tiles{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 12px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.mtabs{display:flex;border-bottom:1.5px solid #1b1e23;margin:0 0 12px}
+.mtab{flex:1;background:none;border:0;padding:12px 2px;font:inherit;font-weight:600;font-size:.9rem;letter-spacing:.12em;text-transform:uppercase;color:inherit;cursor:pointer;opacity:.85}
+.mtab.on{border:1.5px solid #1b1e23;border-bottom:0;border-radius:16px 16px 0 0;margin-bottom:-1.5px;background:var(--bg,#fff);opacity:1}
+.tiles{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 12px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .tiles::-webkit-scrollbar{display:none}
-.tile{flex:0 0 auto;width:72px;display:flex;flex-direction:column;align-items:center;gap:5px;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer}
-.tile .pimg{width:64px;height:64px;aspect-ratio:auto;border-radius:16px;object-fit:cover}
-.tile.on .pimg{outline:2px solid #1b1e23;outline-offset:2px}
-.tile .tn{font-size:.78rem;max-width:72px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tile.on .tn{font-weight:700}
+.tile{flex:0 0 auto;width:76px;display:flex;flex-direction:column;align-items:center;gap:5px;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer}
+.tile .pimg{width:72px;height:72px;aspect-ratio:auto;border-radius:16px;object-fit:cover}
+.tile .tn{font-size:.8rem;max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile.on .tn{color:var(--brand,#c2185b);font-weight:700}
 .fsb{display:flex;gap:10px;margin:2px 0 12px}
 .fsb button{flex:1;border:1px solid var(--tline,#d5d9de);background:transparent;color:inherit;border-radius:10px;padding:10px;font:inherit;cursor:pointer}
 .cnt{font-size:.85rem;opacity:.7;margin:0 0 8px}
@@ -164,8 +166,8 @@ function shopRender() {
     shopOpen = null;
   }
   const n = shopLines.reduce((s, l) => s + l.qty, 0);
-  $("#v").innerHTML = `<div class="shh"><h2 style="margin:0">Products</h2><button class="pill" id="goCart" type="button">Cart (${n})</button></div>
-  <div class="pills" id="tabs">${SHOP_TABS.map(t => `<button class="pill${t === shopTab ? " on" : ""}" data-tab="${t}" type="button">${SHOP_TAB_LABEL[t] || t}</button>`).join("")}</div>
+  $("#v").innerHTML = `<div class="shh"><h2 style="margin:0">Products</h2><button class="link" id="goCart" type="button">Cart (${n})</button></div>
+  <div class="mtabs" id="tabs">${SHOP_TABS.map(t => `<button class="mtab${t === shopTab ? " on" : ""}" data-tab="${t}" type="button">${SHOP_TAB_LABEL[t] || t}</button>`).join("")}</div>
   <div id="tileBox"></div>
   <div id="shopBody"></div>`;
   $("#goCart").onclick = () => { shopView = "cart"; shopRender(); window.scrollTo(0, 0); };
