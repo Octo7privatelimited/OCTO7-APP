@@ -3,11 +3,11 @@ const NAV = [["portal", "Home"], ["shop", "Shop"], ["wallet", "Wallet"], ["profi
 /* staff see no member menu: only their tiles and Logout */
 const NAV_STAFF = [["fa", "Home"], ["logout", "Logout"]];
 const MENU = [["grid", "Home", "portal"], ["shield", "Founder Administration", "fa", 1], ["grid", "Dashboard", "dash"], ["user", "My Profile", "profile"],
-  ["share", "Genealogy", "tree"], ["userplus", "New Member Registration", "newreg"], ["package", "Products & Catalog", "shop"], ["cart", "My Purchases / Orders", "orders"],
+  ["share", "Genealogy", "tree"], ["userplus", "New Member Registration", "newreg"], ["package", "Products", "shop"], ["cart", "My Purchases / Orders", "orders"],
   ["wallet", "Wallet & Withdrawals", "wallet"], ["bank", "Bank Details & KYC", "bank"], ["ticket", "My Coupons & Pins", "coupons"], ["users", "Team Members", "team"],
   ["repeat", "Switch ID", "switchid"],
   ["headset", "Help Line & Support", "help"], ["bell", "Notifications", "notes"], ["key", "Change Password", "password"], ["logout", "Logout", "logout"]];
-const HIDE = ["Home", "My Profile", "Products & Catalog", "Wallet & Withdrawals"];
+const HIDE = ["Home", "My Profile", "Products", "Wallet & Withdrawals"];
 
 function activeMe() {
   if (typeof window !== "undefined" && window.me) return window.me;
@@ -114,7 +114,7 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitBarTitl
 /* ---------- home: three sliding tiles and the rank text under them ---------- */
 const HOME_TILES = [
   ["ranks", "Ranks & Rewards", "Your rank path and rewards", "light", "trend"],
-  ["shop", "Products & Catalog", "Dresses and collections", "light", "package"],
+  ["shop", "Products", "Dresses and collections", "light", "package"],
   ["announce", "Announcements", "News from the company", "light", "megaphone"]];
 /* the tile row is a loop: a copy of the last tile stands in front of the first and copies of the first two tiles stand behind the last,
    so the tiles can keep moving in one direction without ever running back */
@@ -598,4 +598,4 @@ async function home() {
     <div class="row"><span>Direct associates</span><b>${dc.data ?? 0}</b></div>
     <div class="row"><span>Rank</span><b>${esc(RANKS[w.data?.rank_level || 0])}</b></div></section>
   <section class="card"><h2>Notifications</h2>${(n.data || []).map(x => `<div class="row"><div><b>${esc(x.title)}</b><br><span class="note">${esc(x.body)}</span></div><span class="note">${day(x.created_at)}</span></div>`).join("") || '<p class="mut">Nothing new. Updates about orders, pins and payouts appear here.</p>'}</section>`;
-                            }
+                   }
