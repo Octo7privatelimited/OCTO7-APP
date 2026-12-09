@@ -5,15 +5,15 @@ const SHOP_TAB_LABEL = {Mens: "Men", Womens: "Women"};
 const SHOP_ITEMS = (() => {
   const w = ["Sarees", "Churidars", "T-Shirts", "Kurtas", "Sports Wear", "Casuals"],
     m = ["Shirts", "T-Shirts", "Jeans", "Sports Wear", "Casuals"],
-    k = ["Girls", "Boys", "Infants", "Teens", "Sports Wear", "Casuals"];
+    k = ["Girls", "Boys", "Infants", "Teens"];
   return {Womens: [...w, "Combo"], Mens: [...m, "Combo"], Kids: [...k, "Combo"], All: [...new Set([...w, ...m, ...k])].concat("Combo")};
 })();
 const SHOP_OFFERS = [["special", "Special Offer"], ["seasonal", "Seasonal Offers"], ["clearance", "Stock Clearance Offer"]];
 const SHOP_OFFER_CATS = ["All", "Womens", "Mens", "Kids"];
-const SHOP_SORTS = [["", "Recommended"], ["new", "Newest First"], ["low", "Price: Low to High"], ["high", "Price: High to Low"], ["disc", "Discount: High to Low"]];
-const shopFilterNew = () => ({disc: 0, min: "", max: "", sizes: [], colours: []});
+const SHOP_SORTS = [["new", "What's New"], ["low", "Price: Low to High"], ["high", "Price: High to Low"], ["disc", "Discount"]];
+const shopFilterNew = () => ({min: "", max: "", sizes: [], colours: []});
 let shopTab = "All", shopItem = "", shopOffer = "special", shopOfferCat = "All", shopOpen = null, shopView = "list";
-let shopFilter = shopFilterNew(), shopSort = "";
+let shopFilter = shopFilterNew(), shopSort = "new";
 let shopSel = {size: "", colour: "", qty: 1}, shopLines = [], shopOwner = "";
 let shopData = {items: [], orders: [], sw: [], clearanceOn: false};
 
@@ -21,24 +21,27 @@ function shopCss() {
   if ($("#shopCss")) return;
   const st = document.createElement("style"); st.id = "shopCss";
   st.textContent = `
-.shh{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-bottom:4px}
 .pills{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 12px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .pills::-webkit-scrollbar{display:none}
 .pill{flex:0 0 auto;border:1px solid var(--tline,#d5d9de);background:transparent;color:inherit;border-radius:999px;padding:8px 16px;font:inherit;cursor:pointer;white-space:nowrap}
 .pill.on{background:#1b1e23;color:#fff;border-color:#1b1e23}
-.mtabs{display:flex;margin:0 0 12px}
-.mtab{flex:1;background:none;border:0;border-bottom:1.5px solid #1b1e23;padding:12px 2px;font:inherit;font-weight:600;font-size:.9rem;letter-spacing:.12em;text-transform:uppercase;color:inherit;cursor:pointer}
-.mtab.on{border:1.5px solid #1b1e23;border-bottom:0;border-radius:18px 18px 0 0;padding-bottom:13.5px;font-weight:700}
-.tiles{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 12px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.mtabs{display:flex;width:100vw;margin:0 0 6px calc(50% - 50vw)}
+.mfill{flex:0 0 14px;border-bottom:1.5px solid #1b1e23}
+.mtab{flex:1;position:relative;background:none;border:0;border-bottom:1.5px solid #1b1e23;padding:11px 0;font:inherit;font-weight:600;font-size:.85rem;letter-spacing:.1em;text-transform:uppercase;color:inherit;cursor:pointer;white-space:nowrap}
+.mtab.on{border:1.5px solid #1b1e23;border-bottom:0;border-radius:18px 18px 0 0;padding:9.5px 0 12.5px;font-weight:700}
+.mtab.on::before,.mtab.on::after{content:"";position:absolute;bottom:0;width:14px;height:14px;box-sizing:border-box;pointer-events:none}
+.mtab.on::before{right:100%;border-right:1.5px solid #1b1e23;border-bottom:1.5px solid #1b1e23;border-bottom-right-radius:14px}
+.mtab.on::after{left:100%;border-left:1.5px solid #1b1e23;border-bottom:1.5px solid #1b1e23;border-bottom-left-radius:14px}
+.tiles{display:flex;gap:14px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .tiles::-webkit-scrollbar{display:none}
 .tile{flex:0 0 auto;width:84px;display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer}
-.tile .pimg{width:84px;height:92px;aspect-ratio:auto;border-radius:14px;object-fit:cover;background:transparent}
+.tile .pimg{width:84px;height:92px;aspect-ratio:auto;border-radius:14px;object-fit:cover;background:linear-gradient(180deg,#f6eefe,#fff)}
 .tile .tph{background:linear-gradient(180deg,#f6eefe,#fff)}
 .tile .tn{font-size:.8rem;max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tile.on .tn{color:var(--brand,#c2185b);font-weight:700}
-.fsb{display:flex;gap:10px;margin:2px 0 12px}
-.fsb button{flex:1;border:1px solid var(--tline,#d5d9de);background:transparent;color:inherit;border-radius:10px;padding:10px;font:inherit;cursor:pointer}
-.cnt{font-size:.85rem;opacity:.7;margin:0 0 8px}
+.fsb{display:flex;gap:8px;align-items:center;margin:0 0 8px}
+.fsb button{flex:0 0 auto;border:1px solid var(--tline,#d5d9de);background:transparent;color:inherit;border-radius:8px;padding:4px 12px;font:inherit;font-size:.8rem;cursor:pointer}
+.fsb .cartb{margin-left:auto}
 .pg{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .pc{display:flex;flex-direction:column;gap:4px;text-align:left;background:var(--tcard,#fff);border:1px solid var(--tline,#e2e5e9);border-radius:14px;padding:8px;font:inherit;color:inherit;cursor:pointer;min-width:0}
 .pc .pn{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -93,7 +96,6 @@ function shopApply(list) {
   const r = list.filter(x => {
     const p = +x.price;
     if (p < min || p > max) return false;
-    if (f.disc && shopOff(x) < f.disc) return false;
     if (f.sizes.length && !(x.sizes || []).some(s => f.sizes.includes(s))) return false;
     if (f.colours.length && !(x.colours || []).some(c => f.colours.includes(c))) return false;
     return true;
@@ -101,8 +103,8 @@ function shopApply(list) {
   const s = shopSorters[shopSort];
   return s ? r.slice().sort(s) : r;
 }
-const shopFilterCount = () => { const f = shopFilter; return (f.disc ? 1 : 0) + (f.min !== "" || f.max !== "" ? 1 : 0) + (f.sizes.length ? 1 : 0) + (f.colours.length ? 1 : 0); };
-const shopBar = () => `<div class="fsb"><button id="fbtn" type="button">Filter${shopFilterCount() ? " (" + shopFilterCount() + ")" : ""}</button><button id="sbtn" type="button">Sort${shopSort ? ": " + esc(SHOP_SORTS.find(s => s[0] === shopSort)[1]) : ""}</button></div>`;
+const shopFilterCount = () => { const f = shopFilter; return (f.min !== "" || f.max !== "" ? 1 : 0) + (f.sizes.length ? 1 : 0) + (f.colours.length ? 1 : 0); };
+const shopBar = () => `<div class="fsb"><button id="fbtn" type="button">Filter${shopFilterCount() ? " (" + shopFilterCount() + ")" : ""}</button><button id="sbtn" type="button">Sort</button><button class="cartb" id="goCart" type="button">Cart (${shopLines.reduce((t, l) => t + l.qty, 0)})</button></div>`;
 function shopSheet() {
   const m = document.createElement("div"); m.className = "bsb";
   m.innerHTML = '<div class="bs"></div>';
@@ -118,18 +120,16 @@ function shopSortSheet() {
 function shopFilterSheet() {
   const base = shopTab === "Offers" ? shopData.items : shopTabList();
   const sizes = [...new Set(base.flatMap(x => x.sizes || []))], colours = [...new Set(base.flatMap(x => x.colours || []))];
-  const d = {disc: shopFilter.disc, min: shopFilter.min, max: shopFilter.max, sizes: [...shopFilter.sizes], colours: [...shopFilter.colours]};
+  const d = {min: shopFilter.min, max: shopFilter.max, sizes: [...shopFilter.sizes], colours: [...shopFilter.colours]};
   const m = shopSheet(), box = m.firstChild;
   const chip = (k, v) => `<button class="chip${d[k].includes(v) ? " on" : ""}" data-k="${k}" data-v="${esc(v)}" type="button">${esc(v)}</button>`;
   const sync = () => { d.min = $("#fmin", box).value.trim(); d.max = $("#fmax", box).value.trim(); };
   const paint = () => {
     box.innerHTML = `<h2 style="margin:0 0 6px">Filter</h2>
-    <h3 class="sh3">Discount / Offer</h3><div class="chips">${[[0, "Any"], [10, "10% & above"], [25, "25% & above"], [50, "50% & above"], [70, "70% & above"]].map(([v, l]) => `<button class="chip${d.disc === v ? " on" : ""}" data-disc="${v}" type="button">${l}</button>`).join("")}</div>
     <h3 class="sh3">Price range (₹)</h3><div style="display:flex;gap:10px"><input id="fmin" type="number" min="0" inputmode="numeric" placeholder="Min" value="${esc(d.min)}"><input id="fmax" type="number" min="0" inputmode="numeric" placeholder="Max" value="${esc(d.max)}"></div>
     ${sizes.length ? `<h3 class="sh3">Size</h3><div class="chips">${sizes.map(s => chip("sizes", s)).join("")}</div>` : ""}
     ${colours.length ? `<h3 class="sh3">Colour</h3><div class="chips">${colours.map(c => chip("colours", c)).join("")}</div>` : ""}
     <div style="display:flex;gap:10px;margin-top:18px"><button class="btn ghost" id="fclr" type="button">Clear</button><button class="btn" id="fdone" type="button">Apply</button></div>`;
-    box.querySelectorAll("[data-disc]").forEach(b => b.onclick = () => { sync(); d.disc = +b.dataset.disc; paint(); });
     box.querySelectorAll("[data-k]").forEach(b => b.onclick = () => {
       sync(); const a = d[b.dataset.k], v = b.dataset.v, i = a.indexOf(v);
       if (i < 0) a.push(v); else a.splice(i, 1);
@@ -166,18 +166,32 @@ function shopRender() {
     if (x) return shopDetailView(x);
     shopOpen = null;
   }
-  const n = shopLines.reduce((s, l) => s + l.qty, 0);
-  $("#v").innerHTML = `<div class="shh"><button class="link" id="goCart" type="button">Cart (${n})</button></div>
-  <div class="mtabs" id="tabs">${SHOP_TABS.map(t => `<button class="mtab${t === shopTab ? " on" : ""}" data-tab="${t}" type="button">${SHOP_TAB_LABEL[t] || t}</button>`).join("")}</div>
+  $("#v").innerHTML = `<div class="mtabs" id="tabs"><span class="mfill"></span>${SHOP_TABS.map(t => `<button class="mtab${t === shopTab ? " on" : ""}" data-tab="${t}" type="button">${SHOP_TAB_LABEL[t] || t}</button>`).join("")}<span class="mfill"></span></div>
   <div id="tileBox"></div>
   <div id="shopBody"></div>`;
-  $("#goCart").onclick = () => { shopView = "cart"; shopRender(); window.scrollTo(0, 0); };
   $("#tabs").querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { shopTab = b.dataset.tab; shopItem = ""; shopFilter = shopFilterNew(); shopPaint(); });
   shopPaint();
 }
 /* the products of the chosen main tab; a product of category All is listed under Womens, Mens and Kids too */
 const shopTabList = () => shopTab === "All" ? shopData.items : shopData.items.filter(x => x.catalog_category === shopTab || x.catalog_category === "All");
 const shopMatchItem = (x, n) => n === "Combo" ? !!x.is_combo : x.item_type === n;
+/* a simple picture for every tile; the admin's own picture (Tile pictures) comes first */
+const SHOP_ART = {
+  "T-Shirts": '<path d="M28 20L40 14Q50 22 60 14L72 20L86 38L75 46L68 39V92H32V39L25 46L14 38Z" fill="#f2a65a"/><path d="M40 14Q50 22 60 14" fill="none" stroke="#d98833" stroke-width="3"/>',
+  "Shirts": '<path d="M28 20L40 14Q50 22 60 14L72 20L86 38L75 46L68 39V92H32V39L25 46L14 38Z" fill="#6fa8dc"/><path d="M40 14L50 30L60 14Q50 22 40 14Z" fill="#fff"/><path d="M50 30V92" stroke="#3d78b3" stroke-width="2"/><circle cx="50" cy="48" r="2" fill="#fff"/><circle cx="50" cy="64" r="2" fill="#fff"/><circle cx="50" cy="80" r="2" fill="#fff"/>',
+  "Jeans": '<path d="M30 12H70L77 100H55L50 46L45 100H23Z" fill="#4a76b8"/><path d="M30 20H70" stroke="#2f5a94" stroke-width="3"/><path d="M50 22V46" stroke="#2f5a94" stroke-width="2"/>',
+  "Kurtas": '<path d="M34 12Q50 24 66 12L80 28L72 38L69 32L73 100H27L31 32L28 38L20 28Z" fill="#e0b030"/><path d="M50 20V50" stroke="#b88a10" stroke-width="3"/><path d="M31 64H69" stroke="#b88a10" stroke-width="2" stroke-dasharray="3 3"/>',
+  "Sarees": '<path d="M40 12Q50 8 60 12L63 40L80 102H20L37 40Z" fill="#c2185b"/><path d="M38 16L64 56L72 102" fill="none" stroke="#f5c542" stroke-width="6" stroke-linecap="round"/><path d="M24 98H78" stroke="#f5c542" stroke-width="3"/>',
+  "Churidars": '<path d="M30 10Q50 20 70 10L82 26L72 34L69 58H31L28 34L18 26Z" fill="#8e5bd0"/><path d="M33 58H48L46 100H37Z M52 58H67L63 100H54Z" fill="#b48ee6"/><path d="M36 84Q42 88 47 84M55 84Q60 88 64 84" stroke="#8e5bd0" stroke-width="2" fill="none"/>',
+  "Sports Wear": '<path d="M28 20L40 14L50 24L60 14L72 20L86 38L75 46L68 39V92H32V39L25 46L14 38Z" fill="#2fb170"/><path d="M32 40V92M68 40V92" stroke="#fff" stroke-width="4"/><path d="M40 14L50 24L60 14" fill="none" stroke="#fff" stroke-width="3"/>',
+  "Casuals": '<path d="M28 24L40 16Q50 28 60 16L72 24L88 52L78 58L70 48V94H30V48L22 58L12 52Z" fill="#b0825a"/><path d="M40 16Q50 6 60 16Q50 30 40 16Z" fill="#8a6240"/><path d="M38 70H62V84H38Z" fill="none" stroke="#8a6240" stroke-width="3"/>',
+  "Combo": '<g transform="translate(-6 8) scale(.62)"><path d="M28 20L40 14Q50 22 60 14L72 20L86 38L75 46L68 39V92H32V39L25 46L14 38Z" fill="#f2a65a"/></g><g transform="translate(40 14) scale(.62)"><path d="M30 12H70L77 100H55L50 46L45 100H23Z" fill="#4a76b8"/></g><path d="M50 8V22M43 15H57" stroke="#c2185b" stroke-width="4" stroke-linecap="round"/>',
+  "Girls": '<path d="M38 12H62L60 36L82 100H18L40 36Z" fill="#f06292"/><path d="M38 12Q50 24 62 12" fill="none" stroke="#c2185b" stroke-width="3"/><path d="M34 64H66" stroke="#fff" stroke-width="2" stroke-dasharray="3 3"/>',
+  "Boys": '<path d="M30 12L40 8Q50 16 60 8L70 12L80 28L71 34L68 28V54H32V28L29 34L20 28Z" fill="#42a5f5"/><path d="M32 54H68L72 94H54L50 70L46 94H28Z" fill="#1e5aa8"/>',
+  "Infants": '<path d="M32 20Q50 30 68 20L82 32L72 42L68 38V74Q68 92 50 92Q32 92 32 74V38L28 42L18 32Z" fill="#ffd54f"/><circle cx="42" cy="82" r="2" fill="#f9a825"/><circle cx="50" cy="84" r="2" fill="#f9a825"/><circle cx="58" cy="82" r="2" fill="#f9a825"/>',
+  "Teens": '<path d="M30 14Q50 22 70 14L88 30L80 70H70V94H30V70H20L12 30Z" fill="#5c6bc0"/><path d="M50 20V94" stroke="#fff" stroke-width="2"/><path d="M12 30L20 70M88 30L80 70" stroke="#e8eaf6" stroke-width="5"/>'
+};
+const shopArtUrl = n => SHOP_ART[n] ? "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 110">${SHOP_ART[n]}</svg>`) : "";
 const shopTileKey = (cat, name) => `tiles/${cat}_${String(name).replace(/[^A-Za-z0-9]/g, "")}.webp`;
 function shopTileNext(img) {
   const a = JSON.parse(img.dataset.srcs || "[]"), i = +(img.dataset.i || 0) + 1;
@@ -187,11 +201,9 @@ function shopTileNext(img) {
 function shopTilesHtml() {
   const names = SHOP_ITEMS[shopTab];
   if (!names) return "";
-  const list = shopTabList();
   return `<div class="tiles">${names.map(n => {
-    const p = list.find(x => shopMatchItem(x, n) && shopPhotos(x).length);
     const cats = shopTab === "All" ? ["Womens", "Mens", "Kids"] : [shopTab];
-    const srcs = cats.map(c => shopImgUrl(shopTileKey(c, n))).concat(p ? [shopImgUrl(shopPhotos(p)[0])] : []).filter(Boolean);
+    const srcs = cats.map(c => shopImgUrl(shopTileKey(c, n))).concat(shopArtUrl(n) ? [shopArtUrl(n)] : []).filter(Boolean);
     const pic = srcs.length ? `<img class="pimg" data-srcs="${esc(JSON.stringify(srcs))}" src="${esc(srcs[0])}" alt="" loading="lazy" onerror="shopTileNext(this)">` : '<span class="pimg tph"></span>';
     return `<button class="tile${n === shopItem ? " on" : ""}" data-item="${esc(n)}" type="button">${pic}<span class="tn">${esc(n)}</span></button>`;
   }).join("")}</div>`;
@@ -200,9 +212,8 @@ function shopBodyHtml() {
   const I = shopData.items;
   if (shopTab !== "Offers") {
     /* each product is listed once; a tile only narrows the same list to that item */
-    if (!I.length) return '<p class="mut">No products are listed yet. Please check back soon.</p>';
     const list = shopApply(shopTabList().filter(x => !shopItem || shopMatchItem(x, shopItem)));
-    return shopBar() + `<p class="cnt">${list.length} item${list.length === 1 ? "" : "s"}</p>` + shopGrid(list);
+    return shopBar() + (I.length ? shopGrid(list) : '<p class="mut">No products are listed yet. Please check back soon.</p>');
   }
   /* Offers: Special Offer is the default, Seasonal Offers shows only the headings the admin has turned ON, Stock Clearance only when it is ON;
      the customer can narrow every offer list to Womens, Mens or Kids */
@@ -250,6 +261,7 @@ function shopPaintBody() {
   body.querySelectorAll("[data-ocat]").forEach(b => b.onclick = () => { shopOfferCat = b.dataset.ocat; shopPaintBody(); });
   const fb = $("#fbtn", body); if (fb) fb.onclick = shopFilterSheet;
   const so = $("#sbtn", body); if (so) so.onclick = shopSortSheet;
+  const gc = $("#goCart", body); if (gc) gc.onclick = () => { shopView = "cart"; shopRender(); window.scrollTo(0, 0); };
 }
 
 /* the page of one product: photos, size, colour and quantity are chosen here, then Add to cart or Buy now */
