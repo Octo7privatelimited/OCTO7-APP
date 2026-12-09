@@ -1,6 +1,6 @@
 /* OCTO7 | shop.js - products, product page, cart and orders */
-const SHOP_TABS = ["All", "Mens", "Womens", "Kids", "Festive"];
-const SHOP_TAB_LABEL = {Mens: "Men", Womens: "Women", Festive: "Festive Edits"};
+const SHOP_TABS = ["All", "Mens", "Womens", "Kids", "Festive", "Clearance"];
+const SHOP_TAB_LABEL = {Mens: "Men", Womens: "Women", Festive: "Festive Edits", Clearance: "Stock Clearance"};
 const SHOP_MAIN = {Mens: "men", Womens: "women", Kids: "kids", Festive: "festive"};
 const SHOP_OFFERS = [["special", "Special Offer"], ["seasonal", "Seasonal Offers"], ["clearance", "Stock Clearance Offer"]];
 const SHOP_OFFER_CATS = ["All", "Womens", "Mens", "Kids"];
@@ -180,13 +180,14 @@ function shopRender() {
 /* tabs: All always; Men, Women, Kids and Festive Edits only while the admin has them ON */
 const shopRow = k => shopData.cats.find(c => c.main_key === k);
 const shopKids = id => shopData.cats.filter(c => c.parent_id === id && c.is_active).sort((a, b) => a.sort - b.sort);
-const shopTabs = () => SHOP_TABS.filter(t => t === "All" || (shopRow(SHOP_MAIN[t]) && shopRow(SHOP_MAIN[t]).is_active));
+const shopTabs = () => SHOP_TABS.filter(t => t === "All" || (t === "Clearance" ? shopData.clearanceOn : shopRow(SHOP_MAIN[t]) && shopRow(SHOP_MAIN[t]).is_active));
 const shopNode = () => shopPath.length ? shopData.cats.find(c => c.id === shopPath[shopPath.length - 1]) : shopRow(SHOP_MAIN[shopTab]);
 /* All shows every product. Any other tab or tile shows the products of its own tile and of every tile inside it (each product once),
    and below the tiles inside it, so the customer can go deeper step by step */
 const shopSub = id => [id, ...shopKids(id).flatMap(k => shopSub(k.id))];
 const shopTabList = () => {
   if (shopTab === "All") return shopData.items;
+  if (shopTab === "Clearance") return shopData.items.filter(x => x.offer_type === "clearance");
   const n = shopNode();
   if (!n) return [];
   const ids = new Set(shopSub(n.id)), pids = new Set(shopData.links.filter(l => ids.has(l.category_id)).map(l => l.product_id));
