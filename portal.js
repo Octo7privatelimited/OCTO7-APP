@@ -98,8 +98,8 @@ body[data-theme="light"] #v img{background:#e9ecef;border-radius:12px;padding:6p
 #ptBox .pt-sub{text-align:left}
 #ptBox.settled .wl{display:none}
 /* Menu button: compact pill, white inside, light golden border, golden hamburger, black letters */
-#ptBox #mn.menu{position:static;flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;width:auto;min-width:0;height:auto;margin:0;padding:10px 18px;border-radius:999px;background:#ffffff;border:1.5px solid #E3CD8B;box-shadow:none;color:#000000;font-size:1rem;font-weight:700;line-height:1.2;white-space:nowrap}
-#ptBox #mn.menu .mi{color:#C9A227;font-size:1.1rem;line-height:1}
+#ptBox #mn.menu{position:static;flex:0 0 auto;display:inline-flex !important;align-items:center;justify-content:center;gap:6px;box-sizing:border-box !important;width:auto !important;min-width:0 !important;height:48px !important;min-height:0 !important;margin:0 -4px 0 0 !important;padding:0 14px !important;border-radius:999px !important;background:#ffffff;border:1.5px solid #E3CD8B !important;box-shadow:none;color:#000000;font-size:.95rem !important;font-weight:700;line-height:1 !important;white-space:nowrap}
+#ptBox #mn.menu .mi{color:#C9A227;font-size:1.05rem !important;line-height:1}
 .pt-greet{display:block;margin-top:8px;font-size:.8rem;font-weight:400;color:#D9BE82;text-align:left}
 .hs{margin:0 20px 16px;padding:16px 18px;border:1.5px solid #D4AF37;border-radius:18px;background:none;color:#fff;box-sizing:border-box}
 .hs h2{margin:0 0 8px;font-size:1.05rem;color:#D9BE82}
