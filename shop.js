@@ -21,19 +21,20 @@ function shopCss() {
   if ($("#shopCss")) return;
   const st = document.createElement("style"); st.id = "shopCss";
   st.textContent = `
-.shh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.shh{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-bottom:4px}
 .pills{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 12px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .pills::-webkit-scrollbar{display:none}
 .pill{flex:0 0 auto;border:1px solid var(--tline,#d5d9de);background:transparent;color:inherit;border-radius:999px;padding:8px 16px;font:inherit;cursor:pointer;white-space:nowrap}
 .pill.on{background:#1b1e23;color:#fff;border-color:#1b1e23}
-.mtabs{display:flex;border-bottom:1.5px solid #1b1e23;margin:0 0 12px}
-.mtab{flex:1;background:none;border:0;padding:12px 2px;font:inherit;font-weight:600;font-size:.9rem;letter-spacing:.12em;text-transform:uppercase;color:inherit;cursor:pointer;opacity:.85}
-.mtab.on{border:1.5px solid #1b1e23;border-bottom:0;border-radius:16px 16px 0 0;margin-bottom:-1.5px;background:var(--bg,#fff);opacity:1}
+.mtabs{display:flex;margin:0 0 12px}
+.mtab{flex:1;background:none;border:0;border-bottom:1.5px solid #1b1e23;padding:12px 2px;font:inherit;font-weight:600;font-size:.9rem;letter-spacing:.12em;text-transform:uppercase;color:inherit;cursor:pointer}
+.mtab.on{border:1.5px solid #1b1e23;border-bottom:0;border-radius:18px 18px 0 0;padding-bottom:13.5px;font-weight:700}
 .tiles{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 12px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .tiles::-webkit-scrollbar{display:none}
-.tile{flex:0 0 auto;width:76px;display:flex;flex-direction:column;align-items:center;gap:5px;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer}
-.tile .pimg{width:72px;height:72px;aspect-ratio:auto;border-radius:16px;object-fit:cover}
-.tile .tn{font-size:.8rem;max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile{flex:0 0 auto;width:84px;display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer}
+.tile .pimg{width:84px;height:92px;aspect-ratio:auto;border-radius:14px;object-fit:cover;background:transparent}
+.tile .tph{background:linear-gradient(180deg,#f6eefe,#fff)}
+.tile .tn{font-size:.8rem;max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tile.on .tn{color:var(--brand,#c2185b);font-weight:700}
 .fsb{display:flex;gap:10px;margin:2px 0 12px}
 .fsb button{flex:1;border:1px solid var(--tline,#d5d9de);background:transparent;color:inherit;border-radius:10px;padding:10px;font:inherit;cursor:pointer}
@@ -166,7 +167,7 @@ function shopRender() {
     shopOpen = null;
   }
   const n = shopLines.reduce((s, l) => s + l.qty, 0);
-  $("#v").innerHTML = `<div class="shh"><h2 style="margin:0">Products</h2><button class="link" id="goCart" type="button">Cart (${n})</button></div>
+  $("#v").innerHTML = `<div class="shh"><button class="link" id="goCart" type="button">Cart (${n})</button></div>
   <div class="mtabs" id="tabs">${SHOP_TABS.map(t => `<button class="mtab${t === shopTab ? " on" : ""}" data-tab="${t}" type="button">${SHOP_TAB_LABEL[t] || t}</button>`).join("")}</div>
   <div id="tileBox"></div>
   <div id="shopBody"></div>`;
@@ -177,13 +178,22 @@ function shopRender() {
 /* the products of the chosen main tab; a product of category All is listed under Womens, Mens and Kids too */
 const shopTabList = () => shopTab === "All" ? shopData.items : shopData.items.filter(x => x.catalog_category === shopTab || x.catalog_category === "All");
 const shopMatchItem = (x, n) => n === "Combo" ? !!x.is_combo : x.item_type === n;
+const shopTileKey = (cat, name) => `tiles/${cat}_${String(name).replace(/[^A-Za-z0-9]/g, "")}.webp`;
+function shopTileNext(img) {
+  const a = JSON.parse(img.dataset.srcs || "[]"), i = +(img.dataset.i || 0) + 1;
+  if (i < a.length) { img.dataset.i = i; img.src = a[i]; return; }
+  const s = document.createElement("span"); s.className = "pimg tph"; img.replaceWith(s);
+}
 function shopTilesHtml() {
   const names = SHOP_ITEMS[shopTab];
   if (!names) return "";
   const list = shopTabList();
   return `<div class="tiles">${names.map(n => {
     const p = list.find(x => shopMatchItem(x, n) && shopPhotos(x).length);
-    return `<button class="tile${n === shopItem ? " on" : ""}" data-item="${esc(n)}" type="button">${p ? shopImgOf(shopPhotos(p)[0], n) : `<span class="pimg pph">${ic("package")}</span>`}<span class="tn">${esc(n)}</span></button>`;
+    const cats = shopTab === "All" ? ["Womens", "Mens", "Kids"] : [shopTab];
+    const srcs = cats.map(c => shopImgUrl(shopTileKey(c, n))).concat(p ? [shopImgUrl(shopPhotos(p)[0])] : []).filter(Boolean);
+    const pic = srcs.length ? `<img class="pimg" data-srcs="${esc(JSON.stringify(srcs))}" src="${esc(srcs[0])}" alt="" loading="lazy" onerror="shopTileNext(this)">` : '<span class="pimg tph"></span>';
+    return `<button class="tile${n === shopItem ? " on" : ""}" data-item="${esc(n)}" type="button">${pic}<span class="tn">${esc(n)}</span></button>`;
   }).join("")}</div>`;
 }
 function shopBodyHtml() {
