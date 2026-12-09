@@ -273,7 +273,7 @@ const chipStyle = on => `padding:8px 14px;border-radius:10px;border:1px solid va
 
 /* item types per category: the same names as the tiles in shop.js ("Combo" is the combo tick, not an item type) */
 const ITEM_TYPES = (() => {
-  const w = ["Sarees", "Churidars", "T-Shirts", "Kurtas", "Sports Wear", "Casuals"], m = ["Shirts", "T-Shirts", "Jeans", "Sports Wear", "Casuals"], k = ["Girls", "Boys", "Infants", "Teens", "Sports Wear", "Casuals"];
+  const w = ["Sarees", "Churidars", "T-Shirts", "Kurtas", "Sports Wear", "Casuals"], m = ["Shirts", "T-Shirts", "Jeans", "Sports Wear", "Casuals"], k = ["Girls", "Boys", "Infants", "Teens"];
   return {Womens: w, Mens: m, Kids: k, All: [...new Set([...w, ...m, ...k])]};
 })();
 const adminOff = x => x.mrp && +x.mrp > +x.price ? Math.round((x.mrp - x.price) / x.mrp * 100) : 0;
