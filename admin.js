@@ -9,7 +9,7 @@ const FA = [["Human Resource (HR)", [["Add New Staff", "hrnew"], ["Staff List", 
   ["CA Reports", [["Sales & Invoices Report", "taxsales"], ["Commission Earned Report", "taxcomm"], ["Payouts Report", "taxpay"], ["TDS Summary Report", "taxtds"], ["GST Sales Report (HSN-wise)", "gstsales"], ["TDS Deposit Report", "tdsdeposit"], ["Wallet Liability Snapshot", "auditliab"], ["Period Financial Summary", "auditsum"]]],
   ["Coupons & Pins Management", [["Coupon & Pin Dashboard", "cpd"], ["Generate Pin & Distribution", "cpg"], ["Coupon & Pin History", "cph"]]],
   ["Sales Department", [["Orders & Delivery", "ords"]]], ["Marketing Department"], ["Member Relations", [["KYC Review", "kycr"]]], ["Network Department"], ["Customer Support"], ["IT & Software"],
-  ["Product Management", [["Products", "prodm"]]], ["Purchase & Procurement"], ["Inventory & Warehouse"], ["Logistics & Distribution"], ["Legal & Compliance"], ["Quality Control"], ["Training & Development"]];
+  ["Product Management", [["Products", "prodm"], ["Category Tiles", "catm"]]], ["Purchase & Procurement"], ["Inventory & Warehouse"], ["Logistics & Distribution"], ["Legal & Compliance"], ["Quality Control"], ["Training & Development"]];
 const FAI = {"Human Resource (HR)": "briefcase", "Administration": "tool", "System & Security": "shield", "Accounts & Finance": "wallet", "CA Reports": "chart", "Coupons & Pins Management": "ticket", "Sales Department": "trend", "Marketing Department": "megaphone",
   "Member Relations": "smile", "Network Department": "globe", "Customer Support": "headset", "IT & Software": "monitor", "Product Management": "package", "Purchase & Procurement": "clipboard",
   "Inventory & Warehouse": "archive", "Logistics & Distribution": "truck", "Legal & Compliance": "scale", "Quality Control": "search", "Training & Development": "book",
@@ -303,13 +303,56 @@ const removeProductFiles = async paths => {
   if (list.length) await sb.storage.from("product-images").remove(list);
 };
 
+/* category tiles: a flat, ordered list of the tree (parents first), each with its depth */
+function catFlat(list, parent = null, depth = 0) {
+  return list.filter(c => (c.parent_id || null) === parent).sort((a, b) => a.sort - b.sort)
+    .flatMap(c => [{c, depth}, ...catFlat(list, c.id, depth + 1)]);
+}
+async function catm() {
+  adm();
+  const list = await call(sb.from("categories").select("*").order("sort"));
+  const mains = new Set(list.filter(c => c.main_key).map(c => c.id));
+  $("#v").innerHTML = `<div class="card"><p class="note">Every tile and sub-tile can be turned ON or OFF; only ON tiles are shown to customers. Products are shown at the last tile. The heading inside the Festive Edits tile can be changed at any time, for example Onam Edit, Diwali Edit or Christmas Edit.</p></div>` +
+    catFlat(list).map(({c, depth}) => {
+      const main = !!c.main_key, canRename = !main, fest = c.main_key === "festive";
+      return `<div class="card" style="margin-left:${Math.min(depth, 4) * 12}px"><div class="row" style="border:0"><span><b>${esc(c.name)}</b>${fest ? `<br><span class="note">Heading inside: ${esc(c.heading || "not set")}</span>` : ""}</span><span class="tag">${c.is_active ? "ON" : "OFF"}</span></div>
+      <button class="btn" data-ct="${c.id}" data-a="tog" type="button">${c.is_active ? "Turn OFF" : "Turn ON"}</button>
+      ${canRename ? `<button class="btn" data-ct="${c.id}" data-a="ren" type="button">Rename</button>` : ""}
+      ${fest ? `<button class="btn" data-ct="${c.id}" data-a="head" type="button">Edit heading</button>` : ""}
+      <button class="btn" data-ct="${c.id}" data-a="add" type="button">Add a sub-tile</button>
+      ${main ? "" : `<button class="btn ghost" data-ct="${c.id}" data-a="del" type="button">Delete</button>`}</div>`;
+    }).join("");
+  $("#v").querySelectorAll("[data-ct]").forEach(b => b.onclick = () => act(b, async () => {
+    const c = list.find(z => z.id === b.dataset.ct), a = b.dataset.a;
+    if (a === "tog") await call(sb.from("categories").update({is_active: !c.is_active}).eq("id", c.id));
+    else if (a === "head") {
+      const n = (prompt("Heading inside Festive Edits, for example Christmas Edit, Diwali Edit, Onam Edit or Eid Edit", c.heading || "") || "").trim(); if (!n) return;
+      await call(sb.from("categories").update({heading: n}).eq("id", c.id));
+    } else if (a === "ren") {
+      const n = (prompt("New name", c.name) || "").trim(); if (!n) return;
+      await call(sb.from("categories").update({name: n}).eq("id", c.id));
+    } else if (a === "add") {
+      const n = (prompt("Name of the new sub-tile under " + c.name) || "").trim(); if (!n) return;
+      const sort = Math.max(0, ...list.filter(z => z.parent_id === c.id).map(z => z.sort)) + 1;
+      await call(sb.from("categories").insert({parent_id: c.id, name: n, sort}));
+    } else {
+      if (!confirm("Delete " + c.name + " and every tile inside it? Products stay, only their link is removed.")) return;
+      await call(sb.from("categories").delete().eq("id", c.id));
+    }
+    toast("Updated."); await catm();
+  }));
+}
+
 /* the product list: edit, hide, move to Normal Products, delete; the quantity is shown here only, never to customers */
 async function prodm() {
   adm();
-  const [p, sw, st] = await Promise.all([
+  const [p, sw, st, cl, pl] = await Promise.all([
     call(sb.from("products").select("*").order("created_at", {ascending: false})),
     call(sb.from("catalog_switches").select("*").order("sort")),
-    sb.from("product_stock").select("product_id,qty")]);
+    sb.from("product_stock").select("product_id,qty"),
+    sb.from("categories").select("*").order("sort"),
+    sb.from("product_categories").select("product_id,category_id")]);
+  const ct = {list: cl.data || [], links: pl.data || []};
   const stock = Object.fromEntries((st.data || []).map(r => [r.product_id, r.qty]));
   const swOf = Object.fromEntries(sw.map(s => [s.key, s]));
   const clearance = sw.find(s => s.kind === "clearance");
@@ -329,10 +372,10 @@ async function prodm() {
     <button class="btn" data-pe="${x.id}" type="button">Edit</button>
     ${x.offer_type ? `<button class="btn" data-pn="${x.id}" type="button">Move to Normal Products</button>` : ""}
     <button class="btn ghost" data-pd="${x.id}" type="button">Delete</button></div>`).join("") || '<p class="mut">No products here.</p>'}`;
-  $("#addp").onclick = () => { prodForm(null, sw, stock); window.scrollTo(0, 0); };
+  $("#addp").onclick = () => { prodForm(null, sw, stock, ct); window.scrollTo(0, 0); };
   $("#tilp").onclick = () => { tileForm(); window.scrollTo(0, 0); };
   $("#pfil").onchange = e => { prodFilter = e.target.value; prodm(); };
-  $("#v").querySelectorAll("[data-pe]").forEach(b => b.onclick = () => { prodForm(p.find(z => z.id === b.dataset.pe), sw, stock); window.scrollTo(0, 0); });
+  $("#v").querySelectorAll("[data-pe]").forEach(b => b.onclick = () => { prodForm(p.find(z => z.id === b.dataset.pe), sw, stock, ct); window.scrollTo(0, 0); });
   $("#v").querySelectorAll("[data-pv]").forEach(b => b.onclick = () => act(b, async () => {
     await call(sb.from("products").update({active: b.dataset.to === "1"}).eq("id", b.dataset.pv));
     await prodm();
@@ -374,7 +417,7 @@ function tileForm() {
 }
 
 /* one form for adding and for editing a product; the ON/OFF of a season or of Stock Clearance is set here only */
-function prodForm(x, sw, stock) {
+function prodForm(x, sw, stock, ct) {
   const isNew = !x; x = x || {};
   const id = x.id || newUuid();
   const origPhotos = prodPhotos(x), photos = origPhotos.slice();
@@ -382,6 +425,9 @@ function prodForm(x, sw, stock) {
   const otherSizes = (x.sizes || []).filter(s => !SIZE_CHOICES.includes(s)).join(", ");
   const head = Object.fromEntries(sw.map(s => [s.key, s.heading]));
   const qty = stock[x.id];
+  const fest = (ct.list || []).find(c => c.main_key === "festive");
+  const festIds = new Set(fest ? [fest.id, ...ct.list.filter(c => c.parent_id === fest.id).map(c => c.id)] : []);
+  const linked = new Set((ct.links || []).filter(l => l.product_id === x.id).map(l => l.category_id));
   $("#v").innerHTML = `<button class="link" id="pb" type="button">← Back to products</button>
   <form id="pf2" class="card"><h2>${isNew ? "Add a product" : "Edit product"}</h2>
     <label>Name<input name="name" required value="${esc(x.name || "")}"></label>
@@ -395,11 +441,12 @@ function prodForm(x, sw, stock) {
     <label>HSN code<input name="hsn" autocomplete="off" value="${esc(x.hsn_code || "")}"></label>
     <label>GST % included in the price (empty = company rate)<input name="gst" type="number" min="0" max="100" step="0.01" inputmode="decimal" value="${x.gst_percent ?? ""}"></label>
     <label>Pool category<select name="cat"${isNew ? " required" : ""}>${isNew ? '<option value="" disabled selected>Choose category</option>' : '<option value="">No category</option>'}${POOL_CATS.map(c => `<option value="${c}"${+x.pool_category === c ? " selected" : ""}>Category ${c}</option>`).join("")}</select></label>
-    <label>Product type<select name="ot">${OFFER_NAMES.map(([k, l]) => `<option value="${k}"${(x.offer_type || "") === k ? " selected" : ""}>${l}</option>`).join("")}</select></label>
-    <div data-season hidden><label>Festive Edits<input name="season" list="seasonlist" autocomplete="off" placeholder="Example: Christmas Edits" value="${esc(head[x.season_key] || "")}"></label>
-      <datalist id="seasonlist">${sw.filter(s => s.kind === "season").map(s => `<option value="${esc(s.heading)}"></option>`).join("")}</datalist></div>
+    <label>Product type<select name="ot">${OFFER_NAMES.filter(o => o[0] !== "seasonal").map(([k, l]) => `<option value="${k}"${(x.offer_type || "") === k ? " selected" : ""}>${l}</option>`).join("")}</select></label>
     <div data-on hidden><label style="display:flex;align-items:center;gap:10px;margin:8px 0"><input type="checkbox" name="on" style="width:auto;flex:none"><span id="onl"></span></label></div>
-    <label>Category<select name="cc" required><option value="" disabled${x.catalog_category ? "" : " selected"}>Choose category</option>${CAT_NAMES.map(c => `<option value="${c}"${x.catalog_category === c ? " selected" : ""}>${c}</option>`).join("")}</select></label>
+    <p class="note" style="margin:0 0 6px">Show this product in these tiles</p>
+    <div id="ctp" style="margin-bottom:10px">${catFlat(ct.list || []).map(({c, depth}) => `<label style="display:flex;align-items:center;gap:10px;margin:6px 0 6px ${Math.min(depth, 4) * 16}px"><input type="checkbox" name="ctile" value="${c.id}" style="width:auto;flex:none"${linked.has(c.id) ? " checked" : ""}><span>${esc(c.name)}${c.is_active ? "" : " (OFF)"}</span></label>`).join("") || '<span class="note">No tiles yet. Run the category SQL first.</span>'}</div>
+    <div data-fh hidden><label>Festive Edits heading (shown inside the Festive Edits tile)<input name="fh" autocomplete="off" placeholder="Example: Christmas Edit" value="${esc(fest ? fest.heading || "" : "")}"></label></div>
+    <label>Category<select name="cc"><option value=""${x.catalog_category ? "" : " selected"}>No category</option>${CAT_NAMES.map(c => `<option value="${c}"${x.catalog_category === c ? " selected" : ""}>${c}</option>`).join("")}</select></label>
     <label>Item type (the small tile the customer taps)<select name="it"></select></label>
     <label style="display:flex;align-items:center;gap:10px;margin:8px 0"><input type="checkbox" name="combo" style="width:auto;flex:none"${x.is_combo ? " checked" : ""}><span>This is a combo (more than one item)</span></label>
     <label>Items in the combo<input name="ci" value="${esc(x.combo_items || "")}" placeholder="Example: Shirt, Pant, Belt"></label>
@@ -434,24 +481,20 @@ function prodForm(x, sw, stock) {
     const m = +g("mrp").value, o = +g("off").value;
     if (m > 0 && o > 0 && o < 100) g("price").value = Math.round(m * (100 - o)) / 100;
   };
-  /* the season field and the ON tick show only for a Seasonal Offer; the ON tick also shows for Stock Clearance */
+  /* the ON tick shows only for Stock Clearance */
   const syncType = () => {
     const t = g("ot").value;
-    f.querySelector("[data-season]").hidden = t !== "seasonal";
-    f.querySelector("[data-on]").hidden = t !== "seasonal" && t !== "clearance";
-    if (t === "seasonal") {
-      const s = sw.find(z => z.kind === "season" && z.heading.toLowerCase() === g("season").value.trim().toLowerCase());
-      g("on").checked = s ? s.active : true;
-      $("#onl").textContent = "Show this Festive Edits to customers now (ON). It applies to every product of this season.";
-    } else if (t === "clearance") {
+    f.querySelector("[data-on]").hidden = t !== "clearance";
+    if (t === "clearance") {
       const s = sw.find(z => z.kind === "clearance");
       g("on").checked = !!(s && s.active);
       $("#onl").textContent = "Show Stock Clearance Offer to customers now (ON). It applies to every clearance product.";
     }
   };
-  paintPhotos(); paintSizes(); paintItems(); calcOff(); syncType();
+  const syncFh = () => { f.querySelector("[data-fh]").hidden = ![...f.querySelectorAll('input[name="ctile"]:checked')].some(z => festIds.has(z.value)); };
+  $("#ctp").onchange = syncFh;
+  paintPhotos(); paintSizes(); paintItems(); calcOff(); syncType(); syncFh();
   g("ot").onchange = syncType;
-  g("season").onchange = syncType;
   g("cc").onchange = paintItems;
   g("mrp").oninput = calcOff;
   g("price").oninput = calcOff;
@@ -460,9 +503,8 @@ function prodForm(x, sw, stock) {
   f.onsubmit = e => {
     e.preventDefault();
     act($(".btn", f), async () => {
-      const type = g("ot").value, season = g("season").value.trim(), qtyTxt = g("qty").value.trim();
+      const type = g("ot").value, qtyTxt = g("qty").value.trim();
       const mrpTxt = g("mrp").value.trim(), price = +g("price").value;
-      if (type === "seasonal" && !season) throw new Error("Write the Festive Edits name, for example Christmas Edits.");
       if (isNew && qtyTxt === "") throw new Error("Enter the quantity.");
       if (mrpTxt !== "" && +mrpTxt < price) throw new Error("The original price must not be lower than the offer price.");
       const sizes = [...new Set([...SIZE_CHOICES.filter(s => sizesSel.has(s)), ...csvList(g("osz").value)])];
@@ -473,10 +515,13 @@ function prodForm(x, sw, stock) {
           name: g("name").value.trim(), description: g("description").value.trim(), price, pv: +g("pv").value,
           pool_category: g("cat").value ? +g("cat").value : null, hsn_code: g("hsn").value.trim(), gst_percent: g("gst").value === "" ? null : +g("gst").value,
           catalog_category: g("cc").value, is_combo: g("combo").checked, combo_items: g("ci").value.trim(),
-          offer_type: type || null, season_title: type === "seasonal" ? season : null, offer_on: (type === "seasonal" || type === "clearance") ? g("on").checked : null,
+          offer_type: type || null, offer_on: type === "clearance" ? g("on").checked : null,
+          category_ids: [...f.querySelectorAll('input[name="ctile"]:checked')].map(z => z.value),
           sizes, colours: csvList(g("cl").value),
           image_paths: photos.concat(uploaded), stock_qty: qtyTxt === "" ? null : +qtyTxt}}));
         /* the original price and the item type are saved straight on the product row */
+        const fh = g("fh").value.trim();
+        if (fest && fh && !f.querySelector("[data-fh]").hidden) await call(sb.from("categories").update({heading: fh}).eq("id", fest.id));
         await call(sb.from("products").update({mrp: mrpTxt === "" ? null : +mrpTxt, item_type: g("it").value || null}).eq("id", id));
       } catch (ex) { await removeProductFiles(uploaded); throw ex; }
       await removeProductFiles(origPhotos.filter(p => !photos.includes(p)));
@@ -504,4 +549,4 @@ async function pubedit() {
     e.preventDefault(); const d = Object.fromEntries(new FormData(e.target));
     act($(".btn"), async () => { for (const [k, v] of Object.entries(d)) await call(sb.rpc("set_public_page", {p_key: k, p_value: v.trim()})); Object.assign(cfg, d); toast("Saved."); });
   };
-             }
+        }
