@@ -4,9 +4,9 @@ const SHOP_TAB_LABEL = {Mens: "Men", Womens: "Women"};
 /* the small swipeable tiles of every tab; "Combo" shows the products marked as a combo, the others match products.item_type */
 const SHOP_ITEMS = (() => {
   const w = ["Sarees", "Churidars", "T-Shirts", "Kurtas", "Sports Wear"],
-    m = ["Shirts", "T-Shirts", "Jeans", "Sports Wear", "Casuals"],
+    m = ["Shirts", "Formal Shirts", "T-Shirts", "Jeans", "Shorts", "Track Pants", "Sports Wear", "Casuals"],
     k = ["Girls", "Boys", "Infants", "Teens"];
-  return {Womens: [...w, "Combo"], Mens: [...m, "Combo"], Kids: [...k, "Combo"], All: [...new Set([...w, ...m, ...k])].concat("Combo")};
+  return {Womens: [...w, "Combo", "Festive Edits"], Mens: [...m, "Combo", "Festive Edits"], Kids: [...k, "Combo", "Festive Edits"], All: [...new Set([...w, ...m, ...k])].concat("Combo", "Festive Edits")};
 })();
 const SHOP_OFFERS = [["special", "Special Offer"], ["seasonal", "Seasonal Offers"], ["clearance", "Stock Clearance Offer"]];
 const SHOP_OFFER_CATS = ["All", "Womens", "Mens", "Kids"];
@@ -26,12 +26,12 @@ function shopCss() {
 .pill{flex:0 0 auto;border:1px solid var(--tline,#d5d9de);background:transparent;color:inherit;border-radius:999px;padding:8px 16px;font:inherit;cursor:pointer;white-space:nowrap}
 .pill.on{background:#1b1e23;color:#fff;border-color:#1b1e23}
 .mtabs{display:flex;width:100vw;margin:0 0 6px calc(50% - 50vw)}
-.mfill{flex:0 0 12px;border-bottom:1.5px solid #1b1e23}
+.mfill{flex:0 0 16px;border-bottom:1.5px solid #1b1e23}
 .mtabs .mtab{flex:1;position:relative;box-sizing:border-box;background:none;border:0;border-bottom:1.5px solid #1b1e23;border-radius:0;padding:7px 0 !important;margin:0 !important;min-height:0 !important;height:auto !important;line-height:1.2;box-shadow:none;font:inherit;font-weight:600;font-size:.8rem;letter-spacing:.1em;text-transform:uppercase;color:inherit;cursor:pointer;white-space:nowrap}
-.mtabs .mtab.on{border:1.5px solid #1b1e23;border-bottom:0;border-radius:12px 12px 0 0;padding:5.5px 0 8.5px !important;font-weight:700}
-.mtab.on::before,.mtab.on::after{content:"";position:absolute;bottom:0;width:12px;height:12px;box-sizing:border-box;pointer-events:none}
-.mtab.on::before{right:100%;border-right:1.5px solid #1b1e23;border-bottom:1.5px solid #1b1e23;border-bottom-right-radius:12px}
-.mtab.on::after{left:100%;border-left:1.5px solid #1b1e23;border-bottom:1.5px solid #1b1e23;border-bottom-left-radius:12px}
+.mtabs .mtab.on{border:1.5px solid #1b1e23;border-bottom:0;border-radius:16px 16px 0 0;padding:5.5px 0 8.5px !important;font-weight:700}
+.mtab.on::before,.mtab.on::after{content:"";position:absolute;bottom:0;width:16px;height:16px;box-sizing:border-box;pointer-events:none}
+.mtab.on::before{right:100%;border-right:1.5px solid #1b1e23;border-bottom:1.5px solid #1b1e23;border-bottom-right-radius:16px}
+.mtab.on::after{left:100%;border-left:1.5px solid #1b1e23;border-bottom:1.5px solid #1b1e23;border-bottom-left-radius:16px}
 .tiles{display:flex;gap:14px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .tiles::-webkit-scrollbar{display:none}
 .tile{flex:0 0 auto;width:84px;display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer}
@@ -177,7 +177,11 @@ function shopRender() {
 }
 /* the products of the chosen main tab; a product of category All is listed under Womens, Mens and Kids too */
 const shopTabList = () => shopTab === "All" ? shopData.items : shopData.items.filter(x => x.catalog_category === shopTab || x.catalog_category === "All");
-const shopMatchItem = (x, n) => n === "Combo" ? !!x.is_combo : x.item_type === n;
+const shopMatchItem = (x, n) => {
+  if (n === "Combo") return !!x.is_combo;
+  if (n === "Festive Edits") return x.offer_type === "seasonal" && shopData.sw.some(s => s.kind === "season" && s.key === x.season_key && s.active);
+  return x.item_type === n;
+};
 /* a simple picture for every tile; the admin's own picture (Tile pictures) comes first */
 const SHOP_ART = {
   "T-Shirts": '<path d="M28 20L40 14Q50 22 60 14L72 20L86 38L75 46L68 39V92H32V39L25 46L14 38Z" fill="#f2a65a"/><path d="M40 14Q50 22 60 14" fill="none" stroke="#d98833" stroke-width="3"/>',
@@ -188,6 +192,10 @@ const SHOP_ART = {
   "Churidars": '<path d="M30 10Q50 20 70 10L82 26L72 34L69 58H31L28 34L18 26Z" fill="#8e5bd0"/><path d="M33 58H48L46 100H37Z M52 58H67L63 100H54Z" fill="#b48ee6"/><path d="M36 84Q42 88 47 84M55 84Q60 88 64 84" stroke="#8e5bd0" stroke-width="2" fill="none"/>',
   "Sports Wear": '<path d="M28 20L40 14L50 24L60 14L72 20L86 38L75 46L68 39V92H32V39L25 46L14 38Z" fill="#2fb170"/><path d="M32 40V92M68 40V92" stroke="#fff" stroke-width="4"/><path d="M40 14L50 24L60 14" fill="none" stroke="#fff" stroke-width="3"/>',
   "Casuals": '<path d="M28 24L40 16Q50 28 60 16L72 24L88 52L78 58L70 48V94H30V48L22 58L12 52Z" fill="#b0825a"/><path d="M40 16Q50 6 60 16Q50 30 40 16Z" fill="#8a6240"/><path d="M38 70H62V84H38Z" fill="none" stroke="#8a6240" stroke-width="3"/>',
+  "Formal Shirts": '<path d="M28 20L40 14Q50 22 60 14L72 20L86 38L75 46L68 39V92H32V39L25 46L14 38Z" fill="#e8edf3"/><path d="M40 14L50 30L60 14Q50 22 40 14Z" fill="#fff" stroke="#9aa7b5" stroke-width="1.5"/><path d="M50 30V92" stroke="#9aa7b5" stroke-width="2"/><path d="M50 30L46 44L50 52L54 44Z" fill="#1b1e23"/>',
+  "Shorts": '<path d="M26 26H74L80 70H55L50 50L45 70H20Z" fill="#26a69a"/><path d="M26 32H74" stroke="#17766d" stroke-width="3"/><path d="M50 34V50" stroke="#17766d" stroke-width="2"/>',
+  "Track Pants": '<path d="M32 12H68L74 100H56L50 46L44 100H26Z" fill="#455a64"/><path d="M32 20H68" stroke="#263238" stroke-width="3"/><path d="M33 22L29 98M67 22L71 98" stroke="#fff" stroke-width="2.5"/>',
+  "Festive Edits": '<path d="M24 44H76V92H24Z" fill="#d81b60"/><path d="M20 34H80V46H20Z" fill="#f06292"/><path d="M50 34V92" stroke="#f5c542" stroke-width="7"/><path d="M50 34Q34 14 30 28Q32 38 50 34Q68 38 70 28Q66 14 50 34Z" fill="#f5c542"/>',
   "Combo": '<g transform="translate(-6 8) scale(.62)"><path d="M28 20L40 14Q50 22 60 14L72 20L86 38L75 46L68 39V92H32V39L25 46L14 38Z" fill="#f2a65a"/></g><g transform="translate(40 14) scale(.62)"><path d="M30 12H70L77 100H55L50 46L45 100H23Z" fill="#4a76b8"/></g><path d="M50 8V22M43 15H57" stroke="#c2185b" stroke-width="4" stroke-linecap="round"/>',
   "Girls": '<path d="M38 12H62L60 36L82 100H18L40 36Z" fill="#f06292"/><path d="M38 12Q50 24 62 12" fill="none" stroke="#c2185b" stroke-width="3"/><path d="M34 64H66" stroke="#fff" stroke-width="2" stroke-dasharray="3 3"/>',
   "Boys": '<path d="M30 12L40 8Q50 16 60 8L70 12L80 28L71 34L68 28V54H32V28L29 34L20 28Z" fill="#42a5f5"/><path d="M32 54H68L72 94H54L50 70L46 94H28Z" fill="#1e5aa8"/>',
@@ -339,4 +347,4 @@ function shopCartView() {
     await call(sb.rpc("place_cart_order", {p_items: items}));
     shopLines = []; toast("Order placed."); await shopLoad();
   });
-}
+                                   }
