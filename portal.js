@@ -89,9 +89,18 @@ body[data-theme="light"] #v img{background:#e9ecef;border-radius:12px;padding:6p
 .hr1{display:block;font-weight:700;color:#ffffff}
 .hrg{color:#D9BE82}
 .hr2{display:block;margin-top:4px;font-weight:500;color:#ffffff;max-width:100%}
-#mn.menu{background:#F8F9FA;border:1.5px solid #D4AF37;color:#000}
-#mn.menu .mi{color:#C9A227}
-.pt-greet{display:block;margin-top:4px;font-size:.8rem;font-weight:400;color:#D9BE82;text-align:left}
+/* header row: logo, name, user ID and Menu button in one row */
+#ptBox .pt-brand-row{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:10px;width:100%;box-sizing:border-box}
+#ptBox .pt-left{display:flex;flex-direction:row;align-items:center;gap:10px;flex:1 1 auto;min-width:0;width:auto}
+#ptBox .plogo{display:block;width:54px;height:auto;flex:0 0 auto}
+#ptBox .pt-name-wrap{display:flex;flex-direction:column;align-items:flex-start;min-width:0;text-align:left}
+#ptBox h1.nm{margin:0;font-size:1.35rem;line-height:1.2;font-weight:700;white-space:nowrap;text-align:left}
+#ptBox .pt-sub{text-align:left}
+#ptBox.settled .wl{display:none}
+/* Menu button: compact pill, white inside, light golden border, golden hamburger, black letters */
+#ptBox #mn.menu{position:static;flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;width:auto;min-width:0;height:auto;margin:0;padding:10px 18px;border-radius:999px;background:#ffffff;border:1.5px solid #E3CD8B;box-shadow:none;color:#000000;font-size:1rem;font-weight:700;line-height:1.2;white-space:nowrap}
+#ptBox #mn.menu .mi{color:#C9A227;font-size:1.1rem;line-height:1}
+.pt-greet{display:block;margin-top:8px;font-size:.8rem;font-weight:400;color:#D9BE82;text-align:left}
 .hs{margin:0 20px 16px;padding:16px 18px;border:1.5px solid #D4AF37;border-radius:18px;background:none;color:#fff;box-sizing:border-box}
 .hs h2{margin:0 0 8px;font-size:1.05rem;color:#D9BE82}
 .hs-r{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid rgba(217,190,130,.2)}
@@ -260,7 +269,7 @@ const INTRO_NAME_SIZE = "clamp(1.8rem, 8vw, 2.6rem)";
    Each entry is [element, {property: [value while introducing, value afterwards]}]; afterwards = the normal header layout. */
 const INTRO_LAYOUT = [
   [".pt-brand-row", {position: ["relative", ""], display: ["flex", ""], flexDirection: ["column", ""], alignItems: ["center", ""], justifyContent: ["center", ""], width: ["100%", ""]}],
-  [".pt-left", {display: ["flex", ""], flexDirection: ["column", ""], alignItems: ["center", ""], justifyContent: ["center", ""], gap: ["20px", "6px"], width: ["100%", ""]}],
+  [".pt-left", {display: ["flex", ""], flexDirection: ["column", ""], alignItems: ["center", ""], justifyContent: ["center", ""], gap: ["20px", "10px"], width: ["100%", ""]}],
   [".plogo", {display: ["block", ""], width: [LOGO_INTRO_W, ""], height: ["auto", ""], marginLeft: ["auto", ""], marginRight: ["auto", "0"]}],
   [".pt-name-wrap", {display: ["flex", ""], flexDirection: ["column", ""], alignItems: ["center", ""], gap: ["10px", ""], width: ["100%", ""], textAlign: ["center", ""]}],
   [".wl", {fontSize: ["clamp(2.1rem, 10vw, 3.1rem)", ""], lineHeight: ["1.1", ""], textAlign: ["center", ""]}],
@@ -360,11 +369,11 @@ async function portal() {
             <span class="wl">Welcome</span>
             <h1 class="nm">${esc(cur.full_name || "Member")}</h1>
             <span class="pt-sub" id="ptid" style="margin-top:3px;font-weight:600;letter-spacing:.02em">${esc(cur.member_code || cur.user_id || "")}</span>
-            <span class="pt-greet">Have a nice day</span>
           </div>
         </div>
         <button class="menu" id="mn"><span class="mi">&#9776;</span> Menu</button>
       </div>
+      <span class="pt-greet">Have a nice day</span>
       ${cur.full_name ? "" : '<p class="note">Add your name in My Profile.</p>'}
     </div>
   </div>`;
@@ -378,7 +387,7 @@ async function portal() {
   notesUnread(cur.member_code).then(u => { if (u) home.querySelectorAll('[data-go="announce"]').forEach(b => b.classList.add("unread")); }).catch(() => {});
   /* bring the name close to the logo so that a long name gets more room */
   const pl = $(".pt-left", $("#ptBox")), nw0 = $(".pt-name-wrap", $("#ptBox")), lg0 = $(".plogo", $("#ptBox"));
-  if (pl) pl.style.gap = "6px";
+  if (pl) pl.style.gap = "10px";
   if (lg0) lg0.style.marginRight = "0";
   if (nw0) nw0.style.marginLeft = "0";
   /* the logo decides where the name starts: fit again when it has loaded */
