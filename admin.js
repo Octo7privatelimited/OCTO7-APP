@@ -317,8 +317,8 @@ async function catm() {
   const vis = list.filter(c => !skip.has(c.id));
   const pill = on => `padding:7px 16px;border-radius:999px;border:1px solid ${on ? "#7ddc9a" : "var(--line)"};background:${on ? "#7ddc9a" : "transparent"};color:${on ? "#17171b" : "var(--mut)"};font:inherit;font-weight:700`;
   $("#v").innerHTML = `<div class="card"><p class="note">Tap ON or OFF to show or hide a tile for customers. Tap Edit to rename a tile, add a tile inside it, or delete it. The heading inside the Festive Edits tile (Christmas Edit, Diwali Edit...) is changed from its Edit.</p></div>` +
-    catFlat(vis).map(({c, depth}) => `<div class="card" style="margin-left:${Math.min(depth, 4) * 12}px;padding:10px 14px"><div class="row" style="border:0;padding:4px 0"><span><b>${esc(c.name)}</b>${c.main_key === "festive" ? `<br><span class="note">Heading inside: ${esc(c.heading || "not set")}</span>` : ""}</span>
-      <span style="display:flex;gap:8px;align-items:center;flex:none"><button type="button" data-ct="${c.id}" data-a="tog" style="${pill(c.is_active)}">${c.is_active ? "ON" : "OFF"}</button><button class="link" type="button" data-ct="${c.id}" data-a="edit" style="padding:7px 4px">Edit</button></span></div></div>`).join("");
+    `<div class="card" style="padding:4px 14px">` + catFlat(vis).map(({c, depth}) => `<div class="row" style="padding:10px 0"><span style="padding-left:${Math.min(depth, 5) * 16}px;min-width:0">${depth ? '<span class="note">&#8627; </span>' : ""}<b${depth > 1 ? ' style="font-weight:500"' : ""}>${esc(c.name)}</b>${c.main_key === "festive" ? `<br><span class="note">Heading inside: ${esc(c.heading || "not set")}</span>` : ""}</span>
+      <span style="display:flex;gap:8px;align-items:center;flex:none"><button type="button" data-ct="${c.id}" data-a="tog" style="${pill(c.is_active)}">${c.is_active ? "ON" : "OFF"}</button><button class="link" type="button" data-ct="${c.id}" data-a="edit" style="padding:7px 4px">Edit</button></span></div>`).join("") + "</div>";
   const done = async () => { toast("Updated."); await catm(); };
   $("#v").querySelectorAll("[data-ct]").forEach(b => b.onclick = () => act(b, async () => {
     const c = list.find(z => z.id === b.dataset.ct);
@@ -581,4 +581,4 @@ async function pubedit() {
     e.preventDefault(); const d = Object.fromEntries(new FormData(e.target));
     act($(".btn"), async () => { for (const [k, v] of Object.entries(d)) await call(sb.rpc("set_public_page", {p_key: k, p_value: v.trim()})); Object.assign(cfg, d); toast("Saved."); });
   };
-                     }
+                                             }
