@@ -273,7 +273,7 @@ const chipStyle = on => `padding:8px 14px;border-radius:10px;border:1px solid va
 
 /* item types per category: the same names as the tiles in shop.js ("Combo" is the combo tick, not an item type) */
 const ITEM_TYPES = (() => {
-  const w = ["Sarees", "Churidars", "T-Shirts", "Kurtas", "Sports Wear"], m = ["Shirts", "T-Shirts", "Jeans", "Sports Wear", "Casuals"], k = ["Girls", "Boys", "Infants", "Teens"];
+  const w = ["Sarees", "Churidars", "T-Shirts", "Kurtas", "Sports Wear"], m = ["Shirts", "Formal Shirts", "T-Shirts", "Jeans", "Shorts", "Track Pants", "Sports Wear", "Casuals"], k = ["Girls", "Boys", "Infants", "Teens"];
   return {Womens: w, Mens: m, Kids: k, All: [...new Set([...w, ...m, ...k])]};
 })();
 const adminOff = x => x.mrp && +x.mrp > +x.price ? Math.round((x.mrp - x.price) / x.mrp * 100) : 0;
@@ -355,7 +355,7 @@ async function prodm() {
 const tileKey = (cat, name) => `tiles/${cat}_${String(name).replace(/[^A-Za-z0-9]/g, "")}.webp`;
 function tileForm() {
   const rows = [];
-  for (const c of ["Womens", "Mens", "Kids"]) for (const n of [...ITEM_TYPES[c], "Combo"]) rows.push([c, n]);
+  for (const c of ["Womens", "Mens", "Kids"]) for (const n of [...ITEM_TYPES[c], "Combo", "Festive Edits"]) rows.push([c, n]);
   const url = (c, n) => prodImgUrl(tileKey(c, n)) + "?t=" + Date.now();
   $("#v").innerHTML = `<button class="link" id="pb" type="button">← Back to products</button>
   <div class="card"><h2>Tile pictures</h2><p class="note">One picture for each small tile the customer sees under Men, Women and Kids. The All tab uses these same pictures.</p></div>
@@ -504,4 +504,4 @@ async function pubedit() {
     e.preventDefault(); const d = Object.fromEntries(new FormData(e.target));
     act($(".btn"), async () => { for (const [k, v] of Object.entries(d)) await call(sb.rpc("set_public_page", {p_key: k, p_value: v.trim()})); Object.assign(cfg, d); toast("Saved."); });
   };
-}
+             }
