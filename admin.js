@@ -280,9 +280,9 @@ const adminOff = x => x.mrp && +x.mrp > +x.price ? Math.round((x.mrp - x.price) 
 const adminPrice = x => (adminOff(x) ? `<s>${inr(x.mrp)}</s> ` : "") + inr(x.price) + (adminOff(x) ? ` (${adminOff(x)}% OFF)` : "");
 
 /* the picture is made smaller on the phone before it is uploaded; WebP when the phone can make it, else JPEG */
-async function shrinkImage(file) {
+async function shrinkImage(file, max = 900) {
   try {
-    const bmp = await createImageBitmap(file), s = Math.min(1, 900 / Math.max(bmp.width, bmp.height));
+    const bmp = await createImageBitmap(file), s = Math.min(1, max / Math.max(bmp.width, bmp.height));
     const c = document.createElement("canvas"); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
     c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
     const w = await new Promise(r => c.toBlob(r, "image/webp", 0.8));
@@ -323,12 +323,14 @@ async function prodm() {
   const shown = p.filter(x => prodFilter === "all" || (prodFilter === "normal" ? !x.offer_type : x.offer_type === prodFilter));
   const thumb = x => { const u = prodPhotos(x)[0]; return u ? `<img src="${esc(prodImgUrl(u))}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:10px;flex:none">` : ""; };
   $("#v").innerHTML = `<button class="btn" id="addp" type="button">Add a product</button>
+  <button class="btn" id="tilp" type="button" style="margin-top:8px">Tile pictures</button>
   <label style="margin-top:12px">Show<select id="pfil">${[["all", "All products"], ["normal", "Normal Products"], ["special", "Special Offer"], ["seasonal", "Seasonal Offer"], ["clearance", "Stock Clearance Offer"]].map(([k, l]) => `<option value="${k}"${k === prodFilter ? " selected" : ""}>${l}</option>`).join("")}</select></label>
   ${shown.map(x => `<div class="card"><div class="row" style="border:0;align-items:flex-start"><span style="display:flex;gap:10px;min-width:0">${thumb(x)}<span><b>${esc(x.name)}</b>${x.active ? "" : ' <span class="tag">Hidden</span>'}<br><span class="note">${adminPrice(x)}, ${+x.pv} BV${x.pool_category ? ", Category " + x.pool_category : ", no pool category: no level income on repurchase"}${x.hsn_code ? ", HSN " + esc(x.hsn_code) : ""}${x.gst_percent !== null && x.gst_percent !== undefined ? ", GST " + +x.gst_percent + "%" : ""}<br>${esc(typeOf(x))}${x.catalog_category ? ", " + esc(x.catalog_category) : ""}${x.item_type ? ", " + esc(x.item_type) : ""}${x.is_combo ? ", Combo" : ""}${(x.sizes || []).length ? "<br>Sizes: " + esc(x.sizes.join(", ")) : ""}${(x.colours || []).length ? "<br>Colours: " + esc(x.colours.join(", ")) : ""}<br>${qtyOf(x)}${stock[x.id] === 0 ? ' <span class="tag">Out of Stock</span>' : ""}</span></span></span><button class="link" data-pv="${x.id}" data-to="${x.active ? 0 : 1}" type="button">${x.active ? "Hide" : "Show"}</button></div>
     <button class="btn" data-pe="${x.id}" type="button">Edit</button>
     ${x.offer_type ? `<button class="btn" data-pn="${x.id}" type="button">Move to Normal Products</button>` : ""}
     <button class="btn ghost" data-pd="${x.id}" type="button">Delete</button></div>`).join("") || '<p class="mut">No products here.</p>'}`;
   $("#addp").onclick = () => { prodForm(null, sw, stock); window.scrollTo(0, 0); };
+  $("#tilp").onclick = () => { tileForm(); window.scrollTo(0, 0); };
   $("#pfil").onchange = e => { prodFilter = e.target.value; prodm(); };
   $("#v").querySelectorAll("[data-pe]").forEach(b => b.onclick = () => { prodForm(p.find(z => z.id === b.dataset.pe), sw, stock); window.scrollTo(0, 0); });
   $("#v").querySelectorAll("[data-pv]").forEach(b => b.onclick = () => act(b, async () => {
@@ -346,6 +348,28 @@ async function prodm() {
     const paths = await call(sb.rpc("delete_product", {p_product: x.id}));
     await removeProductFiles(paths);
     toast("Product deleted."); await prodm();
+  }));
+}
+
+/* the picture of every small tile in the shop: one picture per category and item, saved as a small WebP */
+const tileKey = (cat, name) => `tiles/${cat}_${String(name).replace(/[^A-Za-z0-9]/g, "")}.webp`;
+function tileForm() {
+  const rows = [];
+  for (const c of ["Womens", "Mens", "Kids"]) for (const n of [...ITEM_TYPES[c], "Combo"]) rows.push([c, n]);
+  const url = (c, n) => prodImgUrl(tileKey(c, n)) + "?t=" + Date.now();
+  $("#v").innerHTML = `<button class="link" id="pb" type="button">← Back to products</button>
+  <div class="card"><h2>Tile pictures</h2><p class="note">One picture for each small tile the customer sees under Men, Women and Kids. The All tab uses these same pictures.</p></div>
+  ${["Womens", "Mens", "Kids"].map(c => `<div class="card"><h2>${c}</h2>${rows.filter(r => r[0] === c).map(([, n]) => `<div class="row" style="align-items:center"><span style="display:flex;align-items:center;gap:10px"><img data-t="${c}|${esc(n)}" src="${esc(url(c, n))}" alt="" style="width:56px;height:62px;object-fit:cover;border-radius:10px;background:#eef0f3" onerror="this.style.opacity=0.15"><b>${esc(n)}</b></span><span><input type="file" accept="image/*" data-u="${c}|${esc(n)}" style="max-width:170px"></span></div>`).join("")}</div>`).join("")}`;
+  $("#pb").onclick = () => prodm();
+  $("#v").querySelectorAll("[data-u]").forEach(inp => inp.onchange = () => act(inp, async () => {
+    const file = inp.files[0]; if (!file) return;
+    const [c, n] = inp.dataset.u.split("|");
+    const blob = await shrinkImage(file, 400);
+    if (blob.type !== "image/webp" && !/^image\/(jpeg|png)$/.test(blob.type)) throw new Error("Use a JPG, PNG or WebP picture.");
+    const {error} = await sb.storage.from("product-images").upload(tileKey(c, n), blob, {contentType: blob.type || "image/webp", upsert: true, cacheControl: "60"});
+    if (error) throw new Error(error.message);
+    const im = $("#v").querySelector(`[data-t="${inp.dataset.u}"]`); if (im) { im.style.opacity = 1; im.src = url(c, n); }
+    toast("Tile picture saved.");
   }));
 }
 
