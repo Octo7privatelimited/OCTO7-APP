@@ -315,34 +315,44 @@ async function catm() {
   const skip = new Set(list.filter(c => c.main_key === "all").map(c => c.id));
   for (let more = true; more;) { more = false; for (const c of list) if (c.parent_id && skip.has(c.parent_id) && !skip.has(c.id)) { skip.add(c.id); more = true; } }
   const vis = list.filter(c => !skip.has(c.id));
-  $("#v").innerHTML = `<div class="card"><p class="note">Every tile and sub-tile can be turned ON or OFF; only ON tiles are shown to customers. Products are shown at the last tile. The heading inside the Festive Edits tile can be changed at any time, for example Onam Edit, Diwali Edit or Christmas Edit.</p></div>` +
-    catFlat(vis).map(({c, depth}) => {
-      const main = !!c.main_key, canRename = !main, fest = c.main_key === "festive";
-      return `<div class="card" style="margin-left:${Math.min(depth, 4) * 12}px"><div class="row" style="border:0"><span><b>${esc(c.name)}</b>${fest ? `<br><span class="note">Heading inside: ${esc(c.heading || "not set")}</span>` : ""}</span><span class="tag">${c.is_active ? "ON" : "OFF"}</span></div>
-      <button class="btn" data-ct="${c.id}" data-a="tog" type="button">${c.is_active ? "Turn OFF" : "Turn ON"}</button>
-      ${canRename ? `<button class="btn" data-ct="${c.id}" data-a="ren" type="button">Rename</button>` : ""}
-      ${fest ? `<button class="btn" data-ct="${c.id}" data-a="head" type="button">Edit heading</button>` : ""}
-      <button class="btn" data-ct="${c.id}" data-a="add" type="button">Add a sub-tile</button>
-      ${main ? "" : `<button class="btn ghost" data-ct="${c.id}" data-a="del" type="button">Delete</button>`}</div>`;
-    }).join("");
+  const pill = on => `padding:7px 16px;border-radius:999px;border:1px solid ${on ? "#7ddc9a" : "var(--line)"};background:${on ? "#7ddc9a" : "transparent"};color:${on ? "#17171b" : "var(--mut)"};font:inherit;font-weight:700`;
+  $("#v").innerHTML = `<div class="card"><p class="note">Tap ON or OFF to show or hide a tile for customers. Tap Edit to rename a tile, add a tile inside it, or delete it. The heading inside the Festive Edits tile (Christmas Edit, Diwali Edit...) is changed from its Edit.</p></div>` +
+    catFlat(vis).map(({c, depth}) => `<div class="card" style="margin-left:${Math.min(depth, 4) * 12}px;padding:10px 14px"><div class="row" style="border:0;padding:4px 0"><span><b>${esc(c.name)}</b>${c.main_key === "festive" ? `<br><span class="note">Heading inside: ${esc(c.heading || "not set")}</span>` : ""}</span>
+      <span style="display:flex;gap:8px;align-items:center;flex:none"><button type="button" data-ct="${c.id}" data-a="tog" style="${pill(c.is_active)}">${c.is_active ? "ON" : "OFF"}</button><button class="link" type="button" data-ct="${c.id}" data-a="edit" style="padding:7px 4px">Edit</button></span></div></div>`).join("");
+  const done = async () => { toast("Updated."); await catm(); };
   $("#v").querySelectorAll("[data-ct]").forEach(b => b.onclick = () => act(b, async () => {
-    const c = list.find(z => z.id === b.dataset.ct), a = b.dataset.a;
-    if (a === "tog") await call(sb.from("categories").update({is_active: !c.is_active}).eq("id", c.id));
-    else if (a === "head") {
-      const n = (prompt("Heading inside Festive Edits, for example Christmas Edit, Diwali Edit, Onam Edit or Eid Edit", c.heading || "") || "").trim(); if (!n) return;
-      await call(sb.from("categories").update({heading: n}).eq("id", c.id));
-    } else if (a === "ren") {
-      const n = (prompt("New name", c.name) || "").trim(); if (!n) return;
-      await call(sb.from("categories").update({name: n}).eq("id", c.id));
-    } else if (a === "add") {
-      const n = (prompt("Name of the new sub-tile under " + c.name) || "").trim(); if (!n) return;
-      const sort = Math.max(0, ...list.filter(z => z.parent_id === c.id).map(z => z.sort)) + 1;
-      await call(sb.from("categories").insert({parent_id: c.id, name: n, sort}));
-    } else {
-      if (!confirm("Delete " + c.name + " and every tile inside it? Products stay, only their link is removed.")) return;
-      await call(sb.from("categories").delete().eq("id", c.id));
-    }
-    toast("Updated."); await catm();
+    const c = list.find(z => z.id === b.dataset.ct);
+    if (b.dataset.a === "tog") { await call(sb.from("categories").update({is_active: !c.is_active}).eq("id", c.id)); return done(); }
+    const main = !!c.main_key, fest = c.main_key === "festive", hasKids = list.some(z => z.parent_id === c.id);
+    const m = document.createElement("div"); m.className = "modal";
+    m.innerHTML = `<div class="sheet" style="text-align:left"><h2>${esc(c.name)}</h2>
+      ${fest ? '<button class="btn" data-m="head" type="button">Edit heading</button>' : ""}
+      ${main ? "" : '<button class="btn" data-m="ren" type="button">Rename</button>'}
+      <button class="btn" data-m="add" type="button">Add a tile inside ${esc(c.name)}</button>
+      ${main ? "" : '<button class="btn ghost" data-m="del" type="button">Delete this tile</button>'}
+      <button class="link" data-m="x" type="button">Cancel</button></div>`;
+    document.body.appendChild(m);
+    m.querySelectorAll("[data-m]").forEach(mb => mb.onclick = () => act(mb, async () => {
+      const a = mb.dataset.m;
+      if (a === "x") return m.remove();
+      if (a === "head") {
+        const n = (prompt("Heading inside Festive Edits, for example Christmas Edit, Diwali Edit, Onam Edit or Eid Edit", c.heading || "") || "").trim(); if (!n) return;
+        await call(sb.from("categories").update({heading: n}).eq("id", c.id));
+      } else if (a === "ren") {
+        const n = (prompt("New name", c.name) || "").trim(); if (!n) return;
+        await call(sb.from("categories").update({name: n}).eq("id", c.id));
+      } else if (a === "add") {
+        const n = (prompt("Name of the new tile inside " + c.name) || "").trim(); if (!n) return;
+        const sort = Math.max(0, ...list.filter(z => z.parent_id === c.id).map(z => z.sort)) + 1;
+        await call(sb.from("categories").insert({parent_id: c.id, name: n, sort}));
+      } else {
+        /* only this one tile is deleted; a tile that still has tiles inside it is not deleted */
+        if (hasKids) { toast("This tile has tiles inside it. Delete or move those first.", true); return; }
+        if (!confirm("Delete " + c.name + "? Products stay; only their link to this tile is removed.")) return;
+        await call(sb.from("categories").delete().eq("id", c.id));
+      }
+      m.remove(); await done();
+    }));
   }));
 }
 
@@ -571,4 +581,4 @@ async function pubedit() {
     e.preventDefault(); const d = Object.fromEntries(new FormData(e.target));
     act($(".btn"), async () => { for (const [k, v] of Object.entries(d)) await call(sb.rpc("set_public_page", {p_key: k, p_value: v.trim()})); Object.assign(cfg, d); toast("Saved."); });
   };
-                             }
+                     }
