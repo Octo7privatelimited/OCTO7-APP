@@ -25,13 +25,13 @@ function shopCss() {
 .pills::-webkit-scrollbar{display:none}
 .pill{flex:0 0 auto;border:1px solid var(--tline,#d5d9de);background:transparent;color:inherit;border-radius:999px;padding:8px 16px;font:inherit;cursor:pointer;white-space:nowrap}
 .pill.on{background:#1b1e23;color:#fff;border-color:#1b1e23}
-.mtabs{display:flex;width:100vw;margin:0 0 6px calc(50% - 50vw)}
-.mfill{flex:0 0 24px;border-bottom:1.5px solid #1b1e23}
-.mtabs .mtab{flex:1;position:relative;box-sizing:border-box;background:none;border:0;border-bottom:1.5px solid #1b1e23;border-radius:0;padding:7px 0 !important;margin:0 !important;min-height:0 !important;height:auto !important;line-height:1.2;box-shadow:none;font:inherit;font-weight:600;font-size:.8rem;letter-spacing:.1em;text-transform:uppercase;color:inherit;cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent;touch-action:manipulation;outline:none}
-.mtabs .mtab.on{border:0;border-top:1.5px solid #1b1e23;border-radius:0;padding:5.5px 0 8.5px !important;font-weight:700}
-.mtab.on::before,.mtab.on::after{content:"";position:absolute;top:-1.5px;bottom:0;width:24px;pointer-events:none;background-repeat:no-repeat;background-size:100% 100%}
-.mtab.on::before{right:100%;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 34' preserveAspectRatio='none'%3E%3Cpath d='M0 33.25C12 33.25 12 .75 24 .75' fill='none' stroke='%231b1e23' stroke-width='1.5' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E")}
-.mtab.on::after{left:100%;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 34' preserveAspectRatio='none'%3E%3Cpath d='M0 .75C12 .75 12 33.25 24 33.25' fill='none' stroke='%231b1e23' stroke-width='1.5' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E")}
+.mtabs{position:relative;display:flex;width:100vw;margin:0 0 6px calc(50% - 50vw)}
+.mfill{flex:0 0 18px}
+.mtabs .mtab{flex:1;position:relative;z-index:1;box-sizing:border-box;background:none;border:0;border-bottom:1.5px solid transparent;border-radius:0;padding:7px 0 !important;margin:0 !important;min-height:0 !important;height:auto !important;line-height:1.2;box-shadow:none;font:inherit;font-weight:600;font-size:.8rem;letter-spacing:.1em;text-transform:uppercase;color:inherit;cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent;touch-action:manipulation;outline:none;user-select:none;-webkit-user-select:none}
+.mtabs .mtab.on{font-weight:700}
+.mline{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:2}
+.mline path{fill:none;stroke:#1b1e23;stroke-width:1.5;stroke-linejoin:round}
+#shopBody{min-height:60vh}
 .tiles{display:flex;gap:14px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .tiles::-webkit-scrollbar{display:none}
 .tile{flex:0 0 auto;width:84px;display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer}
@@ -176,7 +176,7 @@ function shopRender() {
   $("#v").innerHTML = `<div class="mtabs" id="tabs"><span class="mfill"></span>${SHOP_TABS.map(t => `<button class="mtab${t === shopTab ? " on" : ""}" data-tab="${t}" type="button">${SHOP_TAB_LABEL[t] || t}</button>`).join("")}<span class="mfill"></span></div>
   <div id="tileBox"></div>
   <div id="shopBody"></div>`;
-  $("#tabs").querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { shopTab = b.dataset.tab; shopItem = ""; shopFilter = shopFilterNew(); shopPaint(); });
+  $("#tabs").querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { if (shopTab === b.dataset.tab) return; shopTab = b.dataset.tab; shopItem = ""; shopFilter = shopFilterNew(); shopPaint(); });
   shopPaint();
 }
 /* the products of the chosen main tab; a product of category All is listed under Womens, Mens and Kids too */
@@ -208,19 +208,35 @@ const SHOP_ART = {
 };
 const shopArtUrl = n => SHOP_ART[n] ? "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 110">${SHOP_ART[n]}</svg>`) : "";
 const shopTileKey = (cat, name) => `tiles/${cat}_${String(name).replace(/[^A-Za-z0-9]/g, "")}.webp`;
-function shopTileNext(img) {
-  const a = JSON.parse(img.dataset.srcs || "[]"), i = +(img.dataset.i || 0) + 1;
-  if (i < a.length) { img.dataset.i = i; img.src = a[i]; return; }
-  const s = document.createElement("span"); s.className = "pimg tph"; img.replaceWith(s);
+/* tile pictures: the built-in picture shows at once; the admin's own picture (Tile pictures) replaces it as soon as it is known to exist.
+   What is known is remembered, so a tab change never shows a blank or a changing picture. */
+const shopTilePics = {};
+const shopTileUrls = n => (shopTab === "All" ? ["Womens", "Mens", "Kids"] : [shopTab]).map(c => shopImgUrl(shopTileKey(c, n))).filter(Boolean);
+const shopTileBest = n => shopTileUrls(n).find(u => shopTilePics[u] === true) || shopArtUrl(n);
+function shopTileProbe(n) {
+  shopTileUrls(n).forEach(u => {
+    if (u in shopTilePics) return;
+    shopTilePics[u] = "p";
+    const im = new Image();
+    im.onload = () => { shopTilePics[u] = true; shopTileRefresh(); };
+    im.onerror = () => { shopTilePics[u] = false; };
+    im.src = u;
+  });
+}
+function shopTileRefresh() {
+  document.querySelectorAll("#tileBox img[data-n]").forEach(im => {
+    const u = shopTileBest(im.dataset.n);
+    if (u && im.getAttribute("src") !== u) im.src = u;
+  });
 }
 function shopTilesHtml() {
   const seasonOn = shopData.sw.some(z => z.kind === "season" && z.active);
   const names = (SHOP_ITEMS[shopTab] || []).filter(n => n !== "Festive Edits" || seasonOn);
   if (!names.length) return "";
   return `<div class="tiles">${names.map(n => {
-    const cats = shopTab === "All" ? ["Womens", "Mens", "Kids"] : [shopTab];
-    const srcs = cats.map(c => shopImgUrl(shopTileKey(c, n))).concat(shopArtUrl(n) ? [shopArtUrl(n)] : []).filter(Boolean);
-    const pic = srcs.length ? `<img class="pimg" data-srcs="${esc(JSON.stringify(srcs))}" src="${esc(srcs[0])}" alt="" loading="lazy" onerror="shopTileNext(this)">` : '<span class="pimg tph"></span>';
+    shopTileProbe(n);
+    const u = shopTileBest(n);
+    const pic = u ? `<img class="pimg" data-n="${esc(n)}" src="${esc(u)}" alt="">` : '<span class="pimg tph"></span>';
     return `<button class="tile${n === shopItem ? " on" : ""}" data-item="${esc(n)}" type="button">${pic}<span class="tn">${esc(n)}</span></button>`;
   }).join("")}</div>`;
 }
@@ -258,8 +274,22 @@ function shopPaintTiles() {
     shopPaintBody();
   });
 }
+/* the line under the tabs is one single smooth path: along the bottom, an S-curve up, along the top of the chosen tab, an S-curve down, and on along the bottom */
+function shopDrawTabs() {
+  const bar = $("#tabs"), on = bar && bar.querySelector(".mtab.on");
+  if (!bar || !on) return;
+  const NS = "http://www.w3.org/2000/svg";
+  let svg = bar.querySelector(".mline");
+  if (!svg) { svg = document.createElementNS(NS, "svg"); svg.setAttribute("class", "mline"); svg.setAttribute("aria-hidden", "true"); svg.appendChild(document.createElementNS(NS, "path")); bar.appendChild(svg); }
+  const bb = bar.getBoundingClientRect(), tb = on.getBoundingClientRect();
+  const w = bb.width, h = bb.height, l = tb.left - bb.left, r = tb.right - bb.left, W = 18, c = W / 2, yt = 0.75, yb = h - 0.75;
+  svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+  svg.firstChild.setAttribute("d", `M0 ${yb}H${l - W}C${l - c} ${yb} ${l - c} ${yt} ${l} ${yt}H${r}C${r + c} ${yt} ${r + c} ${yb} ${r + W} ${yb}H${w}`);
+}
+window.addEventListener("resize", () => shopDrawTabs());
 function shopPaint() {
   $("#tabs").querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === shopTab));
+  shopDrawTabs();
   shopPaintTiles();
   shopPaintBody();
 }
