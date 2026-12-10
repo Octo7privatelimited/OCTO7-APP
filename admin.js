@@ -314,22 +314,36 @@ function catPath(list, c) {
   for (let x = list.find(z => z.id === c.parent_id); x; x = list.find(z => z.id === x.parent_id)) p.unshift(x.name);
   return p.join(", ");
 }
+let catSel = "", catSub = "";
 async function catm() {
   adm();
   const list = await call(sb.from("categories").select("*").order("sort"));
-  const clr = (await call(sb.from("catalog_switches").select("kind,active"))).find(z => z.kind === "clearance");
   /* All needs no tile of its own: it shows every product */
   const skip = new Set(list.filter(c => c.main_key === "all").map(c => c.id));
   for (let more = true; more;) { more = false; for (const c of list) if (c.parent_id && skip.has(c.parent_id) && !skip.has(c.id)) { skip.add(c.id); more = true; } }
   const vis = list.filter(c => !skip.has(c.id));
+  /* one chip row for the main tiles (swipe sideways); Festive Edits and Stock Clearance get a second row for the tiles inside them */
+  const flat = catFlat(vis), roots = flat.filter(r => r.depth === 0).map(r => r.c);
+  if (!roots.find(z => z.id === catSel)) { catSel = roots.length ? roots[0].id : ""; catSub = ""; }
+  const selRow = roots.find(z => z.id === catSel), two = !!selRow && (selRow.main_key === "festive" || selRow.main_key === "clearance");
+  const subs = two ? vis.filter(c => c.parent_id === catSel).sort((a, b) => a.sort - b.sort) : [];
+  if (!subs.find(z => z.id === catSub)) catSub = "";
+  const i0 = Math.max(0, flat.findIndex(r => r.c.id === catSel));
+  let j0 = i0 + 1; while (j0 < flat.length && flat[j0].depth > 0) j0++;
+  let shown = flat.slice(i0, j0);
+  if (two && catSub) { const k = shown.findIndex(r => r.c.id === catSub); let e = k + 1; while (e < shown.length && shown[e].depth > shown[k].depth) e++; shown = [shown[0], ...shown.slice(k, e)]; }
+  else if (two) shown = shown.filter(r => r.depth <= 1);
+  const chip = (on, attr, label) => `<button type="button" ${attr} style="flex:none;white-space:nowrap;padding:8px 16px;border-radius:999px;border:1px solid ${on ? "#f3d98b" : "var(--line)"};background:${on ? "#f3d98b" : "transparent"};color:${on ? "#17171b" : "var(--mut)"};font:inherit;font-weight:700">${esc(label)}</button>`;
+  const chips = `<div style="display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none">${roots.map(z => chip(z.id === catSel, `data-cs="${z.id}"`, z.name)).join("")}</div>`
+    + (two ? `<div style="display:flex;gap:8px;overflow-x:auto;padding:0 0 10px;scrollbar-width:none">${chip(!catSub, 'data-css=""', "All")}${subs.map(z => chip(z.id === catSub, `data-css="${z.id}"`, z.name)).join("")}</div>` : "");
   const pill = on => `padding:7px 16px;border-radius:999px;border:1px solid ${on ? "#7ddc9a" : "var(--line)"};background:${on ? "#7ddc9a" : "transparent"};color:${on ? "#17171b" : "var(--mut)"};font:inherit;font-weight:700`;
-  $("#v").innerHTML = `<div class="card"><p class="note">Tap ON or OFF to show or hide a tile for customers. Tap Edit to rename a tile, add a tile inside it, or delete it. The heading inside the Festive Edits tile (Christmas Edit, Diwali Edit...) is changed from its Edit.</p></div>` +
-    `<div class="card" style="padding:4px 14px">` + catFlat(vis).map(({c, depth}) => `<div class="row" style="padding:10px 0"><span style="min-width:0"><b style="color:${["#f3d98b", "#f3d98b", "#7dd3fc", "#f1f2f6"][Math.min(depth, 3)]}">${esc(depth < 2 ? c.name.toUpperCase() : c.name)}</b>${depth ? `<br><span style="color:#9aa0ad;font-size:.78rem">${esc(catPath(list, c))}</span>` : ""}${c.main_key === "festive" ? `<br><span class="note">Heading inside: ${esc(c.heading || "not set")}</span>` : ""}</span>
+  $("#v").innerHTML = `<div class="card"><p class="note">Tap ON or OFF to show or hide a tile for customers. Tap Edit to rename a tile, add a tile inside it, or delete it. The heading inside the Festive Edits tile (Christmas Edit, Diwali Edit...) is changed from its Edit. Stock Clearance works the same way: ON shows the Stock Clearance tab to customers.</p></div>` +
+    chips + `<div class="card" style="padding:4px 14px">` + shown.map(({c, depth}) => `<div class="row" style="padding:10px 0"><span style="min-width:0"><b style="color:${["#f3d98b", "#f3d98b", "#7dd3fc", "#f1f2f6"][Math.min(depth, 3)]}">${esc(depth < 2 ? c.name.toUpperCase() : c.name)}</b>${depth ? `<br><span style="color:#9aa0ad;font-size:.78rem">${esc(catPath(list, c))}</span>` : ""}${c.main_key === "festive" ? `<br><span class="note">Heading inside: ${esc(c.heading || "not set")}</span>` : ""}</span>
       <span style="display:flex;gap:8px;align-items:center;flex:none"><button type="button" data-ct="${c.id}" data-a="tog" style="${pill(c.is_active)}">${c.is_active ? "ON" : "OFF"}</button><button class="link" type="button" data-ct="${c.id}" data-a="edit" style="padding:7px 4px">Edit</button></span></div>`).join("")
-    + (clr ? `<div class="row" style="padding:10px 0"><span style="min-width:0"><b style="color:#f3d98b">STOCK CLEARANCE</b></span><span style="display:flex;gap:8px;align-items:center;flex:none"><button type="button" data-clr="1" style="${pill(clr.active)}">${clr.active ? "ON" : "OFF"}</button></span></div>` : "") + "</div>";
-  const cb = $("#v").querySelector("[data-clr]");
-  if (cb) cb.onclick = () => act(cb, async () => { await call(sb.rpc("set_clearance", {p_on: !clr.active})); await done(); });
+    + "</div>";
   const done = async () => { toast("Updated."); await catm(); };
+  $("#v").querySelectorAll("[data-cs]").forEach(b => b.onclick = () => { catSel = b.dataset.cs; catSub = ""; catm(); });
+  $("#v").querySelectorAll("[data-css]").forEach(b => b.onclick = () => { catSub = b.dataset.css; catm(); });
   $("#v").querySelectorAll("[data-ct]").forEach(b => b.onclick = () => act(b, async () => {
     const c = list.find(z => z.id === b.dataset.ct);
     if (b.dataset.a === "tog") { await call(sb.from("categories").update({is_active: !c.is_active}).eq("id", c.id)); return done(); }
@@ -381,7 +395,7 @@ async function prodm() {
   const clearance = sw.find(s => s.kind === "clearance");
   const typeOf = x => {
     if (x.offer_type === "seasonal") { const s = swOf[x.season_key]; return "Seasonal: " + (s ? s.heading + (s.active ? ", ON" : ", OFF") : ""); }
-    if (x.offer_type === "clearance") return "Stock Clearance Offer" + (clearance ? (clearance.active ? ", ON" : ", OFF") : "");
+    if (x.offer_type === "clearance") return "Stock Clearance Offer";
     const o = OFFER_NAMES.find(z => z[0] === (x.offer_type || ""));
     return o ? o[1] : "Normal Product";
   };
@@ -468,12 +482,23 @@ function prodForm(x, sw, stock, ct) {
     }
     return null;
   };
+  /* the same tile inside Festive Edits or Stock Clearance: the same names below Women, Men, Kids or Teens (as far down as that tree goes) */
+  const mirror = (top, leafId) => {
+    const names = []; let root = null;
+    for (let c = T.find(z => z.id === leafId); c; c = T.find(z => z.id === c.parent_id)) { if (c.parent_id) names.unshift(c.name); else root = c; }
+    const ti = names.indexOf("Teens"), start = kidsOf(top.id).find(c => c.name.toLowerCase() === (ti >= 0 ? "teens" : root.name.toLowerCase()));
+    let n = start; if (!n) return null;
+    for (const nm of ti >= 0 ? names.slice(ti + 1) : names) { const k = kidsOf(n.id).find(c => c.name.toLowerCase() === nm.toLowerCase()); if (!k) break; n = k; }
+    return n;
+  };
+  const clrRow = (ct.list || []).find(c => c.main_key === "clearance");
   const myLinks = (ct.links || []).filter(l => l.product_id === x.id).map(l => l.category_id);
   for (const l of (ct.links || []).filter(l => l.product_id === x.id)) {
     if (chain.length && twinOf(chain[chain.length - 1]) && twinOf(chain[chain.length - 1]).id === l.category_id) { bothOn = true; continue; }
     const node = T.find(c => c.id === l.category_id), root = rootOf(node);
     if (!root) continue;
     if (root.main_key === "festive") { festOn = true; continue; }
+    if (root.main_key === "clearance") continue;
     const path = []; for (let c = node; c && c.parent_id; c = T.find(z => z.id === c.parent_id)) path.unshift(c.id);
     if (chain.length && twinOf(path[path.length - 1]) && myLinks.includes(chain[chain.length - 1])) { bothOn = true; continue; }
     chain = path; if (!ccInit) ccInit = {men: "Mens", women: "Womens", kids: "Kids"}[root.main_key] || "";
@@ -542,7 +567,7 @@ function prodForm(x, sw, stock, ct) {
   /* the ON tick shows only for Stock Clearance */
   const syncType = () => {
     const t = g("ot").value;
-    f.querySelector("[data-on]").hidden = t !== "clearance";
+    f.querySelector("[data-on]").hidden = true;
     if (t === "clearance") {
       const s = sw.find(z => z.kind === "clearance");
       g("on").checked = !!(s && s.active);
@@ -569,10 +594,13 @@ function prodForm(x, sw, stock, ct) {
       const ccKey = MAIN_OF[g("cc").value], root = T.find(c => c.main_key === ccKey), leaf = chain[chain.length - 1];
       if (!root) throw new Error("Choose the category: Men, Women or Kids.");
       if (!leaf || kidsOf(leaf).length) throw new Error("Choose the last tile, for example Women > Ethnic Wear > Kurtas & Kurtis > Straight Kurtas.");
-      const catIds = [leaf], festName = chain.some(cid => (T.find(c => c.id === cid) || {}).name === "Teens") ? "teens" : root.name.toLowerCase(), festTile = fest && kidsOf(fest.id).find(c => c.name.toLowerCase() === festName);
-      const twin = g("both").checked && twinOf(leaf);
+      const catIds = [leaf], twin = g("both").checked && twinOf(leaf);
       if (twin) catIds.push(twin.id);
-      if (g("fest").checked) { if (!festTile) throw new Error("Festive Edits has no " + root.name + " tile."); catIds.push(festTile.id); }
+      for (const [on, top, label] of [[g("fest").checked, fest, "Festive Edits"], [type === "clearance", clrRow, "Stock Clearance"]]) {
+        if (!on) continue;
+        if (!top) throw new Error(label + " has no tiles yet. Run the SQL file tiles3.sql in Supabase first.");
+        for (const id of twin ? [leaf, twin.id] : [leaf]) { const m = mirror(top, id); if (!m) throw new Error(label + " has no " + root.name + " tile."); catIds.push(m.id); }
+      }
       const sizes = [...new Set([...SIZE_CHOICES.filter(s => sizesSel.has(s)), ...csvList(g("osz").value)])];
       const uploaded = [];
       try {
@@ -581,7 +609,7 @@ function prodForm(x, sw, stock, ct) {
           name: g("name").value.trim(), price, pv: +g("pv").value,
           pool_category: g("cat").value ? +g("cat").value : null, hsn_code: g("hsn").value.trim(), gst_percent: g("gst").value === "" ? null : +g("gst").value,
           catalog_category: g("cc").value, is_combo: g("combo").checked, combo_items: g("ci").value.trim(),
-          offer_type: type || null, offer_on: type === "clearance" ? g("on").checked : null,
+          offer_type: type || null, offer_on: null,
           category_ids: catIds,
           sizes, colours: csvList(g("cl").value),
           image_paths: photos.concat(uploaded), stock_qty: qtyTxt === "" ? null : +qtyTxt}}));
@@ -615,4 +643,4 @@ async function pubedit() {
     e.preventDefault(); const d = Object.fromEntries(new FormData(e.target));
     act($(".btn"), async () => { for (const [k, v] of Object.entries(d)) await call(sb.rpc("set_public_page", {p_key: k, p_value: v.trim()})); Object.assign(cfg, d); toast("Saved."); });
   };
-             }
+}
