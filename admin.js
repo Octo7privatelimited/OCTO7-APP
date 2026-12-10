@@ -308,6 +308,12 @@ function catFlat(list, parent = null, depth = 0) {
   return list.filter(c => (c.parent_id || null) === parent).sort((a, b) => a.sort - b.sort)
     .flatMap(c => [{c, depth}, ...catFlat(list, c.id, depth + 1)]);
 }
+/* the names of the tiles above a tile, for example "Women, Ethnic Wear" */
+function catPath(list, c) {
+  const p = [];
+  for (let x = list.find(z => z.id === c.parent_id); x; x = list.find(z => z.id === x.parent_id)) p.unshift(x.name);
+  return p.join(", ");
+}
 async function catm() {
   adm();
   const list = await call(sb.from("categories").select("*").order("sort"));
@@ -317,7 +323,7 @@ async function catm() {
   const vis = list.filter(c => !skip.has(c.id));
   const pill = on => `padding:7px 16px;border-radius:999px;border:1px solid ${on ? "#7ddc9a" : "var(--line)"};background:${on ? "#7ddc9a" : "transparent"};color:${on ? "#17171b" : "var(--mut)"};font:inherit;font-weight:700`;
   $("#v").innerHTML = `<div class="card"><p class="note">Tap ON or OFF to show or hide a tile for customers. Tap Edit to rename a tile, add a tile inside it, or delete it. The heading inside the Festive Edits tile (Christmas Edit, Diwali Edit...) is changed from its Edit.</p></div>` +
-    `<div class="card" style="padding:4px 14px">` + catFlat(vis).map(({c, depth}) => `<div class="row" style="padding:10px 0"><span style="min-width:0"><b style="color:${["#ffd166", "#7dd3fc", "#f9a8d4", "#f1f2f6"][Math.min(depth, 3)]}">${esc(c.name)}</b>${c.main_key === "festive" ? `<br><span class="note">Heading inside: ${esc(c.heading || "not set")}</span>` : ""}</span>
+    `<div class="card" style="padding:4px 14px">` + catFlat(vis).map(({c, depth}) => `<div class="row" style="padding:10px 0"><span style="min-width:0"><b style="color:${["#f3d98b", "#f3d98b", "#7dd3fc", "#f1f2f6"][Math.min(depth, 3)]}">${esc(depth < 2 ? c.name.toUpperCase() : c.name)}</b>${depth ? `<br><span style="color:#9aa0ad;font-size:.78rem">${esc(catPath(list, c))}</span>` : ""}${c.main_key === "festive" ? `<br><span class="note">Heading inside: ${esc(c.heading || "not set")}</span>` : ""}</span>
       <span style="display:flex;gap:8px;align-items:center;flex:none"><button type="button" data-ct="${c.id}" data-a="tog" style="${pill(c.is_active)}">${c.is_active ? "ON" : "OFF"}</button><button class="link" type="button" data-ct="${c.id}" data-a="edit" style="padding:7px 4px">Edit</button></span></div>`).join("") + "</div>";
   const done = async () => { toast("Updated."); await catm(); };
   $("#v").querySelectorAll("[data-ct]").forEach(b => b.onclick = () => act(b, async () => {
@@ -443,12 +449,23 @@ function prodForm(x, sw, stock, ct) {
   const kidsOf = id => T.filter(c => c.parent_id === id).sort((p, q) => p.sort - q.sort);
   const rootOf = c => { while (c && c.parent_id) c = T.find(z => z.id === c.parent_id); return c; };
   /* the tile this product sits in now (one normal tile, and maybe one Festive Edits tile) */
-  let chain = [], festOn = false, ccInit = x.catalog_category || "";
+  let chain = [], festOn = false, bothOn = false, ccInit = x.catalog_category || "";
+  /* Teens > Boys or Girls > item: the same item under the other gender too (for "both" products) */
+  const twinOf = id => {
+    const leaf = T.find(c => c.id === id), gen = leaf && T.find(c => c.id === leaf.parent_id), teen = gen && T.find(c => c.id === gen.parent_id);
+    const kidsRoot = teen && T.find(c => c.id === teen.parent_id);
+    if (!kidsRoot || kidsRoot.main_key !== "kids" || teen.name !== "Teens") return null;
+    const other = kidsOf(teen.id).find(z => z.id !== gen.id);
+    return other ? kidsOf(other.id).find(z => z.name === leaf.name) || null : null;
+  };
+  const myLinks = (ct.links || []).filter(l => l.product_id === x.id).map(l => l.category_id);
   for (const l of (ct.links || []).filter(l => l.product_id === x.id)) {
+    if (chain.length && twinOf(chain[chain.length - 1]) && twinOf(chain[chain.length - 1]).id === l.category_id) { bothOn = true; continue; }
     const node = T.find(c => c.id === l.category_id), root = rootOf(node);
     if (!root) continue;
     if (root.main_key === "festive") { festOn = true; continue; }
     const path = []; for (let c = node; c && c.parent_id; c = T.find(z => z.id === c.parent_id)) path.unshift(c.id);
+    if (chain.length && twinOf(path[path.length - 1]) && myLinks.includes(chain[chain.length - 1])) { bothOn = true; continue; }
     chain = path; if (!ccInit) ccInit = {men: "Mens", women: "Womens", kids: "Kids"}[root.main_key] || "";
   }
   $("#v").innerHTML = `<button class="link" id="pb" type="button">← Back to products</button>
@@ -460,6 +477,8 @@ function prodForm(x, sw, stock, ct) {
     <label>Offer price (₹), the customer pays this<input name="price" type="number" min="1" step="0.01" required inputmode="decimal" placeholder="Example: 1200" value="${x.price ?? ""}"></label>
     <label>Discount (% OFF), worked out from the two prices; you can also type it here to set the offer price<input name="off" type="number" min="0" max="99" step="1" inputmode="decimal"></label>
     <label>PV<input name="pv" type="number" min="0" step="0.01" required inputmode="decimal" value="${x.pv ?? 0}"></label>
+    <div data-age hidden><label>Age from (years, for Kids and Teens)<input name="amin" type="number" min="0" max="25" step="0.5" inputmode="decimal" placeholder="Example: 3" value="${x.age_min ?? ""}"></label>
+    <label>Age to (years)<input name="amax" type="number" min="0" max="25" step="0.5" inputmode="decimal" placeholder="Example: 5" value="${x.age_max ?? ""}"></label></div>
     <label>HSN code<input name="hsn" autocomplete="off" value="${esc(x.hsn_code || "")}"></label>
     <label>GST % included in the price (empty = company rate)<input name="gst" type="number" min="0" max="100" step="0.01" inputmode="decimal" value="${x.gst_percent ?? ""}"></label>
     <label>Pool category<select name="cat"${isNew ? " required" : ""}>${isNew ? '<option value="" disabled selected>Choose category</option>' : '<option value="">No category</option>'}${POOL_CATS.map(c => `<option value="${c}"${+x.pool_category === c ? " selected" : ""}>Category ${c}</option>`).join("")}</select></label>
@@ -467,6 +486,7 @@ function prodForm(x, sw, stock, ct) {
     <div data-on hidden><label style="display:flex;align-items:center;gap:10px;margin:8px 0"><input type="checkbox" name="on" style="width:auto;flex:none"><span id="onl"></span></label></div>
     <label>Category<select name="cc" required><option value="" disabled>Choose category</option>${[["Mens", "Men"], ["Womens", "Women"], ["Kids", "Kids"]].map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select></label>
     <div id="ctsel"></div>
+    <div data-both hidden><label style="display:flex;align-items:center;gap:10px;margin:8px 0"><input type="checkbox" name="both" style="width:auto;flex:none"><span>This item is for both Boys and Girls (show it under the other one too)</span></label></div>
     <label style="display:flex;align-items:center;gap:10px;margin:8px 0"><input type="checkbox" name="fest" style="width:auto;flex:none"><span>Also show this product in Festive Edits</span></label>
     <div data-fh hidden><label>Festive Edits heading (shown inside the Festive Edits tile)<input name="fh" autocomplete="off" placeholder="Example: Christmas Edit" value="${esc(fest ? fest.heading || "" : "")}"></label></div>
     <label style="display:flex;align-items:center;gap:10px;margin:8px 0"><input type="checkbox" name="combo" style="width:auto;flex:none"${x.is_combo ? " checked" : ""}><span>This is a combo (more than one item)</span></label>
@@ -497,6 +517,8 @@ function prodForm(x, sw, stock, ct) {
     }
     $("#ctsel").innerHTML = h;
     $("#ctsel").querySelectorAll("[data-lv]").forEach(sel => sel.onchange = () => { chain = chain.slice(0, +sel.dataset.lv); if (sel.value) chain.push(sel.value); paintTiles(); });
+    f.querySelector("[data-both]").hidden = !(chain.length && twinOf(chain[chain.length - 1]));
+    f.querySelector("[data-age]").hidden = g("cc").value !== "Kids";
   };
   /* original price, offer price and % OFF stay in step */
   const calcOff = () => {
@@ -518,7 +540,7 @@ function prodForm(x, sw, stock, ct) {
     }
   };
   const syncFh = () => { f.querySelector("[data-fh]").hidden = !g("fest").checked; };
-  g("cc").value = ccInit; g("fest").checked = festOn;
+  g("cc").value = ccInit; g("fest").checked = festOn; g("both").checked = bothOn;
   g("fest").onchange = syncFh;
   paintPhotos(); paintSizes(); paintTiles(); calcOff(); syncType(); syncFh();
   g("ot").onchange = syncType;
@@ -538,6 +560,8 @@ function prodForm(x, sw, stock, ct) {
       if (!root) throw new Error("Choose the category: Men, Women or Kids.");
       if (!leaf || kidsOf(leaf).length) throw new Error("Choose the last tile, for example Women > Ethnic Wear > Kurtas & Kurtis > Straight Kurtas.");
       const catIds = [leaf], festTile = fest && kidsOf(fest.id).find(c => c.name.toLowerCase() === root.name.toLowerCase());
+      const twin = g("both").checked && twinOf(leaf);
+      if (twin) catIds.push(twin.id);
       if (g("fest").checked) { if (!festTile) throw new Error("Festive Edits has no " + root.name + " tile."); catIds.push(festTile.id); }
       const sizes = [...new Set([...SIZE_CHOICES.filter(s => sizesSel.has(s)), ...csvList(g("osz").value)])];
       const uploaded = [];
@@ -554,7 +578,7 @@ function prodForm(x, sw, stock, ct) {
         /* the original price and the item type are saved straight on the product row */
         const fh = g("fh").value.trim();
         if (fest && fh && g("fest").checked) await call(sb.from("categories").update({heading: fh}).eq("id", fest.id));
-        await call(sb.from("products").update({mrp: mrpTxt === "" ? null : +mrpTxt}).eq("id", id));
+        await call(sb.from("products").update({mrp: mrpTxt === "" ? null : +mrpTxt, age_min: g("cc").value === "Kids" && g("amin").value !== "" ? +g("amin").value : null, age_max: g("cc").value === "Kids" && g("amax").value !== "" ? +g("amax").value : null}).eq("id", id));
       } catch (ex) { await removeProductFiles(uploaded); throw ex; }
       await removeProductFiles(origPhotos.filter(p => !photos.includes(p)));
       toast("Product saved."); await prodm();
