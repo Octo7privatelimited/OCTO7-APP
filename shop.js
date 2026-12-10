@@ -1,7 +1,7 @@
 /* OCTO7 | shop.js - products, product page, cart and orders */
 const SHOP_TABS = ["All", "Mens", "Womens", "Kids", "Festive", "Clearance"];
 const SHOP_TAB_LABEL = {Mens: "Men", Womens: "Women", Festive: "Festive Edits", Clearance: "Stock Clearance"};
-const SHOP_MAIN = {Mens: "men", Womens: "women", Kids: "kids", Festive: "festive"};
+const SHOP_MAIN = {Mens: "men", Womens: "women", Kids: "kids", Festive: "festive", Clearance: "clearance"};
 const SHOP_OFFERS = [["special", "Special Offer"], ["seasonal", "Seasonal Offers"], ["clearance", "Stock Clearance Offer"]];
 const SHOP_OFFER_CATS = ["All", "Womens", "Mens", "Kids"];
 const SHOP_SORTS = [["new", "What's New"], ["low", "Price: Low to High"], ["high", "Price: High to Low"], ["disc", "Discount"]];
@@ -12,7 +12,7 @@ const shopCardList = () => shopTab === "Clearance" ? SHOP_CARDS_CLR : SHOP_CARDS
 const SHOP_PRICES = [["Under ₹500", "", 500], ["₹500 - ₹1000", 500, 1000], ["₹1000 - ₹2000", 1000, 2000], ["Above ₹2000", 2000, ""]];
 const SHOP_AGES = {Kids: [["0-2", "0 - 2 years"], ["3-5", "3 - 5 years"], ["6-8", "6 - 8 years"], ["9-12", "9 - 12 years"]], Teens: [["13-15", "13 - 15 years"], ["16-19", "16 - 19 years"]]};
 const shopFilterNew = () => ({disc: 0, min: "", max: "", sizes: [], colours: [], age: ""});
-let shopClr = "", shopTab = "All", shopPath = [], shopOffer = "special", shopOfferCat = "All", shopOpen = null, shopView = "list";
+let shopTab = "All", shopPath = [], shopOffer = "special", shopOfferCat = "All", shopOpen = null, shopView = "list";
 let shopFilter = shopFilterNew(), shopSort = "new";
 let shopSel = {size: "", colour: "", qty: 1}, shopLines = [], shopOwner = "";
 let shopData = {items: [], orders: [], sw: [], cats: [], links: [], clearanceOn: false};
@@ -42,7 +42,7 @@ function shopCss() {
 .tiles .tile,.tiles .tile:hover,.tiles .tile:active,.tiles .tile:focus,.tiles .tile:focus-visible{background:none !important;box-shadow:none !important;border:0 !important;transform:none !important;filter:none !important}
 .tiles .tile .tn{background:none !important;box-shadow:none !important;border:0 !important;padding:0 !important}
 .pills .pill,.chips .chip{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-.tile .tn{font-size:.8rem;max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile .tn{font-size:.72rem;line-height:1.15;max-width:84px;text-align:center;white-space:normal;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .tile.on .tn{color:var(--brand,#c2185b);font-weight:700}
 .ocs{display:flex;gap:12px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .ocs::-webkit-scrollbar{display:none}
@@ -197,28 +197,19 @@ function shopRender() {
 /* tabs: All always; Men, Women, Kids and Festive Edits only while the admin has them ON */
 const shopRow = k => shopData.cats.find(c => c.main_key === k);
 const shopKids = id => shopData.cats.filter(c => c.parent_id === id && c.is_active).sort((a, b) => a.sort - b.sort);
-const shopTabs = () => SHOP_TABS.filter(t => t === "All" || (t === "Clearance" ? shopData.clearanceOn : shopRow(SHOP_MAIN[t]) && shopRow(SHOP_MAIN[t]).is_active));
+const shopTabs = () => SHOP_TABS.filter(t => t === "All" || (shopRow(SHOP_MAIN[t]) && shopRow(SHOP_MAIN[t]).is_active));
 const shopNode = () => shopPath.length ? shopData.cats.find(c => c.id === shopPath[shopPath.length - 1]) : shopRow(SHOP_MAIN[shopTab]);
 /* All shows every product. Any other tab or tile shows the products of its own tile and of every tile inside it (each product once),
    and below the tiles inside it, so the customer can go deeper step by step */
 const shopSub = id => [id, ...shopKids(id).flatMap(k => shopSub(k.id))];
-/* which of Mens, Womens, Kids or Teens a product belongs to, from the tiles it is linked to */
-const shopRootOf = x => {
-  const cats = shopData.cats, MAP = {men: "Mens", women: "Womens", kids: "Kids"};
-  for (const l of shopData.links.filter(l => l.product_id === x.id)) {
-    let c = cats.find(z => z.id === l.category_id), teen = false, root = null;
-    for (; c; c = cats.find(z => z.id === c.parent_id)) { if (c.name === "Teens" && c.parent_id) teen = true; if (!c.parent_id) root = c; }
-    if (root && MAP[root.main_key]) return teen && root.main_key === "kids" ? "Teens" : MAP[root.main_key];
-  }
-  return ["Mens", "Womens", "Kids"].includes(x.catalog_category) ? x.catalog_category : "";
-};
 const shopTabList = () => {
   if (shopTab === "All") return shopData.items;
-  if (shopTab === "Clearance") return shopData.items.filter(x => x.offer_type === "clearance" && (!shopClr || shopRootOf(x) === shopClr));
   const n = shopNode();
   if (!n) return [];
   const ids = new Set(shopSub(n.id)), pids = new Set(shopData.links.filter(l => ids.has(l.category_id)).map(l => l.product_id));
-  return shopData.items.filter(x => pids.has(x.id));
+  const inTree = shopData.items.filter(x => pids.has(x.id));
+  /* clearance products saved before the clearance tiles existed show on the first page only */
+  return shopTab === "Clearance" && !shopPath.length ? [...inTree, ...shopData.items.filter(x => x.offer_type === "clearance" && !pids.has(x.id))] : inTree;
 };
 /* a simple picture for every tile; the admin's own picture (Tile pictures) comes first */
 const SHOP_ART = {
@@ -265,17 +256,22 @@ function shopTileRefresh() {
 }
 function shopTilesHtml() {
   if (shopTab === "All") return "";
-  if (shopTab === "Clearance") return `<div class="tiles">${[["Mens", "Men", "Shirts"], ["Womens", "Women", "Kurtas"], ["Kids", "Kids", "Boys"], ["Teens", "Teens", "Teens"]].map(([k, l, art]) => shopTileBtn({name: l, art}, `data-clr="${k}"`, k === shopClr)).join("")}</div>`;
   const n = shopNode(); if (!n) return "";
   const kids = shopKids(n.id);
   const head = shopTab === "Festive" && !shopPath.length && n.heading ? `<h2 class="sh3" style="margin-top:4px">${esc(n.heading)}</h2>` : "";
-  const back = shopPath.length ? `<div class="fsb" style="margin-bottom:6px"><button id="tback" type="button">← Back</button><b>${esc(n.name)}</b></div>` : "";
+  const back = shopPath.length ? `<div class="fsb" style="margin-bottom:6px"><button id="tback" type="button">← Back</button><b style="font-size:.88rem">${esc([SHOP_TAB_LABEL[shopTab] || shopTab, ...shopPath.map(id => (shopData.cats.find(c => c.id === id) || {}).name)].join(" › "))}</b></div>` : "";
   if (!kids.length) return head + back;
   return head + back + `<div class="tiles">${kids.map(k => shopTileBtn(k, `data-cat="${k.id}"`, false)).join("")}</div>`;
 }
-const shopTeen = () => shopTab === "Kids" ? shopPath.map(id => shopData.cats.find(c => c.id === id)).find(c => c && c.name === "Teens") : null;
+/* "Teens" or "Kids" while the customer is inside the Kids or Teens tiles (of any tab), otherwise "" */
+const shopAgeKind = () => {
+  const nodes = shopPath.map(id => shopData.cats.find(c => c.id === id)).filter(Boolean);
+  if (nodes.some(c => c.name === "Teens")) return "Teens";
+  return shopTab === "Kids" || (nodes[0] && nodes[0].name === "Kids") ? "Kids" : "";
+};
+const SHOP_ALIAS = {Women: "Kurtas", Men: "Shirts", Kids: "Boys"};
 function shopTileBtn(k, attr, on) {
-  const an = k.art || k.name;
+  const an = k.art || SHOP_ALIAS[k.name] || k.name;
   shopTileProbe(an);
   const u = shopTileBest(an);
   const pic = u ? `<img class="pimg" data-n="${esc(an)}" src="${esc(u)}" alt="">` : '<span class="pimg tph"></span>';
@@ -288,7 +284,7 @@ function shopCardsHtml() {
   <div class="pills"><button class="pill" data-cats="1" type="button">Categories</button>${SHOP_PRICES.map(([l, a, b], i) => `<button class="pill${pOn(a, b) ? " on" : ""}" data-pr="${i}" type="button">${l}</button>`).join("")}</div>`;
 }
 /* Kids and Teens: Age and Sort sit at the bottom of the screen; the page has room under the last cards */
-const shopAgeList = () => SHOP_AGES[(shopTab === "Clearance" ? shopClr === "Teens" : shopTeen()) ? "Teens" : "Kids"];
+const shopAgeList = () => SHOP_AGES[shopAgeKind() || "Kids"];
 const shopAgeBar = () => { const a = shopAgeList().find(z => z[0] === shopFilter.age); return `<div style="height:70px"></div><div class="bbar"><button id="agebtn" type="button">Age${a ? ": " + a[1] : ""}</button><button id="sbtn2" type="button">Sort</button></div>`; };
 function shopAgeSheet() {
   const m = shopSheet(), box = m.firstChild;
@@ -300,7 +296,7 @@ function shopBodyHtml() {
   if (shopTab !== "Offers") {
     const list = shopApply(shopTabList());
     const top = ["Mens", "Womens", "Kids", "Clearance"].includes(shopTab) ? shopCardsHtml() : "";
-    const bottom = shopTab === "Kids" || (shopTab === "Clearance" && (shopClr === "Kids" || shopClr === "Teens")) ? shopAgeBar() : "";
+    const bottom = shopAgeKind() ? shopAgeBar() : "";
     return top + shopBar() + shopGrid(list) + bottom;
   }
   /* Offers: Special Offer is the default, Seasonal Offers shows only the headings the admin has turned ON, Stock Clearance only when it is ON;
@@ -324,7 +320,6 @@ function shopBodyHtml() {
 function shopPaintTiles() {
   const box = $("#tileBox");
   box.innerHTML = shopTilesHtml();
-  box.querySelectorAll("[data-clr]").forEach(b => b.onclick = () => { shopClr = shopClr === b.dataset.clr ? "" : b.dataset.clr; shopFilter = shopFilterNew(); shopPaintTiles(); shopPaintBody(); });
   box.querySelectorAll("[data-cat]").forEach(b => b.onclick = () => { shopPath.push(b.dataset.cat); shopFilter = shopFilterNew(); shopPaintTiles(); shopPaintBody(); });
   const tb = $("#tback", box);
   if (tb) tb.onclick = () => { shopPath.pop(); shopFilter = shopFilterNew(); shopPaintTiles(); shopPaintBody(); };
@@ -454,4 +449,4 @@ function shopCartView() {
     await call(sb.rpc("place_cart_order", {p_items: items}));
     shopLines = []; toast("Order placed."); await shopLoad();
   });
-                                                     }
+}
