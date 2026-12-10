@@ -6,13 +6,13 @@ const SHOP_OFFERS = [["special", "Special Offer"], ["seasonal", "Seasonal Offers
 const SHOP_OFFER_CATS = ["All", "Womens", "Mens", "Kids"];
 const SHOP_SORTS = [["new", "What's New"], ["low", "Price: Low to High"], ["high", "Price: High to Low"], ["disc", "Discount"]];
 /* offer cards, price chips and age ranges: change the numbers here whenever the rates are decided */
-const SHOP_CARDS = [["d", 10, "10% Offer"], ["d", 20, "20% Offer"], ["d", 30, "30% Offer"], ["d", 40, "40% Offer"], ["d", 50, "50% Offer"], ["p", 499, "Below 499"], ["p", 999, "Below 999"]];
-const SHOP_CARDS_CLR = [["d", 40, "40% Offer"], ["d", 50, "50% Offer"], ["d", 60, "60% Offer"], ["d", 70, "70% Offer"], ["p", 499, "Below 499"], ["p", 999, "Below 999"]];
+const SHOP_CARDS = [["d", 10, "10% Offer"], ["d", 20, "20% Offer"], ["d", 30, "30% Offer"], ["d", 40, "40% Offer"], ["d", 50, "50% Offer"], ["p", 499, "Below ₹499"], ["p", 999, "Below ₹999"]];
+const SHOP_CARDS_CLR = [["d", 40, "40% Offer"], ["d", 50, "50% Offer"], ["d", 60, "60% Offer"], ["d", 70, "70% Offer"], ["p", 499, "Below ₹499"], ["p", 999, "Below ₹999"]];
 const shopCardList = () => shopTab === "Clearance" ? SHOP_CARDS_CLR : SHOP_CARDS;
 const SHOP_PRICES = [["Under ₹500", "", 500], ["₹500 - ₹1000", 500, 1000], ["₹1000 - ₹2000", 1000, 2000], ["Above ₹2000", 2000, ""]];
 const SHOP_AGES = {Kids: [["0-2", "0 - 2 years"], ["3-5", "3 - 5 years"], ["6-8", "6 - 8 years"], ["9-12", "9 - 12 years"]], Teens: [["13-15", "13 - 15 years"], ["16-19", "16 - 19 years"]]};
 const shopFilterNew = () => ({disc: 0, min: "", max: "", sizes: [], colours: [], age: ""});
-let shopClr = "Mens", shopTab = "All", shopPath = [], shopOffer = "special", shopOfferCat = "All", shopOpen = null, shopView = "list";
+let shopClr = "", shopTab = "All", shopPath = [], shopOffer = "special", shopOfferCat = "All", shopOpen = null, shopView = "list";
 let shopFilter = shopFilterNew(), shopSort = "new";
 let shopSel = {size: "", colour: "", qty: 1}, shopLines = [], shopOwner = "";
 let shopData = {items: [], orders: [], sw: [], cats: [], links: [], clearanceOn: false};
@@ -214,7 +214,7 @@ const shopRootOf = x => {
 };
 const shopTabList = () => {
   if (shopTab === "All") return shopData.items;
-  if (shopTab === "Clearance") return shopData.items.filter(x => x.offer_type === "clearance" && shopRootOf(x) === shopClr);
+  if (shopTab === "Clearance") return shopData.items.filter(x => x.offer_type === "clearance" && (!shopClr || shopRootOf(x) === shopClr));
   const n = shopNode();
   if (!n) return [];
   const ids = new Set(shopSub(n.id)), pids = new Set(shopData.links.filter(l => ids.has(l.category_id)).map(l => l.product_id));
@@ -265,33 +265,20 @@ function shopTileRefresh() {
 }
 function shopTilesHtml() {
   if (shopTab === "All") return "";
+  if (shopTab === "Clearance") return `<div class="tiles">${[["Mens", "Men", "Shirts"], ["Womens", "Women", "Kurtas"], ["Kids", "Kids", "Boys"], ["Teens", "Teens", "Teens"]].map(([k, l, art]) => shopTileBtn({name: l, art}, `data-clr="${k}"`, k === shopClr)).join("")}</div>`;
   const n = shopNode(); if (!n) return "";
-  const tn = shopTeen();
-  if (tn) {
-    /* Teens: Boys / Girls tabs, then Ethnic / Western, then a row of small cards that go deeper step by step */
-    const i = shopPath.indexOf(tn.id), gen = shopPath[i + 1], grp = shopPath[i + 2];
-    const pills = (list, sel, attr) => `<div class="pills">${list.map(g => `<button class="pill${g.id === sel ? " on" : ""}" ${attr}="${g.id}" type="button">${esc(g.name)}</button>`).join("")}</div>`;
-    let h = `<div class="fsb" style="margin-bottom:6px"><button id="tback" type="button">← Back</button><b>Teens</b></div>` + pills(shopKids(tn.id), gen, "data-gen");
-    if (gen) h += pills(shopKids(gen), grp, "data-grp");
-    if (grp) {
-      const bl = shopMiniLen(), base = shopPath[bl - 1];
-      h += `<div class="tiles">${shopKids(base).map(k => shopTileBtn(k, `data-mini="${k.id}"`, shopPath[bl] === k.id)).join("")}</div>`;
-    }
-    return h;
-  }
   const kids = shopKids(n.id);
   const head = shopTab === "Festive" && !shopPath.length && n.heading ? `<h2 class="sh3" style="margin-top:4px">${esc(n.heading)}</h2>` : "";
   const back = shopPath.length ? `<div class="fsb" style="margin-bottom:6px"><button id="tback" type="button">← Back</button><b>${esc(n.name)}</b></div>` : "";
   if (!kids.length) return head + back;
   return head + back + `<div class="tiles">${kids.map(k => shopTileBtn(k, `data-cat="${k.id}"`, false)).join("")}</div>`;
 }
-/* how much of the path is the base of the small cards: the chosen group, or the last chosen card when it has cards inside */
-const shopMiniLen = () => { const t = shopTeen(), i = shopPath.indexOf(t.id), last = shopPath[shopPath.length - 1]; return shopPath.length > i + 3 && !shopKids(last).length ? shopPath.length - 1 : shopPath.length; };
 const shopTeen = () => shopTab === "Kids" ? shopPath.map(id => shopData.cats.find(c => c.id === id)).find(c => c && c.name === "Teens") : null;
 function shopTileBtn(k, attr, on) {
-  shopTileProbe(k.name);
-  const u = shopTileBest(k.name);
-  const pic = u ? `<img class="pimg" data-n="${esc(k.name)}" src="${esc(u)}" alt="">` : '<span class="pimg tph"></span>';
+  const an = k.art || k.name;
+  shopTileProbe(an);
+  const u = shopTileBest(an);
+  const pic = u ? `<img class="pimg" data-n="${esc(an)}" src="${esc(u)}" alt="">` : '<span class="pimg tph"></span>';
   return `<button class="tile${on ? " on" : ""}" ${attr} type="button">${pic}<span class="tn">${esc(k.name)}</span></button>`;
 }
 /* one sideways row of offer cards (2 and a half show at once), then price chips */
@@ -314,8 +301,7 @@ function shopBodyHtml() {
     const list = shopApply(shopTabList());
     const top = ["Mens", "Womens", "Kids", "Clearance"].includes(shopTab) ? shopCardsHtml() : "";
     const bottom = shopTab === "Kids" || (shopTab === "Clearance" && (shopClr === "Kids" || shopClr === "Teens")) ? shopAgeBar() : "";
-    const clr = shopTab === "Clearance" ? `<div class="pills">${[["Mens", "Men"], ["Womens", "Women"], ["Kids", "Kids"], ["Teens", "Teens"]].map(([k, l]) => `<button class="pill${k === shopClr ? " on" : ""}" data-clr="${k}" type="button">${l}</button>`).join("")}</div>` : "";
-    return clr + top + shopBar() + shopGrid(list) + bottom;
+    return top + shopBar() + shopGrid(list) + bottom;
   }
   /* Offers: Special Offer is the default, Seasonal Offers shows only the headings the admin has turned ON, Stock Clearance only when it is ON;
      the customer can narrow every offer list to Womens, Mens or Kids */
@@ -335,17 +321,13 @@ function shopBodyHtml() {
   return pills + catPills + shopBar() + body;
 }
 /* the tiles are painted apart from the list so that a tile tap does not reset their sideways scroll */
-function shopPaintTiles(keep) {
-  const box = $("#tileBox"), old = $(".tiles", box), sl = old ? old.scrollLeft : 0;
+function shopPaintTiles() {
+  const box = $("#tileBox");
   box.innerHTML = shopTilesHtml();
-  if (keep && $(".tiles", box)) $(".tiles", box).scrollLeft = sl;
-  const tn = shopTeen(), ti = tn ? shopPath.indexOf(tn.id) : -1, again = () => { shopFilter = shopFilterNew(); shopPaintTiles(true); shopPaintBody(); };
-  box.querySelectorAll("[data-gen]").forEach(b => b.onclick = () => { shopPath = shopPath[ti + 1] === b.dataset.gen ? shopPath.slice(0, ti + 1) : [...shopPath.slice(0, ti + 1), b.dataset.gen]; shopFilter = shopFilterNew(); shopPaintTiles(); shopPaintBody(); });
-  box.querySelectorAll("[data-grp]").forEach(b => b.onclick = () => { shopPath = shopPath[ti + 2] === b.dataset.grp ? shopPath.slice(0, ti + 2) : [...shopPath.slice(0, ti + 2), b.dataset.grp]; shopFilter = shopFilterNew(); shopPaintTiles(); shopPaintBody(); });
-  box.querySelectorAll("[data-mini]").forEach(b => b.onclick = () => { const bl = shopMiniLen(); shopPath = shopPath[bl] === b.dataset.mini ? shopPath.slice(0, bl) : [...shopPath.slice(0, bl), b.dataset.mini]; again(); });
+  box.querySelectorAll("[data-clr]").forEach(b => b.onclick = () => { shopClr = shopClr === b.dataset.clr ? "" : b.dataset.clr; shopFilter = shopFilterNew(); shopPaintTiles(); shopPaintBody(); });
   box.querySelectorAll("[data-cat]").forEach(b => b.onclick = () => { shopPath.push(b.dataset.cat); shopFilter = shopFilterNew(); shopPaintTiles(); shopPaintBody(); });
   const tb = $("#tback", box);
-  if (tb) tb.onclick = () => { if (tn) shopPath = shopPath.slice(0, ti); else shopPath.pop(); shopFilter = shopFilterNew(); shopPaintTiles(); shopPaintBody(); };
+  if (tb) tb.onclick = () => { shopPath.pop(); shopFilter = shopFilterNew(); shopPaintTiles(); shopPaintBody(); };
 }
 /* the line under the tabs is one single smooth path: along the bottom, an S-curve up, along the top of the chosen tab, an S-curve down, and on along the bottom */
 function shopDrawTabs(slide) {
@@ -380,7 +362,6 @@ function shopPaintBody() {
   });
   body.querySelectorAll("[data-off]").forEach(b => b.onclick = () => { shopOffer = b.dataset.off; shopPaintBody(); });
   body.querySelectorAll("[data-ocat]").forEach(b => b.onclick = () => { shopOfferCat = b.dataset.ocat; shopPaintBody(); });
-  body.querySelectorAll("[data-clr]").forEach(b => b.onclick = () => { shopClr = b.dataset.clr; shopFilter = shopFilterNew(); shopPaintBody(); });
   body.querySelectorAll("[data-oc]").forEach(b => b.onclick = () => {
     const [k, v] = shopCardList()[+b.dataset.oc];
     if (k === "d") shopFilter.disc = shopFilter.disc === v ? 0 : v;
@@ -473,4 +454,4 @@ function shopCartView() {
     await call(sb.rpc("place_cart_order", {p_items: items}));
     shopLines = []; toast("Order placed."); await shopLoad();
   });
-}
+                                                     }
