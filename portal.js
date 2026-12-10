@@ -101,7 +101,13 @@ body[data-theme="light"] #v img{background:#e9ecef;border-radius:12px;padding:6p
 #ptBox #mn.menu{position:static;flex:0 0 auto;display:inline-flex !important;align-items:center;justify-content:center;gap:6px;box-sizing:border-box !important;width:auto !important;min-width:0 !important;height:48px !important;min-height:0 !important;margin:0 -4px 0 0 !important;padding:0 14px !important;border-radius:999px !important;background:#ffffff;border:1.5px solid #E3CD8B !important;box-shadow:none;color:#000000;font-size:.95rem !important;font-weight:700;line-height:1 !important;white-space:nowrap}
 #ptBox #mn.menu .mi{color:#C9A227;font-size:1.05rem !important;line-height:1}
 .pt-greet{display:block;margin-top:8px;font-size:.8rem;font-weight:400;color:#D9BE82;text-align:left}
-.hs{margin:0 20px 16px;padding:16px 18px;border:1.5px solid #D4AF37;border-radius:18px;background:none;color:#fff;box-sizing:border-box}
+.hs{margin:0 20px 6px;padding:6px 2px 0;border:0;background:none;color:#fff;box-sizing:border-box}
+.hs-div{margin:10px 20px 18px;text-align:center;color:#D4AF37;letter-spacing:.12em;white-space:nowrap;overflow:hidden}
+.pt-tick{overflow:hidden;margin-top:8px;white-space:nowrap;font-size:.85rem;font-weight:500;color:#fff}
+.pt-tick span.tk{display:inline-block;padding-left:100%;animation:ptick 20s linear infinite;will-change:transform}
+@keyframes ptick{to{transform:translateX(-100%)}}
+#ptBox.entering .pt-tick{display:none}
+@media (prefers-reduced-motion:reduce){.pt-tick span.tk{animation:none;padding-left:0;white-space:normal}}
 .hs h2{margin:0 0 8px;font-size:1.05rem;color:#D9BE82}
 .hs-r{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid rgba(217,190,130,.2)}
 .hs h2+.hs-r{border-top:0}
@@ -140,7 +146,6 @@ const HOME_TILES = [
 const tileHtml = ([pg, t, sub, ico], copy) => `<button class="ht" data-go="${pg}" type="button"${copy ? ' aria-hidden="true" tabindex="-1"' : ""}>${ic(ico)}<span><b>${esc(t)}</b><small>${esc(sub)}</small></span></button>`;
 const homeTilesHtml = () => `<section id="homeTiles">
   <div class="ht-wrap">${[tileHtml(HOME_TILES[HOME_TILES.length - 1], true), ...HOME_TILES.map(x => tileHtml(x)), tileHtml(HOME_TILES[0], true), tileHtml(HOME_TILES[1], true)].join("")}</div>
-  <p class="home-rank" id="homeRank"></p>
   <div id="homeSum"></div></section>`;
 /* the tiles slide by themselves, always in the same direction: slide 1, 2, 3 and then on to slide 1 again, never back.
    Every tile stays 4.5 seconds. A finger on the tiles stops the sliding, the finger can slide them, and the automatic sliding
@@ -330,7 +335,9 @@ async function teamStats(code) {
     direct = Number(count ?? 0);
   }
   const r = (Array.isArray(st.data) ? st.data[0] : st.data) || {};
-  return {direct, left: +r.left_count || 0, right: +r.right_count || 0, activeLeft: +r.active_left_count || 0, activeRight: +r.active_right_count || 0};
+  const ad = await sb.from("members").select("user_id", {count: "exact", head: true}).eq("sponsor_id", code).eq("status", "Active").eq("is_activated", true);
+  const activeDirect = Number(ad.count ?? 0);
+  return {direct, activeDirect, left: +r.left_count || 0, right: +r.right_count || 0, activeLeft: +r.active_left_count || 0, activeRight: +r.active_right_count || 0};
 }
 
 async function homeSummary(code) {
@@ -340,9 +347,10 @@ async function homeSummary(code) {
   const inc = Object.fromEntries((iw.data || []).map(r => [r.income_type, +r.balance]));
   const bv = (Array.isArray(b.data) ? b.data[0] : b.data) || {};
   const row = (l, v) => `<div class="hs-r"><span>${l}</span><b>${v}</b></div>`;
-  el.innerHTML = `<section class="hs"><h2>Your Income</h2>${INCOME_ROWS.map(([k, l]) => row(l, inr(inc[k] || 0))).join("")}</section>
-  <section class="hs"><h2>Team</h2>${row("Left Members", t.left)}${row("Right Members", t.right)}${row("Total", t.left + t.right)}${row("Active Left Members", t.activeLeft)}${row("Active Right Members", t.activeRight)}${row("Direct Associates", t.direct)}</section>
-  <section class="hs"><h2>Business Volume</h2>${row("Left BV", treeBv(bv.day_left))}${row("Right BV", treeBv(bv.day_right))}</section>`;
+  const div = '<div class="hs-div" aria-hidden="true">★ ─────── ★</div>';
+  el.innerHTML = `<section class="hs"><h2>Your Income</h2>${INCOME_ROWS.map(([k, l]) => row(l, inr(inc[k] || 0))).join("")}</section>${div}
+  <section class="hs"><h2>Team</h2>${row("Left Members", t.left)}${row("Right Members", t.right)}${row("Total", t.left + t.right)}${row("Active Left Members", t.activeLeft)}${row("Active Right Members", t.activeRight)}${row("Direct Associates", t.direct)}${row("Active Direct Associates", t.activeDirect)}</section>${div}
+  <section class="hs"><h2>Business Volume</h2>${row("Left BV", treeBv(bv.day_left))}${row("Right BV", treeBv(bv.day_right))}</section>${div}`;
 }
 
 /* unread notifications: the time of the newest notification the member has opened is kept on this device */
@@ -374,6 +382,7 @@ async function portal() {
         <button class="menu" id="mn"><span class="mi">&#9776;</span> Menu</button>
       </div>
       <span class="pt-greet">Have a nice day</span>
+      <div class="pt-tick" id="homeRank"></div>
       ${cur.full_name ? "" : '<p class="note">Add your name in My Profile.</p>'}
     </div>
   </div>`;
@@ -382,7 +391,7 @@ async function portal() {
   $("#v").insertAdjacentHTML("beforeend", homeTilesHtml());
   const home = $("#homeTiles");
   home.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
-  homeRankText(cur.member_code).then(t => { const el = $("#homeRank"); if (el) el.innerHTML = `<span class="hr1">${esc(t[0])}<span class="hrg">${esc(t[1])}</span>${esc(t[2])}</span><span class="hr2">${esc(t[3])}</span>`; fitHomeRank(); }).catch(() => {});
+  homeRankText(cur.member_code).then(t => { const el = $("#homeRank"); if (el) { el.innerHTML = `<span class="tk">${esc(t[0])}<span class="hrg">${esc(t[1])}</span>${esc(t[2])} &nbsp;${esc(t[3])}</span>`; const tk = $(".tk", el); if (tk) tk.style.animationDuration = Math.max(12, Math.round(tk.textContent.length * 0.28)) + "s"; } }).catch(() => {});
   homeSummary(cur.member_code).catch(() => {});
   notesUnread(cur.member_code).then(u => { if (u) home.querySelectorAll('[data-go="announce"]').forEach(b => b.classList.add("unread")); }).catch(() => {});
   /* bring the name close to the logo so that a long name gets more room */
@@ -636,4 +645,4 @@ async function home() {
     <div class="row"><span>Direct associates</span><b>${dc.data ?? 0}</b></div>
     <div class="row"><span>Rank</span><b>${esc(RANKS[w.data?.rank_level || 0])}</b></div></section>
   <section class="card"><h2>Notifications</h2>${(n.data || []).map(x => `<div class="row"><div><b>${esc(x.title)}</b><br><span class="note">${esc(x.body)}</span></div><span class="note">${day(x.created_at)}</span></div>`).join("") || '<p class="mut">Nothing new. Updates about orders, pins and payouts appear here.</p>'}</section>`;
-}
+    }
