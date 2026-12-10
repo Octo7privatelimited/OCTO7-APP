@@ -102,7 +102,8 @@ body[data-theme="light"] #v img{background:#e9ecef;border-radius:12px;padding:6p
 #ptBox #mn.menu .mi{color:#C9A227;font-size:1.05rem !important;line-height:1}
 .pt-greet{display:block;margin-top:8px;font-size:.8rem;font-weight:400;color:#D9BE82;text-align:left}
 .hs{margin:0 20px 6px;padding:6px 2px 0;border:0;background:none;color:#fff;box-sizing:border-box}
-.hs-div{margin:10px 20px 18px;text-align:center;color:#D4AF37;letter-spacing:.12em;white-space:nowrap;overflow:hidden}
+.hs-div{display:flex;align-items:center;gap:8px;margin:10px 22px 18px;color:#D4AF37;line-height:1}
+.hs-div i{flex:1;height:1px;background:#D4AF37}
 .pt-tick{overflow:hidden;margin-top:8px;white-space:nowrap;font-size:.85rem;font-weight:500;color:#fff}
 .pt-tick span.tk{display:inline-block;padding-left:100%;animation:ptick 20s linear infinite;will-change:transform}
 @keyframes ptick{to{transform:translateX(-100%)}}
@@ -347,7 +348,7 @@ async function homeSummary(code) {
   const inc = Object.fromEntries((iw.data || []).map(r => [r.income_type, +r.balance]));
   const bv = (Array.isArray(b.data) ? b.data[0] : b.data) || {};
   const row = (l, v) => `<div class="hs-r"><span>${l}</span><b>${v}</b></div>`;
-  const div = '<div class="hs-div" aria-hidden="true">★ ─────── ★</div>';
+  const div = '<div class="hs-div" aria-hidden="true">★<i></i>★</div>';
   el.innerHTML = `<section class="hs"><h2>Your Income</h2>${INCOME_ROWS.map(([k, l]) => row(l, inr(inc[k] || 0))).join("")}</section>${div}
   <section class="hs"><h2>Team</h2>${row("Left Members", t.left)}${row("Right Members", t.right)}${row("Total", t.left + t.right)}${row("Active Left Members", t.activeLeft)}${row("Active Right Members", t.activeRight)}${row("Direct Associates", t.direct)}${row("Active Direct Associates", t.activeDirect)}</section>${div}
   <section class="hs"><h2>Business Volume</h2>${row("Left BV", treeBv(bv.day_left))}${row("Right BV", treeBv(bv.day_right))}</section>${div}`;
