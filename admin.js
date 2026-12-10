@@ -452,11 +452,17 @@ function prodForm(x, sw, stock, ct) {
   let chain = [], festOn = false, bothOn = false, ccInit = x.catalog_category || "";
   /* Teens > Boys or Girls > item: the same item under the other gender too (for "both" products) */
   const twinOf = id => {
-    const leaf = T.find(c => c.id === id), gen = leaf && T.find(c => c.id === leaf.parent_id), teen = gen && T.find(c => c.id === gen.parent_id);
-    const kidsRoot = teen && T.find(c => c.id === teen.parent_id);
-    if (!kidsRoot || kidsRoot.main_key !== "kids" || teen.name !== "Teens") return null;
-    const other = kidsOf(teen.id).find(z => z.id !== gen.id);
-    return other ? kidsOf(other.id).find(z => z.name === leaf.name) || null : null;
+    const path = [];
+    for (let c = T.find(z => z.id === id); c && c.parent_id; ) {
+      const p = T.find(z => z.id === c.parent_id), kr = p && T.find(z => z.id === p.parent_id);
+      if (p && p.name === "Teens" && kr && kr.main_key === "kids") {
+        let n = kidsOf(p.id).find(z => z.id !== c.id);
+        for (const nm of path) { if (!n) break; n = kidsOf(n.id).find(z => z.name.toLowerCase() === nm.toLowerCase()); }
+        return n || null;
+      }
+      path.unshift(c.name); c = p;
+    }
+    return null;
   };
   const myLinks = (ct.links || []).filter(l => l.product_id === x.id).map(l => l.category_id);
   for (const l of (ct.links || []).filter(l => l.product_id === x.id)) {
@@ -559,7 +565,7 @@ function prodForm(x, sw, stock, ct) {
       const ccKey = MAIN_OF[g("cc").value], root = T.find(c => c.main_key === ccKey), leaf = chain[chain.length - 1];
       if (!root) throw new Error("Choose the category: Men, Women or Kids.");
       if (!leaf || kidsOf(leaf).length) throw new Error("Choose the last tile, for example Women > Ethnic Wear > Kurtas & Kurtis > Straight Kurtas.");
-      const catIds = [leaf], festTile = fest && kidsOf(fest.id).find(c => c.name.toLowerCase() === root.name.toLowerCase());
+      const catIds = [leaf], festName = chain.some(cid => (T.find(c => c.id === cid) || {}).name === "Teens") ? "teens" : root.name.toLowerCase(), festTile = fest && kidsOf(fest.id).find(c => c.name.toLowerCase() === festName);
       const twin = g("both").checked && twinOf(leaf);
       if (twin) catIds.push(twin.id);
       if (g("fest").checked) { if (!festTile) throw new Error("Festive Edits has no " + root.name + " tile."); catIds.push(festTile.id); }
