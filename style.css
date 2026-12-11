@@ -158,3 +158,5 @@ select{-webkit-appearance:none;appearance:none;padding-right:42px;background-ima
   .pt.entering .plogo,.pt.entering .pt-name-wrap,.pt.entering .note{animation:none!important;opacity:1!important;transform:none!important}
   .pt,.pt-hero,.pt-brand-row,.pt-left,.plogo,.pt-name-wrap,.pt .wl,.pt .pt-sub,.pt h1.nm,.pt .menu,.pt .note{transition:none!important}
                     }
+
+.wcount{color:#D4AF37;font-weight:700;margin:0 0 10px;font-size:1.02rem;text-align:center}
