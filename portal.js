@@ -101,17 +101,12 @@ body[data-theme="light"] #v img{background:#e9ecef;border-radius:12px;padding:6p
 #ptBox #mn.menu{position:static;flex:0 0 auto;display:inline-flex !important;align-items:center;justify-content:center;gap:6px;box-sizing:border-box !important;width:auto !important;min-width:0 !important;height:48px !important;min-height:0 !important;margin:0 -4px 0 0 !important;padding:0 14px !important;border-radius:999px !important;background:#232228;border:0 !important;box-shadow:none;color:#ffffff;font-size:.95rem !important;font-weight:700;line-height:1 !important;white-space:nowrap}
 #ptBox #mn.menu .mi{color:#C9A227;font-size:1.05rem !important;line-height:1}
 .pt-greet{display:block;margin-top:8px;font-size:.8rem;font-weight:400;color:#D9BE82;text-align:left}
-.hs-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 20px 12px}
-.hs{margin:0 20px 12px;padding:14px 16px;border:0;border-radius:16px;background:#232228;color:#fff;box-sizing:border-box}
-.hs-grid .hs{margin:0}
-.hs h2{margin:0 0 6px;font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#D9BE82}
-.hs-s{padding:9px 0;border-top:1px solid rgba(255,255,255,.07)}
-.hs h2+.hs-s{border-top:0}
-.hs-s span{display:block;font-size:.74rem;color:#a3a8b3}
-.hs-s b{display:block;margin-top:2px;font-size:1.1rem;font-weight:700;color:#fff}
-.hs-t{display:grid;grid-template-columns:1fr 1fr;column-gap:16px}
-.hs-t .hs-s:nth-child(-n+2){border-top:0}
-.hs-t .hs-s:last-child:nth-child(even){grid-column:1/-1}
+.kp-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 20px 16px}
+.kp{box-sizing:border-box;min-height:104px;padding:14px;border:1px solid rgba(255,255,255,.12);border-radius:16px;background:#232228;color:#fff;display:flex;flex-direction:column;gap:6px;min-width:0}
+.kp-h{display:flex;align-items:center;gap:8px;min-height:2.6em;line-height:1.3;font-size:.7rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#a3a8b3}
+.kp-h svg{width:20px;height:20px;flex:0 0 auto;color:#D4AF37}
+.kp b{font-size:1.15rem;line-height:1.25;font-weight:700;color:#fff;overflow-wrap:anywhere}
+.kp small{font-size:.76rem;color:#a3a8b3}
 .pt-tick{overflow:hidden;margin-top:8px;white-space:nowrap;font-size:.85rem;font-weight:500;color:#fff}
 .pt-tick span.tk{display:inline-block;padding-left:100%;animation:ptick 20s linear infinite;will-change:transform}
 @keyframes ptick{to{transform:translateX(-100%)}}
@@ -352,11 +347,18 @@ async function homeSummary(code) {
   const [iw, b, t] = await Promise.all([sb.rpc("my_income_wallets", {p_user: code}), sb.rpc("my_bv_today"), teamStats(code)]);
   const inc = Object.fromEntries((iw.data || []).map(r => [r.income_type, +r.balance]));
   const bv = (Array.isArray(b.data) ? b.data[0] : b.data) || {};
-  const stat = (l, v) => `<div class="hs-s"><span>${l}</span><b>${v}</b></div>`;
-  el.innerHTML = `<div class="hs-grid">
-    <section class="hs"><h2>Your Income</h2>${INCOME_ROWS.map(([k, l]) => stat(l.replace(/ Income$/, ""), inr(inc[k] || 0))).join("")}</section>
-    <section class="hs"><h2>Business Volume</h2>${stat("Left BV", treeBv(bv.day_left))}${stat("Right BV", treeBv(bv.day_right))}</section></div>
-  <section class="hs"><h2>Team</h2><div class="hs-t">${stat("Left Members", t.left)}${stat("Right Members", t.right)}${stat("Active Left", t.activeLeft)}${stat("Active Right", t.activeRight)}${stat("Total", t.left + t.right)}${stat("Direct Associates", t.direct)}${stat("Active Direct Associates", t.activeDirect)}</div></section>`;
+  const rk = await sb.from("members").select("rank_level").eq("user_id", code).maybeSingle();
+  const lvl = +(rk.data?.rank_level || 0), L = +bv.day_left || 0, R = +bv.day_right || 0;
+  const kp = (icon, label, value, sub) => `<div class="kp"><div class="kp-h">${ic(icon)}<span>${label}</span></div><b>${value}</b>${sub ? `<small>${sub}</small>` : ""}</div>`;
+  el.innerHTML = `<div class="kp-grid">
+    ${kp("medal", "Your Rank", lvl ? esc(RANKS[lvl]) + " Rank" : "Associate Member")}
+    ${kp("share", "Business Volume", treeBv(L + R) + " BV", `Left: ${treeBv(L)} | Right: ${treeBv(R)}`)}
+    ${kp("users", "Total Team", t.left + t.right + " Members", `Left: ${t.left} | Right: ${t.right}`)}
+    ${kp("check", "Active Members", t.activeLeft + t.activeRight + " Members", `Left: ${t.activeLeft} | Right: ${t.activeRight}`)}
+    ${kp("userplus", "Direct Associates", t.direct, `Active: ${t.activeDirect}`)}
+    ${kp("wallet", "Binary Income", inr(inc.binary || 0))}
+    ${kp("cart", "First Purchase", inr(inc.first_purchase || 0))}
+    ${kp("repeat", "Repurchase Income", inr(inc.repurchase || 0))}</div>`;
 }
 
 /* unread notifications: the time of the newest notification the member has opened is kept on this device */
@@ -498,6 +500,8 @@ const ICO = {
   chart: '<path d="M18 20V10M12 20V4M6 20v-6"/>',
   trend: '<path d="M23 6l-9.5 9.5-5-5L1 18"/><path d="M17 6h6v6"/>',
   megaphone: '<path d="M11 5L6 9H2v6h4l5 4zM19 5a10 10 0 0 1 0 14M15.5 8.5a5 5 0 0 1 0 7"/>',
+  medal: '<circle cx="12" cy="8" r="6"/><path d="M15.5 13.5L17 22l-5-3-5 3 1.5-8.5"/>',
+  check: '<path d="M22 11.1V12a10 10 0 1 1-5.9-9.1"/><path d="M22 4L12 14l-3-3"/>',
   smile: '<circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/>',
   globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 4 10 15 15 0 0 1-4 10 15 15 0 0 1-4-10 15 15 0 0 1 4-10z"/>',
   monitor: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
