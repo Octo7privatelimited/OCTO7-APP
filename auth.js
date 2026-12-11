@@ -4,10 +4,15 @@ function welcomeView() {
   const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.setAttribute("content", "#17171b");
   app.innerHTML = `<div class="w2 enter"><div class="wtop"><img src="wordmark.webp" alt="OCTO7" onerror="this.replaceWith(Object.assign(document.createElement('h1'),{textContent:'OCTO7'}))"></div>
   <div class="wmid"><img src="globe.webp" alt="OCTO7 logo" onerror="this.remove()"></div>
-  <div class="wbot"><button class="signin" id="si">Sign In</button><p class="su">Don’t have an account? <button class="sup" id="su">Sign Up</button></p>
+  <div class="wbot"><p class="wcount" id="wc" hidden></p><button class="signin" id="si">Sign In</button><p class="su">Don’t have an account? <button class="sup" id="su">Sign Up</button></p>
   <div class="wf">${[["about", "About us"], ["products", "Products"], ["opp", "Opportunity"], ["contact", "Contact us"]].map(([k, l], i) => `${i ? "<i>|</i>" : ""}<button data-k="${k}">${l}</button>`).join("")}</div></div></div>`;
   $("#si").onclick = () => authView("login");
   $("#su").onclick = () => authView("reg");
+  /* number of active members, one count made by the server (works for lakhs of members) */
+  sb.rpc("public_stats").then(({data}) => {
+    const n = data && data.active_members, el = $("#wc");
+    if (el && Number.isFinite(+n)) { el.textContent = `${(+n).toLocaleString("en-IN")} active members`; el.hidden = false; }
+  }).catch(() => {});
   app.querySelectorAll(".wf button").forEach(b => b.onclick = () => pubView(b.dataset.k));
 }
 const PUBT = {about: "About us", products: "Products", opp: "Opportunity", contact: "Contact us"};
