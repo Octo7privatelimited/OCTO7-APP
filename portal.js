@@ -77,10 +77,10 @@ body[data-theme="light"] #v img{background:#e9ecef;border-radius:12px;padding:6p
 #homeTiles{margin-top:30px;width:100%;box-sizing:border-box}
 .ht-wrap{position:relative;display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:8px 20px 16px;box-sizing:border-box;width:100%;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 .ht-wrap::-webkit-scrollbar{display:none}
-.ht{flex:0 0 76%;max-width:290px;min-height:150px;margin:0;border:2px solid #D4AF37;background:#F8F9FA;color:#1b1e23;border-radius:22px;padding:18px;scroll-snap-align:center;display:flex;flex-direction:column;justify-content:space-between;text-align:left;font:inherit;cursor:pointer}
+.ht{flex:0 0 46%;max-width:190px;min-height:230px;margin:0;border:2px solid #D4AF37;background:#2B2E34;color:#fff;border-radius:22px;padding:18px;scroll-snap-align:center;display:flex;flex-direction:column;justify-content:space-between;text-align:left;font:inherit;cursor:pointer}
 .ht svg{width:32px;height:32px;color:#C9A227}
-.ht b{display:block;font-size:1.2rem;margin-bottom:4px;color:#1b1e23}
-.ht small{display:block;font-size:.85rem;color:#3a3f47}
+.ht b{display:block;font-size:1.15rem;margin-bottom:4px;color:#fff}
+.ht small{display:block;font-size:.85rem;color:#c9ccd3}
 @keyframes htPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(1.12)}}
 .ht.unread svg{animation:htPulse 2.6s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){.ht.unread svg{animation:none}}
@@ -97,20 +97,18 @@ body[data-theme="light"] #v img{background:#e9ecef;border-radius:12px;padding:6p
 #ptBox h1.nm{margin:0;font-size:1.35rem;line-height:1.2;font-weight:700;white-space:nowrap;text-align:left}
 #ptBox .pt-sub{text-align:left}
 #ptBox.settled .wl{display:none}
-/* Menu button: compact pill, white inside, light golden border, golden hamburger, black letters */
-#ptBox #mn.menu{position:static;flex:0 0 auto;display:inline-flex !important;align-items:center;justify-content:center;gap:6px;box-sizing:border-box !important;width:auto !important;min-width:0 !important;height:48px !important;min-height:0 !important;margin:0 -4px 0 0 !important;padding:0 14px !important;border-radius:999px !important;background:#ffffff;border:1.5px solid #E3CD8B !important;box-shadow:none;color:#000000;font-size:.95rem !important;font-weight:700;line-height:1 !important;white-space:nowrap}
+/* Menu button: compact pill, charcoal inside (like the tiles), golden border, golden hamburger, white letters */
+#ptBox #mn.menu{position:static;flex:0 0 auto;display:inline-flex !important;align-items:center;justify-content:center;gap:6px;box-sizing:border-box !important;width:auto !important;min-width:0 !important;height:48px !important;min-height:0 !important;margin:0 -4px 0 0 !important;padding:0 14px !important;border-radius:999px !important;background:#2B2E34;border:1.5px solid #D4AF37 !important;box-shadow:none;color:#ffffff;font-size:.95rem !important;font-weight:700;line-height:1 !important;white-space:nowrap}
 #ptBox #mn.menu .mi{color:#C9A227;font-size:1.05rem !important;line-height:1}
 .pt-greet{display:block;margin-top:8px;font-size:.8rem;font-weight:400;color:#D9BE82;text-align:left}
-.hs{margin:0 20px 6px;padding:6px 2px 0;border:0;background:none;color:#fff;box-sizing:border-box}
-.hs-div{display:flex;align-items:center;gap:8px;margin:10px 22px 18px;color:#D4AF37;line-height:1}
-.hs-div i{flex:1;height:1px;background:#D4AF37}
+.hs{margin:0 20px 12px;padding:12px 16px;border:1.5px solid #D4AF37;border-radius:18px;background:none;color:#fff;box-sizing:border-box}
 .pt-tick{overflow:hidden;margin-top:8px;white-space:nowrap;font-size:.85rem;font-weight:500;color:#fff}
 .pt-tick span.tk{display:inline-block;padding-left:100%;animation:ptick 20s linear infinite;will-change:transform}
 @keyframes ptick{to{transform:translateX(-100%)}}
 #ptBox.entering .pt-tick{display:none}
 @media (prefers-reduced-motion:reduce){.pt-tick span.tk{animation:none;padding-left:0;white-space:normal}}
-.hs h2{margin:0 0 8px;font-size:1.05rem;color:#D9BE82}
-.hs-r{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid rgba(217,190,130,.2)}
+.hs h2{margin:0 0 6px;font-size:1rem;color:#D9BE82}
+.hs-r{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid rgba(217,190,130,.2)}
 .hs h2+.hs-r{border-top:0}
 .hs-r b{color:#fff}
 `;
@@ -348,10 +346,9 @@ async function homeSummary(code) {
   const inc = Object.fromEntries((iw.data || []).map(r => [r.income_type, +r.balance]));
   const bv = (Array.isArray(b.data) ? b.data[0] : b.data) || {};
   const row = (l, v) => `<div class="hs-r"><span>${l}</span><b>${v}</b></div>`;
-  const div = '<div class="hs-div" aria-hidden="true">★<i></i>★</div>';
-  el.innerHTML = `<section class="hs"><h2>Your Income</h2>${INCOME_ROWS.map(([k, l]) => row(l, inr(inc[k] || 0))).join("")}</section>${div}
-  <section class="hs"><h2>Team</h2>${row("Left Members", t.left)}${row("Right Members", t.right)}${row("Total", t.left + t.right)}${row("Active Left Members", t.activeLeft)}${row("Active Right Members", t.activeRight)}${row("Direct Associates", t.direct)}${row("Active Direct Associates", t.activeDirect)}</section>${div}
-  <section class="hs"><h2>Business Volume</h2>${row("Left BV", treeBv(bv.day_left))}${row("Right BV", treeBv(bv.day_right))}</section>${div}`;
+  el.innerHTML = `<section class="hs"><h2>Your Income</h2>${INCOME_ROWS.map(([k, l]) => row(l, inr(inc[k] || 0))).join("")}</section>
+  <section class="hs"><h2>Team</h2>${row("Left Members", t.left)}${row("Right Members", t.right)}${row("Total", t.left + t.right)}${row("Active Left Members", t.activeLeft)}${row("Active Right Members", t.activeRight)}${row("Direct Associates", t.direct)}${row("Active Direct Associates", t.activeDirect)}</section>
+  <section class="hs"><h2>Business Volume</h2>${row("Left BV", treeBv(bv.day_left))}${row("Right BV", treeBv(bv.day_right))}</section>`;
 }
 
 /* unread notifications: the time of the newest notification the member has opened is kept on this device */
@@ -646,4 +643,4 @@ async function home() {
     <div class="row"><span>Direct associates</span><b>${dc.data ?? 0}</b></div>
     <div class="row"><span>Rank</span><b>${esc(RANKS[w.data?.rank_level || 0])}</b></div></section>
   <section class="card"><h2>Notifications</h2>${(n.data || []).map(x => `<div class="row"><div><b>${esc(x.title)}</b><br><span class="note">${esc(x.body)}</span></div><span class="note">${day(x.created_at)}</span></div>`).join("") || '<p class="mut">Nothing new. Updates about orders, pins and payouts appear here.</p>'}</section>`;
-    }
+}
