@@ -10,8 +10,9 @@ function welcomeView() {
   $("#su").onclick = () => authView("reg");
   /* number of active members, one count made by the server (works for lakhs of members) */
   sb.rpc("public_stats").then(({data}) => {
-    const n = data && data.active_members, el = $("#wc");
-    if (el && Number.isFinite(+n)) { el.textContent = `${(+n).toLocaleString("en-IN")} active members`; el.hidden = false; }
+    const t = data && data.total_members, n = data && data.active_members, el = $("#wc");
+    if (el && Number.isFinite(+n) && Number.isFinite(+t)) {
+      el.textContent = `${(+t).toLocaleString("en-IN")} members · ${(+n).toLocaleString("en-IN")} active`; el.hidden = false; }
   }).catch(() => {});
   app.querySelectorAll(".wf button").forEach(b => b.onclick = () => pubView(b.dataset.k));
 }
