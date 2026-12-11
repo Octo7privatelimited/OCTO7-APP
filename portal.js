@@ -75,18 +75,20 @@ body[data-theme] #v :is(input,select,textarea){background:var(--tinput) !importa
 body[data-theme="light"] #v .btn{background:#1b1e23 !important;color:#fff !important}
 body[data-theme="light"] #v img{background:#e9ecef;border-radius:12px;padding:6px;box-shadow:0 1px 5px rgba(0,0,0,.14)}
 #homeTiles{margin-top:14px;width:100%;box-sizing:border-box}
-/* rank header: static heading with ribbon badge (no box), rotating message below, left aligned */
+/* rank header: static heading with medal badge at the end of the line, rotating message below, left aligned with "Have a nice day" */
 .home-rank{margin:0 20px 16px;padding:0;background:none;border:0;text-align:left;box-sizing:border-box}
 .home-rank:empty{display:none}
-.rk-head{display:flex;align-items:center;justify-content:flex-start;gap:10px;font-weight:700;color:#fff;font-size:1rem}
+.rk-head{display:flex;align-items:center;justify-content:flex-start;gap:8px;font-weight:700;color:#fff;font-size:1rem}
 .rk-head .hrg{color:#D9BE82}
-.rk-ribbon{flex:0 0 auto;width:18px;height:24px;background:linear-gradient(#E3CD8B,#C9A227);clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%)}
+.rk-medal{font-size:1.3rem;line-height:1}
 .rk-msg{min-height:2.8em;margin-top:6px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;color:#fff;font-size:.92rem;transition:opacity .45s ease,transform .45s ease}
 .rk-msg small{margin-top:3px;font-size:.74rem;color:#D9BE82}
-/* sliding tiles: portrait cards (156 x 260, about 3:5), scrolling horizontally, coloured line on the left side */
-.ht-wrap{position:relative;display:flex;flex-direction:row;gap:12px;height:260px;margin:0 20px 18px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;border-radius:18px;box-sizing:border-box;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+/* sliding tiles: portrait cards (156 x 260), scrolling horizontally, full screen width, no border except the coloured line on the left side.
+   The coloured line is straight and only runs where the corner curves have ended (top and bottom 18px = the corner radius) */
+.ht-wrap{position:relative;display:flex;flex-direction:row;gap:12px;height:260px;margin:0 0 18px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;border-radius:0;box-sizing:border-box;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 .ht-wrap::-webkit-scrollbar{display:none}
-.ht{flex:0 0 156px;width:156px;height:260px;min-height:240px;margin:0;border:1.5px solid #E3CD8B;border-left:4px solid var(--c);background:#232428;color:#fff;border-radius:18px;padding:16px 14px;box-sizing:border-box;scroll-snap-align:center;display:flex;flex-direction:column;justify-content:space-between;text-align:left;font:inherit;cursor:pointer}
+.ht{position:relative;flex:0 0 156px;width:156px;height:260px;min-height:240px;margin:0;border:0;background:#232428;color:#fff;border-radius:18px;padding:16px 14px 16px 18px;box-sizing:border-box;scroll-snap-align:center;display:flex;flex-direction:column;justify-content:space-between;text-align:left;font:inherit;cursor:pointer}
+.ht::before{content:"";position:absolute;left:0;top:18px;bottom:18px;width:4px;border-radius:2px;background:var(--c)}
 .ht svg{width:40px;height:40px;color:#E3CD8B}
 .ht b{display:block;font-size:1.1rem;margin-bottom:2px;color:#fff}
 .ht small{display:block;font-size:.82rem;color:#c9ccd2}
@@ -101,12 +103,13 @@ body[data-theme="light"] #v img{background:#e9ecef;border-radius:12px;padding:6p
 #ptBox h1.nm{margin:0;font-size:1.35rem;line-height:1.2;font-weight:700;white-space:nowrap;text-align:left}
 #ptBox .pt-sub{text-align:left}
 #ptBox.settled .wl{display:none}
-/* Menu button: compact pill, card colour inside, light golden border, golden hamburger, white letters */
-#ptBox #mn.menu{position:static;flex:0 0 auto;display:inline-flex !important;align-items:center;justify-content:center;gap:6px;box-sizing:border-box !important;width:auto !important;min-width:0 !important;height:48px !important;min-height:0 !important;margin:0 -4px 0 0 !important;padding:0 14px !important;border-radius:999px !important;background:#1c1d21;border:1.5px solid #E3CD8B !important;box-shadow:none;color:#ffffff;font-size:.95rem !important;font-weight:700;line-height:1 !important;white-space:nowrap}
+/* Menu button: card colour inside, no border except a straight golden line on the left side (between the corner curves), golden hamburger, white letters */
+#ptBox #mn.menu{position:relative;flex:0 0 auto;display:inline-flex !important;align-items:center;justify-content:center;gap:6px;box-sizing:border-box !important;width:auto !important;min-width:0 !important;height:48px !important;min-height:0 !important;margin:0 -4px 0 0 !important;padding:0 14px 0 18px !important;border-radius:16px !important;background:#1c1d21;border:0 !important;box-shadow:none;color:#ffffff;font-size:.95rem !important;font-weight:700;line-height:1 !important;white-space:nowrap}
+#ptBox #mn.menu::before{content:"";position:absolute;left:0;top:16px;bottom:16px;width:3px;border-radius:2px;background:#E3CD8B}
 #ptBox #mn.menu .mi{color:#C9A227;font-size:1.05rem !important;line-height:1}
 .pt-greet{display:block;margin-top:8px;font-size:.8rem;font-weight:400;color:#D9BE82;text-align:left}
-/* the home cards: dark card, coloured side line, coloured round icon, values split by thin lines */
-.dc{display:flex;align-items:center;gap:12px;width:calc(100% - 40px);margin:0 20px 10px;padding:10px 12px 10px 14px;background:#1c1d21;border:1px solid #2e3036;border-left:4px solid var(--c);border-radius:12px;color:#ffffff;text-align:left;font:inherit;box-sizing:border-box;cursor:pointer}
+/* the home cards: full screen width, dark card, coloured side line, coloured round icon, values split by thin lines */
+.dc{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 10px;padding:10px 12px 10px 14px;background:#1c1d21;border:1px solid #2e3036;border-left:4px solid var(--c);border-radius:12px;color:#ffffff;text-align:left;font:inherit;box-sizing:border-box;cursor:pointer}
 .dc-ic{flex:0 0 38px;width:38px;height:38px;border-radius:50%;background:var(--c);display:flex;align-items:center;justify-content:center;color:#ffffff}
 .dc-ic svg{width:20px;height:20px}
 .dc-b{flex:1 1 auto;min-width:0;display:block}
@@ -142,13 +145,13 @@ window.addEventListener("resize", fitBarTitle);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitBarTitle);
 
 /* ---------- home: rank header, horizontal sliding tiles and the cards ---------- */
-/* every tile has the same style (light golden border, dark charcoal inside, golden icon),
-   each tile has its own soft colour on the left side (the fifth value) */
+/* every tile has the same style (no border, dark charcoal inside, golden icon),
+   each tile has its own colour line on the left side (the fifth value) */
 const HOME_TILES = [
-  ["ranks", "Ranks & Rewards", "Your path & achievements", "ribbon", "#E5C168"],
+  ["ranks", "Ranks & Rewards", "Your path & achievements", "medal", "#E5C168"],
   ["shop", "Products & Offers", "Explore available products & deals", "cart", "#8CE6E6"],
-  ["announce", "Announcements", "Latest updates & news", "megaphone", "#8ECAE6"],
-  ["plan", "Business Plan", "Earning structure & plan", "tree", "#95D5B2"]];
+  ["announce", "Announcements", "Latest updates & news", "megaphone", "#EC4899"],
+  ["plan", "Business Plan", "Earning structure & plan", "tree", "#8B5CF6"]];
 /* the tile row is a loop: a copy of the last tile stands before the first and copies of the first two tiles stand after the last,
    so the tiles can keep moving from right to left without ever running back */
 const tileHtml = ([pg, t, sub, ico, col], copy) => `<button class="ht" data-go="${pg}" type="button" style="--c:${col}"${copy ? ' aria-hidden="true" tabindex="-1"' : ""}>${ic(ico)}<span><b>${esc(t)}</b><small>${esc(sub)}</small></span></button>`;
@@ -342,6 +345,8 @@ async function teamStats(code) {
   if (error) throw error;
   const r = (Array.isArray(data) ? data[0] : data) || {}, n = k => +r[k] || 0;
   return {direct: n("direct_members"), directActive: n("direct_active_members"),
+    /* active direct associates on the left and on the right (the database must give these two numbers; until then they show 0) */
+    directActiveLeft: n("direct_active_left_members"), directActiveRight: n("direct_active_right_members"),
     left: n("left_members"), right: n("right_members"), total: n("total_members"),
     activeLeft: n("active_left_members"), activeRight: n("active_right_members"), active: n("active_members"),
     leftIds: n("left_activated_ids"), rightIds: n("right_activated_ids"), totalIds: n("total_activated_ids")};
@@ -367,7 +372,7 @@ async function homeSummary(code) {
     card("wallet", "#8B5CF6", "cart", "First Purchase Income", "", inr(inc.first_purchase || 0)),
     card("wallet", "#D946EF", "repeat", "Repurchase Income", "", inr(inc.repurchase || 0)),
     card("dash", "#14B8A6", "chart", "Today's Business Volume", "", null, [["Today's LBV", treeBv(bv.day_left) || 0], ["Today's RBV", treeBv(bv.day_right) || 0]]),
-    card("team", "#F97316", "usercheck", "Total Active Direct Associates", "", t.directActive),
+    card("team", "#F97316", "usercheck", "Total Active Direct Associates", "", null, [["Left", t.directActiveLeft], ["Right", t.directActiveRight], ["Total", t.directActive]]),
     card("team", "#0F766E", "usercheck", "Total Active Members", "", null, [["Left", t.activeLeft], ["Right", t.activeRight], ["Total", t.active]]),
     card("team", "#B7791F", "card", "Total Active ID", "", null, [["Left", t.leftIds], ["Right", t.rightIds], ["Total", t.totalIds]])].join("");
   el.querySelectorAll("[data-go]").forEach(x => x.onclick = () => go(x.dataset.go));
@@ -417,7 +422,7 @@ async function portal() {
   homeRankText(cur.member_code).then(t => {
     const el = $("#homeRank");
     if (!el) return;
-    el.innerHTML = `<div class="rk-head"><span class="rk-ribbon" aria-hidden="true"></span><span>${esc(t[0])}<span class="hrg">${esc(t[1])}</span>${esc(t[2])}</span></div><div class="rk-msg"></div>`;
+    el.innerHTML = `<div class="rk-head"><span>${esc(t[0])}<span class="hrg">${esc(t[1])}</span>${esc(t[2])}</span><span class="rk-medal" aria-hidden="true">🎖️</span></div><div class="rk-msg"></div>`;
     startRankRotator($(".rk-msg", el));
   }).catch(() => {});
   homeSummary(cur.member_code).catch(() => {});
@@ -536,7 +541,8 @@ const ICO = {
   tool: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/>',
   briefcase: '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
   card: '<rect x="1" y="4" width="22" height="16" rx="2"/><path d="M1 10h22"/>',
-  ribbon: '<path d="M6 2h12v20l-6-4.5L6 22z"/>'};
+  ribbon: '<path d="M6 2h12v20l-6-4.5L6 22z"/>',
+  medal: '<path d="M8 2l4 7 4-7M7 2h10"/><circle cx="12" cy="15" r="6"/><path d="M12 12l1 2 2 .3-1.5 1.5.4 2.2-1.9-1-1.9 1 .4-2.2L9 14.3l2-.3z"/>'};
 const ic = n => `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[n] || ICO.file}</svg>`;
 function tiles(items, click) {
   $("#v").innerHTML = `<div class="grid">${items.map(([n, l], i) => `<button class="tile" data-i="${i}"><span>${ic(n)}</span>${esc(l)}</button>`).join("")}</div>`;
