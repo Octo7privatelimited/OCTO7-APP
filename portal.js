@@ -77,10 +77,10 @@ body[data-theme="light"] #v img{background:#e9ecef;border-radius:12px;padding:6p
 #homeTiles{margin-top:30px;width:100%;box-sizing:border-box}
 .ht-wrap{position:relative;display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:8px 20px 16px;box-sizing:border-box;width:100%;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 .ht-wrap::-webkit-scrollbar{display:none}
-.ht{flex:0 0 46%;max-width:190px;min-height:230px;margin:0;border:0;background:#232228;color:#fff;border-radius:22px;padding:18px;scroll-snap-align:center;display:flex;flex-direction:column;justify-content:space-between;text-align:left;font:inherit;cursor:pointer}
+.ht{flex:0 0 76%;max-width:290px;min-height:150px;margin:0;border:2px solid #D4AF37;background:#F8F9FA;color:#1b1e23;border-radius:22px;padding:18px;scroll-snap-align:center;display:flex;flex-direction:column;justify-content:space-between;text-align:left;font:inherit;cursor:pointer}
 .ht svg{width:32px;height:32px;color:#C9A227}
-.ht b{display:block;font-size:1.15rem;margin-bottom:4px;color:#fff}
-.ht small{display:block;font-size:.85rem;color:#c9ccd3}
+.ht b{display:block;font-size:1.2rem;margin-bottom:4px;color:#1b1e23}
+.ht small{display:block;font-size:.85rem;color:#3a3f47}
 @keyframes htPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(1.12)}}
 .ht.unread svg{animation:htPulse 2.6s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){.ht.unread svg{animation:none}}
@@ -97,23 +97,16 @@ body[data-theme="light"] #v img{background:#e9ecef;border-radius:12px;padding:6p
 #ptBox h1.nm{margin:0;font-size:1.35rem;line-height:1.2;font-weight:700;white-space:nowrap;text-align:left}
 #ptBox .pt-sub{text-align:left}
 #ptBox.settled .wl{display:none}
-/* Menu button: compact pill, same dark colour as the cards, no border, golden hamburger, white letters */
-#ptBox #mn.menu{position:static;flex:0 0 auto;display:inline-flex !important;align-items:center;justify-content:center;gap:6px;box-sizing:border-box !important;width:auto !important;min-width:0 !important;height:48px !important;min-height:0 !important;margin:0 -4px 0 0 !important;padding:0 14px !important;border-radius:999px !important;background:#232228;border:0 !important;box-shadow:none;color:#ffffff;font-size:.95rem !important;font-weight:700;line-height:1 !important;white-space:nowrap}
+/* Menu button: compact pill, white inside, light golden border, golden hamburger, black letters */
+#ptBox #mn.menu{position:static;flex:0 0 auto;display:inline-flex !important;align-items:center;justify-content:center;gap:6px;box-sizing:border-box !important;width:auto !important;min-width:0 !important;height:48px !important;min-height:0 !important;margin:0 -4px 0 0 !important;padding:0 14px !important;border-radius:999px !important;background:#ffffff;border:1.5px solid #E3CD8B !important;box-shadow:none;color:#000000;font-size:.95rem !important;font-weight:700;line-height:1 !important;white-space:nowrap}
 #ptBox #mn.menu .mi{color:#C9A227;font-size:1.05rem !important;line-height:1}
 .pt-greet{display:block;margin-top:8px;font-size:.8rem;font-weight:400;color:#D9BE82;text-align:left}
-.kp-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 20px 16px}
-.kp{box-sizing:border-box;min-height:104px;padding:14px;border:1px solid rgba(255,255,255,.12);border-radius:16px;background:#232228;color:#fff;display:flex;flex-direction:column;gap:6px;min-width:0}
-.kp-h{display:flex;align-items:center;gap:8px;min-height:2.6em;line-height:1.3;font-size:.7rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#a3a8b3}
-.kp-h svg{width:20px;height:20px;flex:0 0 auto;color:#D4AF37}
-.kp b{font-size:1.15rem;line-height:1.25;font-weight:700;color:#fff;overflow-wrap:anywhere}
-.kp small{font-size:.76rem;color:#a3a8b3}
-.pt-tick{overflow:hidden;margin-top:8px;white-space:nowrap;font-size:.85rem;font-weight:500;color:#fff}
-.pt-tick span.tk{display:inline-block;padding-left:100%;animation:ptick 20s linear infinite;will-change:transform}
-@keyframes ptick{to{transform:translateX(-100%)}}
-#ptBox.entering .pt-tick{display:none}
-@media (prefers-reduced-motion:reduce){.pt-tick span.tk{animation:none;padding-left:0;white-space:normal}}
-.hs h2{margin:0 0 6px;font-size:1rem;color:#D9BE82}
-.hs h2+`;
+.hs{margin:0 20px 16px;padding:16px 18px;border:1.5px solid #D4AF37;border-radius:18px;background:none;color:#fff;box-sizing:border-box}
+.hs h2{margin:0 0 8px;font-size:1.05rem;color:#D9BE82}
+.hs-r{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid rgba(217,190,130,.2)}
+.hs h2+.hs-r{border-top:0}
+.hs-r b{color:#fff}
+`;
 function applyTheme(p) {
   if (!$("#octoThemeCss")) { const st = document.createElement("style"); st.id = "octoThemeCss"; st.textContent = THEME_CSS; document.head.appendChild(st); }
   const t = PAGE_THEME[p] || "";
@@ -147,6 +140,7 @@ const HOME_TILES = [
 const tileHtml = ([pg, t, sub, ico], copy) => `<button class="ht" data-go="${pg}" type="button"${copy ? ' aria-hidden="true" tabindex="-1"' : ""}>${ic(ico)}<span><b>${esc(t)}</b><small>${esc(sub)}</small></span></button>`;
 const homeTilesHtml = () => `<section id="homeTiles">
   <div class="ht-wrap">${[tileHtml(HOME_TILES[HOME_TILES.length - 1], true), ...HOME_TILES.map(x => tileHtml(x)), tileHtml(HOME_TILES[0], true), tileHtml(HOME_TILES[1], true)].join("")}</div>
+  <p class="home-rank" id="homeRank"></p>
   <div id="homeSum"></div></section>`;
 /* the tiles slide by themselves, always in the same direction: slide 1, 2, 3 and then on to slide 1 again, never back.
    Every tile stays 4.5 seconds. A finger on the tiles stops the sliding, the finger can slide them, and the automatic sliding
@@ -328,17 +322,14 @@ const INCOME_ROWS = [["binary", "Binary Income"], ["first_purchase", "First Purc
 
 /* team numbers, used by the home screen and by the Team Members page */
 async function teamStats(code) {
-  const [dc, st] = await Promise.all([sb.rpc("my_direct_count"), sb.rpc("my_direct_team_stats", {p_sponsor: code})]);
-  let direct = 0;
-  if (!dc.error && dc.data != null) direct = Number(typeof dc.data === "object" ? (dc.data.count ?? 0) : dc.data);
-  else {
-    const {count} = await sb.from("members").select("user_id", {count: "exact", head: true}).eq("sponsor_id", code);
-    direct = Number(count ?? 0);
-  }
-  const r = (Array.isArray(st.data) ? st.data[0] : st.data) || {};
-  const ad = await sb.from("members").select("user_id", {count: "exact", head: true}).eq("sponsor_id", code).eq("status", "Active").eq("is_activated", true);
-  const activeDirect = Number(ad.count ?? 0);
-  return {direct, activeDirect, left: +r.left_count || 0, right: +r.right_count || 0, activeLeft: +r.active_left_count || 0, activeRight: +r.active_right_count || 0};
+  /* all numbers come from the counters kept by the database (exact, and fast for any number of members) */
+  const {data, error} = await sb.rpc("team_numbers", {p_user: code});
+  if (error) throw error;
+  const r = (Array.isArray(data) ? data[0] : data) || {}, n = k => +r[k] || 0;
+  return {direct: n("direct_members"), directActive: n("direct_active_members"),
+    left: n("left_members"), right: n("right_members"), total: n("total_members"),
+    activeLeft: n("active_left_members"), activeRight: n("active_right_members"), active: n("active_members"),
+    leftIds: n("left_activated_ids"), rightIds: n("right_activated_ids"), totalIds: n("total_activated_ids")};
 }
 
 async function homeSummary(code) {
@@ -347,18 +338,10 @@ async function homeSummary(code) {
   const [iw, b, t] = await Promise.all([sb.rpc("my_income_wallets", {p_user: code}), sb.rpc("my_bv_today"), teamStats(code)]);
   const inc = Object.fromEntries((iw.data || []).map(r => [r.income_type, +r.balance]));
   const bv = (Array.isArray(b.data) ? b.data[0] : b.data) || {};
-  const rk = await sb.from("members").select("rank_level").eq("user_id", code).maybeSingle();
-  const lvl = +(rk.data?.rank_level || 0), L = +bv.day_left || 0, R = +bv.day_right || 0;
-  const kp = (icon, label, value, sub) => `<div class="kp"><div class="kp-h">${ic(icon)}<span>${label}</span></div><b>${value}</b>${sub ? `<small>${sub}</small>` : ""}</div>`;
-  el.innerHTML = `<div class="kp-grid">
-    ${kp("medal", "Your Rank", lvl ? esc(RANKS[lvl]) + " Rank" : "Associate Member")}
-    ${kp("share", "Business Volume", treeBv(L + R) + " BV", `Left: ${treeBv(L)} | Right: ${treeBv(R)}`)}
-    ${kp("users", "Total Team", t.left + t.right + " Members", `Left: ${t.left} | Right: ${t.right}`)}
-    ${kp("check", "Active Members", t.activeLeft + t.activeRight + " Members", `Left: ${t.activeLeft} | Right: ${t.activeRight}`)}
-    ${kp("userplus", "Direct Associates", t.direct, `Active: ${t.activeDirect}`)}
-    ${kp("wallet", "Binary Income", inr(inc.binary || 0))}
-    ${kp("cart", "First Purchase", inr(inc.first_purchase || 0))}
-    ${kp("repeat", "Repurchase Income", inr(inc.repurchase || 0))}</div>`;
+  const row = (l, v) => `<div class="hs-r"><span>${l}</span><b>${v}</b></div>`;
+  el.innerHTML = `<section class="hs"><h2>Your Income</h2>${INCOME_ROWS.map(([k, l]) => row(l, inr(inc[k] || 0))).join("")}</section>
+  <section class="hs"><h2>Team</h2>${row("Left Members", t.left)}${row("Right Members", t.right)}${row("Total Members", t.total)}${row("Active Left Members", t.activeLeft)}${row("Active Right Members", t.activeRight)}${row("Active Members", t.active)}${row("Total Activated IDs", t.totalIds)}${row("Direct Associates", t.direct)}</section>
+  <section class="hs"><h2>Business Volume</h2>${row("Left BV", treeBv(bv.day_left))}${row("Right BV", treeBv(bv.day_right))}</section>`;
 }
 
 /* unread notifications: the time of the newest notification the member has opened is kept on this device */
@@ -390,7 +373,6 @@ async function portal() {
         <button class="menu" id="mn"><span class="mi">&#9776;</span> Menu</button>
       </div>
       <span class="pt-greet">Have a nice day</span>
-      <div class="pt-tick" id="homeRank"></div>
       ${cur.full_name ? "" : '<p class="note">Add your name in My Profile.</p>'}
     </div>
   </div>`;
@@ -399,7 +381,7 @@ async function portal() {
   $("#v").insertAdjacentHTML("beforeend", homeTilesHtml());
   const home = $("#homeTiles");
   home.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
-  homeRankText(cur.member_code).then(t => { const el = $("#homeRank"); if (el) { el.innerHTML = `<span class="tk">${esc(t[0])}<span class="hrg">${esc(t[1])}</span>${esc(t[2])} &nbsp;${esc(t[3])}</span>`; const tk = $(".tk", el); if (tk) tk.style.animationDuration = Math.max(12, Math.round(tk.textContent.length * 0.28)) + "s"; } }).catch(() => {});
+  homeRankText(cur.member_code).then(t => { const el = $("#homeRank"); if (el) el.innerHTML = `<span class="hr1">${esc(t[0])}<span class="hrg">${esc(t[1])}</span>${esc(t[2])}</span><span class="hr2">${esc(t[3])}</span>`; fitHomeRank(); }).catch(() => {});
   homeSummary(cur.member_code).catch(() => {});
   notesUnread(cur.member_code).then(u => { if (u) home.querySelectorAll('[data-go="announce"]').forEach(b => b.classList.add("unread")); }).catch(() => {});
   /* bring the name close to the logo so that a long name gets more room */
@@ -500,8 +482,6 @@ const ICO = {
   chart: '<path d="M18 20V10M12 20V4M6 20v-6"/>',
   trend: '<path d="M23 6l-9.5 9.5-5-5L1 18"/><path d="M17 6h6v6"/>',
   megaphone: '<path d="M11 5L6 9H2v6h4l5 4zM19 5a10 10 0 0 1 0 14M15.5 8.5a5 5 0 0 1 0 7"/>',
-  medal: '<circle cx="12" cy="8" r="6"/><path d="M15.5 13.5L17 22l-5-3-5 3 1.5-8.5"/>',
-  check: '<path d="M22 11.1V12a10 10 0 1 1-5.9-9.1"/><path d="M22 4L12 14l-3-3"/>',
   smile: '<circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/>',
   globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 4 10 15 15 0 0 1-4 10 15 15 0 0 1-4-10 15 15 0 0 1 4-10z"/>',
   monitor: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
@@ -541,8 +521,30 @@ async function directTeamView() {
     const t = await teamStats(cur.member_code);
     $("#v").innerHTML = `<div class="card"><h2>Team Summary</h2>
       <div class="row"><span>Direct Associates</span><b>${t.direct}</b></div>
+      <div class="row"><span>Active Direct Associates</span><b>${t.directActive}</b></div>
       <div class="row"><span>Left Members</span><b>${t.left}</b></div>
-      <div class="row"><span>Right Members</span><b>${t.right}</b></div></div>`;
+      <div class="row"><span>Right Members</span><b>${t.right}</b></div>
+      <div class="row"><span>Total Members</span><b>${t.total}</b></div>
+      <div class="row"><span>Active Left Members</span><b>${t.activeLeft}</b></div>
+      <div class="row"><span>Active Right Members</span><b>${t.activeRight}</b></div>
+      <div class="row"><span>Active Members</span><b>${t.active}</b></div>
+      <div class="row"><span>Activated IDs (Left / Right)</span><b>${t.leftIds} / ${t.rightIds}</b></div>
+      <div class="row"><span>Total Activated IDs</span><b>${t.totalIds}</b></div></div>
+    <div class="card"><h2>My direct members</h2><div id="dml"></div><button class="btn" id="dmore" hidden>Load more</button></div>`;
+    let off = 0;
+    const PAGE = 50, tick = (on, l) => on ? `<b class="pos">${l} ✓</b>` : `<span class="mut">${l} ✗</span>`;
+    const more = async () => {
+      const {data, error} = await sb.rpc("my_direct_members", {p_user: cur.member_code, p_limit: PAGE, p_offset: off});
+      if (error) throw error;
+      const rows = data || [];
+      $("#dml").insertAdjacentHTML("beforeend", rows.map(x => `<div class="row"><div><b>${esc(x.full_name || "")}</b><br><span class="note">${esc(x.member_code)}</span></div>
+        <div style="text-align:right">${tick(x.main_active, "Main")} ${tick(x.left_active, "Left")} ${tick(x.right_active, "Right")}<br><span class="note">${x.active_count} of 3 active</span></div></div>`).join(""));
+      off += rows.length;
+      if (!off) $("#dml").innerHTML = '<p class="mut">No direct members yet.</p>';
+      $("#dmore").hidden = rows.length < PAGE;
+    };
+    $("#dmore").onclick = () => more().catch(e => toast(e?.message || "Could not load.", true));
+    await more();
   } catch (e) { toast(e?.message || "Could not load team summary.", true); }
 }
 
