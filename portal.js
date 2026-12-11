@@ -91,7 +91,7 @@ body[data-theme="light"] #v img{background:#e9ecef;border-radius:12px;padding:6p
 .ht-wrap{position:relative;display:flex;flex-direction:row;gap:12px;height:260px;width:100vw;margin:0 0 18px calc(50% - 50vw);overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;border-radius:0;box-sizing:border-box;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 .ht-wrap::-webkit-scrollbar{display:none}
 .ht{flex:0 0 156px;width:156px;height:260px;min-height:240px;margin:0;border:0;border-left:4px solid var(--c);background:#232428;color:#fff;border-radius:18px;padding:16px 14px;box-sizing:border-box;scroll-snap-align:center;display:flex;flex-direction:column;justify-content:space-between;text-align:left;font:inherit;cursor:pointer}
-.ht svg{width:40px;height:40px;color:#E3CD8B}
+.ht svg{width:40px;height:40px;color:var(--c)}
 .ht b{display:block;font-size:1.1rem;margin-bottom:2px;color:#fff}
 .ht small{display:block;font-size:.82rem;color:#c9ccd2}
 @keyframes htPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(1.12)}}
@@ -105,8 +105,8 @@ body[data-theme="light"] #v img{background:#e9ecef;border-radius:12px;padding:6p
 #ptBox h1.nm{margin:0;font-size:1.35rem;line-height:1.2;font-weight:700;white-space:nowrap;text-align:left}
 #ptBox .pt-sub{text-align:left}
 #ptBox.settled .wl{display:none}
-/* Menu button: compact pill, card colour inside, golden border only on the left side (follows the curve), golden hamburger, white letters */
-#ptBox #mn.menu{position:static;flex:0 0 auto;display:inline-flex !important;align-items:center;justify-content:center;gap:6px;box-sizing:border-box !important;width:auto !important;min-width:0 !important;height:48px !important;min-height:0 !important;margin:0 -4px 0 0 !important;padding:0 14px !important;border-radius:999px !important;background:#1c1d21;border:0 !important;border-left:4px solid #E3CD8B !important;box-shadow:none;color:#ffffff;font-size:.95rem !important;font-weight:700;line-height:1 !important;white-space:nowrap}
+/* Menu button: compact pill, card colour inside, light blue (#38bdf8) border only on the left side (follows the curve), golden hamburger, white letters */
+#ptBox #mn.menu{position:static;flex:0 0 auto;display:inline-flex !important;align-items:center;justify-content:center;gap:6px;box-sizing:border-box !important;width:auto !important;min-width:0 !important;height:48px !important;min-height:0 !important;margin:0 -4px 0 0 !important;padding:0 14px !important;border-radius:999px !important;background:#1c1d21;border:0 !important;border-left:4px solid #38bdf8 !important;box-shadow:none;color:#ffffff;font-size:.95rem !important;font-weight:700;line-height:1 !important;white-space:nowrap}
 #ptBox #mn.menu .mi{color:#C9A227;font-size:1.05rem !important;line-height:1}
 .pt-greet{display:block;margin-top:8px;font-size:.8rem;font-weight:400;color:#D9BE82;text-align:left}
 /* the home cards: full screen width, dark card, coloured side line, coloured round icon, values split by thin lines */
@@ -209,7 +209,7 @@ function startTileSlider(wrap) {
 async function homeRankText(code) {
   const {data} = await sb.from("members").select("rank_level").eq("user_id", code).maybeSingle();
   const lvl = +(data?.rank_level || 0);
-  if (lvl === 0) return ["You are now an ", "ASSOCIATE MEMBER", "", "Achieve bronze rank to earn your rank bonus."];
+  if (lvl === 0) return ["You are now an ", "ASSOCIATE", "", "Achieve bronze rank to earn your rank bonus."];
   if (lvl === 1) return ["You are now ", "BRONZE RANK", "", "Achieve silver rank to earn your rank bonus."];
   if (lvl === 2) return ["You are now ", "SILVER RANK", "", "Achieve gold rank to earn your rank bonus."];
   const lf = await myLifestyle(code), f = k => lf.find(x => x.key === k);
