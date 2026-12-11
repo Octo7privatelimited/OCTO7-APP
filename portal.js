@@ -74,21 +74,25 @@ body[data-theme] #v .row{border-color:var(--tline) !important}
 body[data-theme] #v :is(input,select,textarea){background:var(--tinput) !important;color:var(--tfg) !important;border-color:var(--tline) !important}
 body[data-theme="light"] #v .btn{background:#1b1e23 !important;color:#fff !important}
 body[data-theme="light"] #v img{background:#e9ecef;border-radius:12px;padding:6px;box-shadow:0 1px 5px rgba(0,0,0,.14)}
-#homeTiles{margin-top:30px;width:100%;box-sizing:border-box}
-.ht-wrap{position:relative;display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:8px 20px 16px;box-sizing:border-box;width:100%;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+#homeTiles{margin-top:14px;width:100%;box-sizing:border-box}
+/* rank line: runs from right to left like a TV news ticker */
+.home-rank{margin:0 20px 18px;padding:12px 0;background:#17171b;border:1.5px solid #D4AF37;border-radius:28px;overflow:hidden;white-space:nowrap;font-size:1rem;line-height:1.4;box-sizing:border-box}
+.home-rank:empty{display:none}
+.rk-track{display:inline-block;padding-left:100%;font-weight:600;color:#ffffff;animation:rkMove 18s linear infinite;will-change:transform}
+.rk-track .hrg{color:#D9BE82;font-weight:700}
+.rk-sep{color:#D4AF37;margin:0 14px}
+@keyframes rkMove{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+@media (prefers-reduced-motion:reduce){.home-rank{white-space:normal;padding:12px 18px;text-align:center}.rk-track{animation:none;padding-left:0;display:inline}}
+/* sliding tiles: vertical, one tile in view, dark charcoal */
+.ht-wrap{position:relative;display:flex;flex-direction:column;gap:12px;height:150px;margin:0 20px 18px;overflow-y:auto;overflow-x:hidden;scroll-snap-type:y mandatory;border-radius:22px;box-sizing:border-box;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 .ht-wrap::-webkit-scrollbar{display:none}
-.ht{flex:0 0 76%;max-width:290px;min-height:150px;margin:0;border:2px solid #D4AF37;background:#F8F9FA;color:#1b1e23;border-radius:22px;padding:18px;scroll-snap-align:center;display:flex;flex-direction:column;justify-content:space-between;text-align:left;font:inherit;cursor:pointer}
+.ht{flex:0 0 150px;height:150px;width:100%;margin:0;border:2px solid #D4AF37;background:#232428;color:#ffffff;border-radius:22px;padding:18px;box-sizing:border-box;scroll-snap-align:center;display:flex;flex-direction:column;justify-content:space-between;text-align:left;font:inherit;cursor:pointer}
 .ht svg{width:32px;height:32px;color:#C9A227}
-.ht b{display:block;font-size:1.2rem;margin-bottom:4px;color:#1b1e23}
-.ht small{display:block;font-size:.85rem;color:#3a3f47}
+.ht b{display:block;font-size:1.2rem;margin-bottom:4px;color:#ffffff}
+.ht small{display:block;font-size:.85rem;color:#c9ccd2}
 @keyframes htPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(1.12)}}
 .ht.unread svg{animation:htPulse 2.6s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){.ht.unread svg{animation:none}}
-.home-rank{margin:6px 20px 24px;padding:14px 18px;background:#17171b;border:1.5px solid #D4AF37;border-radius:28px;font-size:1rem;line-height:1.55;text-align:center;box-sizing:border-box}
-.home-rank:empty{display:none}
-.hr1{display:block;font-weight:700;color:#ffffff}
-.hrg{color:#D9BE82}
-.hr2{display:block;margin-top:4px;font-weight:500;color:#ffffff;max-width:100%}
 /* header row: logo, name, user ID and Menu button in one row */
 #ptBox .pt-brand-row{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:10px;width:100%;box-sizing:border-box}
 #ptBox .pt-left{display:flex;flex-direction:row;align-items:center;gap:10px;flex:1 1 auto;min-width:0;width:auto}
@@ -101,11 +105,20 @@ body[data-theme="light"] #v img{background:#e9ecef;border-radius:12px;padding:6p
 #ptBox #mn.menu{position:static;flex:0 0 auto;display:inline-flex !important;align-items:center;justify-content:center;gap:6px;box-sizing:border-box !important;width:auto !important;min-width:0 !important;height:48px !important;min-height:0 !important;margin:0 -4px 0 0 !important;padding:0 14px !important;border-radius:999px !important;background:#ffffff;border:1.5px solid #E3CD8B !important;box-shadow:none;color:#000000;font-size:.95rem !important;font-weight:700;line-height:1 !important;white-space:nowrap}
 #ptBox #mn.menu .mi{color:#C9A227;font-size:1.05rem !important;line-height:1}
 .pt-greet{display:block;margin-top:8px;font-size:.8rem;font-weight:400;color:#D9BE82;text-align:left}
-.hs{margin:0 20px 16px;padding:16px 18px;border:1.5px solid #D4AF37;border-radius:18px;background:none;color:#fff;box-sizing:border-box}
-.hs h2{margin:0 0 8px;font-size:1.05rem;color:#D9BE82}
-.hs-r{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid rgba(217,190,130,.2)}
-.hs h2+.hs-r{border-top:0}
-.hs-r b{color:#fff}
+/* the ten home cards: dark card, coloured side line, coloured round icon, values split by thin lines */
+.dc{display:flex;align-items:center;gap:14px;width:calc(100% - 40px);margin:0 20px 12px;padding:14px 12px 14px 16px;background:#1c1d21;border:1px solid #2e3036;border-left:4px solid var(--c);border-radius:14px;color:#ffffff;text-align:left;font:inherit;box-sizing:border-box;cursor:pointer}
+.dc-ic{flex:0 0 44px;width:44px;height:44px;border-radius:50%;background:var(--c);display:flex;align-items:center;justify-content:center;color:#ffffff}
+.dc-ic svg{width:22px;height:22px}
+.dc-b{flex:1 1 auto;min-width:0;display:block}
+.dc-t{display:block;font-size:.95rem;color:#d7dae0}
+.dc-v{display:block;margin-top:4px;font-size:1.45rem;font-weight:700;color:#ffffff}
+.dc-s{display:block;margin-top:2px;font-size:.8rem;color:#a3a9b3}
+.dc-g{display:flex;margin-top:8px}
+.dc-g>span{flex:1 1 0;min-width:0;padding:0 10px;border-left:1px solid #3d4048}
+.dc-g>span:first-child{padding-left:0;border-left:0}
+.dc-g small{display:block;font-size:.78rem;color:#a3a9b3}
+.dc-g b{display:block;margin-top:2px;font-size:1.05rem;color:#ffffff}
+.dc-ch{flex:0 0 auto;color:#80858f;font-size:1.5rem;line-height:1}
 `;
 function applyTheme(p) {
   if (!$("#octoThemeCss")) { const st = document.createElement("style"); st.id = "octoThemeCss"; st.textContent = THEME_CSS; document.head.appendChild(st); }
@@ -129,35 +142,35 @@ function fitBarTitle() {
 window.addEventListener("resize", fitBarTitle);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitBarTitle);
 
-/* ---------- home: three sliding tiles and the rank text under them ---------- */
-/* every tile has the same style (golden border, soft off-white inside, golden icon); no colour field is needed */
+/* ---------- home: rank ticker, vertical sliding tiles and the ten cards ---------- */
+/* every tile has the same style (golden border, dark charcoal inside, golden icon); no colour field is needed */
 const HOME_TILES = [
   ["ranks", "Ranks & Rewards", "Your rank path and rewards", "trend"],
   ["shop", "Products", "Dresses and collections", "package"],
   ["announce", "Announcements", "News from the company", "megaphone"]];
-/* the tile row is a loop: a copy of the last tile stands in front of the first and copies of the first two tiles stand behind the last,
-   so the tiles can keep moving in one direction without ever running back */
+/* the tile column is a loop: a copy of the last tile stands above the first and copies of the first two tiles stand below the last,
+   so the tiles can keep moving up without ever running back */
 const tileHtml = ([pg, t, sub, ico], copy) => `<button class="ht" data-go="${pg}" type="button"${copy ? ' aria-hidden="true" tabindex="-1"' : ""}>${ic(ico)}<span><b>${esc(t)}</b><small>${esc(sub)}</small></span></button>`;
 const homeTilesHtml = () => `<section id="homeTiles">
+  <div class="home-rank" id="homeRank"></div>
   <div class="ht-wrap">${[tileHtml(HOME_TILES[HOME_TILES.length - 1], true), ...HOME_TILES.map(x => tileHtml(x)), tileHtml(HOME_TILES[0], true), tileHtml(HOME_TILES[1], true)].join("")}</div>
-  <p class="home-rank" id="homeRank"></p>
   <div id="homeSum"></div></section>`;
-/* the tiles slide by themselves, always in the same direction: slide 1, 2, 3 and then on to slide 1 again, never back.
+/* the tiles slide up by themselves, always in the same direction: tile 1, 2, 3 and then on to tile 1 again, never back.
    Every tile stays 4.5 seconds. A finger on the tiles stops the sliding, the finger can slide them, and the automatic sliding
    starts again 4.5 seconds after the finger is lifted. */
 function startTileSlider(wrap) {
   if (!wrap) return;
   const tiles = () => [...wrap.children], REAL = HOME_TILES.length;
-  const centreOf = t => t.offsetLeft - (wrap.clientWidth - t.offsetWidth) / 2;
+  const centreOf = t => t.offsetTop - (wrap.clientHeight - t.offsetHeight) / 2;
   const nearest = () => {
-    const ts = tiles(), mid = wrap.scrollLeft + wrap.clientWidth / 2, mid_ = t => t.offsetLeft + t.offsetWidth / 2;
+    const ts = tiles(), mid = wrap.scrollTop + wrap.clientHeight / 2, mid_ = t => t.offsetTop + t.offsetHeight / 2;
     let k = 0; ts.forEach((t, i) => { if (Math.abs(mid_(t) - mid) < Math.abs(mid_(ts[k]) - mid)) k = i; });
     return k;
   };
   /* jump without any movement to the same looking real tile (the copy and the real tile look the same, so nothing is seen) */
   const jump = i => {
     wrap.style.scrollSnapType = "none";
-    wrap.scrollLeft = centreOf(tiles()[i]);
+    wrap.scrollTop = centreOf(tiles()[i]);
     requestAnimationFrame(() => { wrap.style.scrollSnapType = ""; });
   };
   jump(1);
@@ -181,12 +194,12 @@ function startTileSlider(wrap) {
     if (!document.body.contains(wrap)) { clearInterval(timer); return; }
     if (touching || Date.now() - idle < 4500) return;
     const ts = tiles(), next = Math.min(nearest() + 1, ts.length - 1);
-    wrap.scrollTo({left: centreOf(ts[next]), behavior: "smooth"});
+    wrap.scrollTo({top: centreOf(ts[next]), behavior: "smooth"});
     idle = Date.now() + 900;
   }, 500);
 }
-/* the two lines under the tiles change with the rank of the ID.
-   Each result is [text before the rank name, rank name (soft gold), text after the rank name, second line (pure white)] */
+/* the rank line under "Have a nice day" changes with the rank of the ID.
+   Each result is [text before the rank name, rank name (soft gold), text after the rank name, second part (pure white)] */
 async function homeRankText(code) {
   const {data} = await sb.from("members").select("rank_level").eq("user_id", code).maybeSingle();
   const lvl = +(data?.rank_level || 0);
@@ -201,19 +214,12 @@ async function homeRankText(code) {
   if (lvl === 6) return ["You are now ", "EMERALD RANK", " and share the monthly pool income.", `${fund("home")}. Achieve diamond rank, the highest rank.`];
   return ["You are now ", "DIAMOND RANK", ", the highest rank.", "You share the monthly pool income."];
 }
-/* the second line under the tiles stays on one line (when it is short) and the letters get smaller if the screen is narrow;
-   the text is centred, so both sides have the same space */
-function fitHomeRank() {
-  const p = $("#homeRank"), l2 = p && $(".hr2", p);
-  if (!l2) return;
-  const short = l2.textContent.length <= 60;
-  l2.style.whiteSpace = short ? "nowrap" : "";
-  l2.style.fontSize = "";
-  if (!short || !l2.clientWidth) return;
-  let fs = parseFloat(getComputedStyle(l2).fontSize);
-  while (l2.scrollWidth > l2.clientWidth + 1 && fs > 10) { fs -= 0.5; l2.style.fontSize = fs + "px"; }
+/* the ticker runs at the same speed for a short or a long text (about 70 pixels per second) */
+function rankTicker(el) {
+  const tr = el && $(".rk-track", el);
+  if (!tr || !el.clientWidth) return;
+  tr.style.animationDuration = Math.max(8, tr.scrollWidth / 70).toFixed(1) + "s";
 }
-window.addEventListener("resize", fitHomeRank);
 /* Ranks & Rewards page (blue): the full rank path with what each rank needs and gives */
 async function ranksPage() {
   const cur = activeMe();
@@ -316,10 +322,6 @@ function fitPortalName(box) {
 window.addEventListener("resize", () => fitPortalName($("#ptBox")));
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitPortalName($("#ptBox")));
 
-/* ---------- home summary (the cards under the rank pill) ---------- */
-/* income keys as stored in my_income_wallets.income_type: check these match your database */
-const INCOME_ROWS = [["binary", "Binary Income"], ["first_purchase", "First Purchase Income"], ["repurchase", "Repurchase Income"]];
-
 /* team numbers, used by the home screen and by the Team Members page */
 async function teamStats(code) {
   /* all numbers come from the counters kept by the database (exact, and fast for any number of members) */
@@ -332,16 +334,34 @@ async function teamStats(code) {
     leftIds: n("left_activated_ids"), rightIds: n("right_activated_ids"), totalIds: n("total_activated_ids")};
 }
 
+/* ---------- home cards (the ten cards under the sliding tiles) ---------- */
+/* income keys as stored in my_income_wallets.income_type: check these match your database.
+   A value the database does not give yet is shown as "—". */
 async function homeSummary(code) {
   const el = $("#homeSum");
   if (!el) return;
   const [iw, b, t] = await Promise.all([sb.rpc("my_income_wallets", {p_user: code}), sb.rpc("my_bv_today"), teamStats(code)]);
   const inc = Object.fromEntries((iw.data || []).map(r => [r.income_type, +r.balance]));
   const bv = (Array.isArray(b.data) ? b.data[0] : b.data) || {};
-  const row = (l, v) => `<div class="hs-r"><span>${l}</span><b>${v}</b></div>`;
-  el.innerHTML = `<section class="hs"><h2>Your Income</h2>${INCOME_ROWS.map(([k, l]) => row(l, inr(inc[k] || 0))).join("")}</section>
-  <section class="hs"><h2>Team</h2>${row("Left Members", t.left)}${row("Right Members", t.right)}${row("Total Members", t.total)}${row("Active Left Members", t.activeLeft)}${row("Active Right Members", t.activeRight)}${row("Active Members", t.active)}${row("Total Activated IDs", t.totalIds)}${row("Direct Associates", t.direct)}</section>
-  <section class="hs"><h2>Business Volume</h2>${row("Left BV", treeBv(bv.day_left))}${row("Right BV", treeBv(bv.day_right))}</section>`;
+  const NA = "—";
+  const card = (pg, c, ico, title, sub, value, ...groups) => `<button class="dc" type="button" data-go="${pg}" style="--c:${c}">
+    <span class="dc-ic">${ic(ico)}</span>
+    <span class="dc-b"><span class="dc-t">${esc(title)}</span>${value != null ? `<span class="dc-v">${value}</span>` : ""}${sub ? `<span class="dc-s">${esc(sub)}</span>` : ""}${groups.map(g => `<span class="dc-g">${g.map(([l, v]) => `<span><small>${esc(l)}</small><b>${v}</b></span>`).join("")}</span>`).join("")}</span>
+    <span class="dc-ch" aria-hidden="true">›</span></button>`;
+  el.innerHTML = [
+    card("wallet", "#D4AF37", "wallet", "Today's Income", "Today's earnings", NA),
+    card("wallet", "#22C55E", "trend", "Total Income", "Lifetime earnings", NA),
+    card("wallet", "#3B82F6", "tree", "Binary Income", "Binary matching pay", inr(inc.binary || 0)),
+    card("wallet", "#8B5CF6", "cart", "First Purchase Income", "New direct purchases", inr(inc.first_purchase || 0)),
+    card("wallet", "#D946EF", "repeat", "Repurchase Income", "Repeat order earnings", inr(inc.repurchase || 0)),
+    card("dash", "#14B8A6", "chart", "Business Volume", "", null, [["Today's LBV", treeBv(bv.day_left)], ["Today's RBV", treeBv(bv.day_right)]]),
+    card("dash", "#4F46E5", "db", "Total Business Volume", "", null, [["Total LBV", NA], ["Total RBV", NA]]),
+    card("team", "#38BDF8", "users", "Total Direct Associates", "", null, [["Left", NA], ["Right", NA], ["Total", t.direct]]),
+    card("team", "#F97316", "usercheck", "Total Active Direct Associates", "", null, [["Left", NA], ["Right", NA], ["Total", t.directActive]]),
+    card("team", "#06B6D4", "users", "Total Team Members & Active Members", "", null,
+      [["Left", t.left], ["Right", t.right], ["Total", t.total]],
+      [["Active Left", t.activeLeft], ["Active Right", t.activeRight], ["Active Total", t.active]])].join("");
+  el.querySelectorAll("[data-go]").forEach(x => x.onclick = () => go(x.dataset.go));
 }
 
 /* unread notifications: the time of the newest notification the member has opened is kept on this device */
@@ -377,11 +397,16 @@ async function portal() {
     </div>
   </div>`;
   $("#mn").onclick = () => go("menu");
-  /* the three sliding tiles, the rank pill and the summary cards */
+  /* the rank ticker, the sliding tiles and the ten cards */
   $("#v").insertAdjacentHTML("beforeend", homeTilesHtml());
   const home = $("#homeTiles");
-  home.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
-  homeRankText(cur.member_code).then(t => { const el = $("#homeRank"); if (el) el.innerHTML = `<span class="hr1">${esc(t[0])}<span class="hrg">${esc(t[1])}</span>${esc(t[2])}</span><span class="hr2">${esc(t[3])}</span>`; fitHomeRank(); }).catch(() => {});
+  home.querySelectorAll(".ht[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
+  homeRankText(cur.member_code).then(t => {
+    const el = $("#homeRank");
+    if (!el) return;
+    el.innerHTML = `<span class="rk-track">${esc(t[0])}<span class="hrg">${esc(t[1])}</span>${esc(t[2])}<span class="rk-sep">•</span>${esc(t[3])}</span>`;
+    rankTicker(el);
+  }).catch(() => {});
   homeSummary(cur.member_code).catch(() => {});
   notesUnread(cur.member_code).then(u => { if (u) home.querySelectorAll('[data-go="announce"]').forEach(b => b.classList.add("unread")); }).catch(() => {});
   /* bring the name close to the logo so that a long name gets more room */
@@ -400,10 +425,11 @@ async function portal() {
     if (box) { box.classList.remove("entering"); box.classList.add("settled"); }
     _ptUser = who;
     fitPortalName(box);
+    startTileSlider($(".ht-wrap", home));
     return;
   }
   introLayout(box, true);
-  home.style.display = "none";   /* the tiles appear after the logo has moved to its place */
+  home.style.display = "none";   /* the ticker and tiles appear after the logo has moved to its place */
   /* zoom in: the logo first, then Welcome and the name, from small to full size */
   const ease = "cubic-bezier(.22,1,.36,1)";
   try {
@@ -442,7 +468,7 @@ async function portal() {
     nameWrap.style.transform = `translate3d(${dxN}px, ${dyN}px, 0) scale(${sN})`;
 
     home.style.display = "";
-    fitHomeRank();   /* the tiles were hidden during the introduction, so the line is fitted now that they are visible */
+    rankTicker($("#homeRank"));   /* the ticker was hidden during the introduction, so its speed is set now that it is visible */
     startTileSlider($(".ht-wrap", home));
     try { home.animate([{opacity: 0, transform: "translateY(14px)"}, {opacity: 1, transform: "none"}], {duration: 700, delay: 700, easing: "ease", fill: "backwards"}); } catch (_) {}
     // PLAY: glide into the header (the Menu button fades in)
@@ -466,7 +492,9 @@ const ICO = {
   shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
   grid: '<rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/>',
   share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>',
+  tree: '<rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M5 17v-5h14v5"/>',
   userplus: '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M20 8v6M23 11h-6"/>',
+  usercheck: '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M17 11l2 2 4-4"/>',
   cart: '<circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/>',
   bank: '<path d="M3 21h18M5 21V10M9 21V10M15 21V10M19 21V10M2 10l10-7 10 7z"/>',
   ticket: '<path d="M3 9a3 3 0 0 1 0 6v3h18v-3a3 3 0 0 1 0-6V6H3z"/><path d="M13 6v2M13 11v2M13 16v2"/>',
@@ -480,6 +508,7 @@ const ICO = {
   file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
   wallet: '<path d="M21 12V7a2 2 0 0 0-2-2H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/>',
   chart: '<path d="M18 20V10M12 20V4M6 20v-6"/>',
+  db: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5M3 12c0 1.7 4 3 9 3s9-1.3 9-3"/>',
   trend: '<path d="M23 6l-9.5 9.5-5-5L1 18"/><path d="M17 6h6v6"/>',
   megaphone: '<path d="M11 5L6 9H2v6h4l5 4zM19 5a10 10 0 0 1 0 14M15.5 8.5a5 5 0 0 1 0 7"/>',
   smile: '<circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/>',
