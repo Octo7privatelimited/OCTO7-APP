@@ -333,6 +333,14 @@ async function team() {
   const by = {};
   T.forEach(r => by[r.member_code] = r);
   if (!by[treeRoot]) { treeRoot = me.member_code; treeHist = []; }
+  /* which of the 3 IDs (Main, Left, Right) of the member at the top are activated */
+  let actHtml = "";
+  try {
+    const {data: ad} = await sb.rpc("member_activation", {p_user: treeRoot});
+    const x = Array.isArray(ad) ? ad[0] : ad;
+    if (x) { const k = (on, l) => on ? `<b class="pos">${l} ✓</b>` : `<span class="mut">${l} ✗</span>`;
+      actHtml = `<div class="card"><div class="row"><span>${esc(x.main_id)} · IDs active</span><span>${k(x.main_active, "Main")} ${k(x.left_active, "Left")} ${k(x.right_active, "Right")} <b>${x.active_count}/3</b></span></div></div>`; }
+  } catch (_) {}
   const away = treeRoot !== me.member_code;
   const r = by[treeRoot];
   const B = treeBuild(T, treeRoot);
@@ -340,6 +348,7 @@ async function team() {
   /* the three buttons share one style so they have the same shape and size */
   const bs = "margin:0;width:100%;padding:14px 4px;font-size:.9rem;white-space:nowrap";
   $("#v").innerHTML = `${treeNote ? '<div class="card"><p class="note" style="margin:0">Tap a vacant place to register a new member.</p></div>' : ""}
+  ${actHtml}
   <form id="sf" class="card">${idField("sq", "Search User ID")}${away
     ? `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px"><button class="btn" style="${bs}">Search</button><button class="btn" type="button" id="thome" style="${bs}">Home Tree</button><button class="btn" type="button" id="tprev" style="${bs}">Previous</button></div>`
     : '<button class="btn">Search</button>'}</form>
