@@ -75,19 +75,19 @@ body[data-theme] #v :is(input,select,textarea){background:var(--tinput) !importa
 body[data-theme="light"] #v .btn{background:#1b1e23 !important;color:#fff !important}
 body[data-theme="light"] #v img{background:#e9ecef;border-radius:12px;padding:6px;box-shadow:0 1px 5px rgba(0,0,0,.14)}
 #homeTiles{margin-top:14px;width:100%;box-sizing:border-box}
-/* rank header: static heading with ribbon badge, rotating message below */
-.home-rank{margin:0 20px 18px;padding:14px 16px;background:#17171b;border:1.5px solid #D4AF37;border-radius:22px;text-align:center;box-sizing:border-box}
+/* rank header: static heading with ribbon badge (no box), rotating message below, left aligned */
+.home-rank{margin:0 20px 16px;padding:0;background:none;border:0;text-align:left;box-sizing:border-box}
 .home-rank:empty{display:none}
-.rk-head{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:700;color:#fff;font-size:1rem}
+.rk-head{display:flex;align-items:center;justify-content:flex-start;gap:10px;font-weight:700;color:#fff;font-size:1rem}
 .rk-head .hrg{color:#D9BE82}
 .rk-ribbon{flex:0 0 auto;width:18px;height:24px;background:linear-gradient(#E3CD8B,#C9A227);clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%)}
-.rk-msg{min-height:2.8em;margin-top:8px;display:flex;flex-direction:column;justify-content:center;align-items:center;color:#fff;font-size:.92rem;transition:opacity .45s ease,transform .45s ease}
+.rk-msg{min-height:2.8em;margin-top:6px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;color:#fff;font-size:.92rem;transition:opacity .45s ease,transform .45s ease}
 .rk-msg small{margin-top:3px;font-size:.74rem;color:#D9BE82}
-/* sliding tiles: horizontal, right to left, one wide tile in view */
-.ht-wrap{position:relative;display:flex;flex-direction:row;gap:12px;height:124px;margin:0 20px 18px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;border-radius:18px;box-sizing:border-box;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+/* sliding tiles: portrait cards (156 x 260, about 3:5), scrolling horizontally, coloured line on the left side */
+.ht-wrap{position:relative;display:flex;flex-direction:row;gap:12px;height:260px;margin:0 20px 18px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;border-radius:18px;box-sizing:border-box;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 .ht-wrap::-webkit-scrollbar{display:none}
-.ht{flex:0 0 82%;height:124px;margin:0;border:1.5px solid #E3CD8B;background:#232428;color:#fff;border-radius:18px;padding:14px 16px;box-sizing:border-box;scroll-snap-align:center;display:flex;flex-direction:column;justify-content:space-between;text-align:left;font:inherit;cursor:pointer}
-.ht svg{width:30px;height:30px;color:#E3CD8B}
+.ht{flex:0 0 156px;width:156px;height:260px;min-height:240px;margin:0;border:1.5px solid #E3CD8B;border-left:4px solid var(--c);background:#232428;color:#fff;border-radius:18px;padding:16px 14px;box-sizing:border-box;scroll-snap-align:center;display:flex;flex-direction:column;justify-content:space-between;text-align:left;font:inherit;cursor:pointer}
+.ht svg{width:40px;height:40px;color:#E3CD8B}
 .ht b{display:block;font-size:1.1rem;margin-bottom:2px;color:#fff}
 .ht small{display:block;font-size:.82rem;color:#c9ccd2}
 @keyframes htPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(1.12)}}
@@ -142,15 +142,16 @@ window.addEventListener("resize", fitBarTitle);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitBarTitle);
 
 /* ---------- home: rank header, horizontal sliding tiles and the cards ---------- */
-/* every tile has the same style (light golden border, dark charcoal inside, golden icon) */
+/* every tile has the same style (light golden border, dark charcoal inside, golden icon),
+   each tile has its own soft colour on the left side (the fifth value) */
 const HOME_TILES = [
-  ["ranks", "Ranks & Rewards", "Your path & achievements", "trend"],
-  ["shop", "Products & Offers", "Explore available products & deals", "package"],
-  ["announce", "Announcements", "Latest updates & news", "megaphone"],
-  ["plan", "Business Plan", "Earning structure & plan", "clipboard"]];
+  ["ranks", "Ranks & Rewards", "Your path & achievements", "ribbon", "#E5C168"],
+  ["shop", "Products & Offers", "Explore available products & deals", "cart", "#8CE6E6"],
+  ["announce", "Announcements", "Latest updates & news", "megaphone", "#8ECAE6"],
+  ["plan", "Business Plan", "Earning structure & plan", "tree", "#95D5B2"]];
 /* the tile row is a loop: a copy of the last tile stands before the first and copies of the first two tiles stand after the last,
    so the tiles can keep moving from right to left without ever running back */
-const tileHtml = ([pg, t, sub, ico], copy) => `<button class="ht" data-go="${pg}" type="button"${copy ? ' aria-hidden="true" tabindex="-1"' : ""}>${ic(ico)}<span><b>${esc(t)}</b><small>${esc(sub)}</small></span></button>`;
+const tileHtml = ([pg, t, sub, ico, col], copy) => `<button class="ht" data-go="${pg}" type="button" style="--c:${col}"${copy ? ' aria-hidden="true" tabindex="-1"' : ""}>${ic(ico)}<span><b>${esc(t)}</b><small>${esc(sub)}</small></span></button>`;
 const homeTilesHtml = () => `<section id="homeTiles">
   <div class="home-rank" id="homeRank"></div>
   <div class="ht-wrap">${[tileHtml(HOME_TILES[HOME_TILES.length - 1], true), ...HOME_TILES.map(x => tileHtml(x)), tileHtml(HOME_TILES[0], true), tileHtml(HOME_TILES[1], true)].join("")}</div>
@@ -365,11 +366,8 @@ async function homeSummary(code) {
     card("wallet", "#3B82F6", "tree", "Binary Income", "", inr(inc.binary || 0)),
     card("wallet", "#8B5CF6", "cart", "First Purchase Income", "", inr(inc.first_purchase || 0)),
     card("wallet", "#D946EF", "repeat", "Repurchase Income", "", inr(inc.repurchase || 0)),
-    card("dash", "#14B8A6", "chart", "Business Volume", "", null, [["Today's LBV", treeBv(bv.day_left) || 0], ["Today's RBV", treeBv(bv.day_right) || 0]]),
-    card("dash", "#4F46E5", "db", "Total Business Volume", "", null, [["Total LBV", 0], ["Total RBV", 0]]),
-    card("team", "#38BDF8", "users", "Total Direct Associates", "", null, [["Left", 0], ["Right", 0], ["Total", t.direct]]),
-    card("team", "#F97316", "usercheck", "Total Active Direct Associates", "", null, [["Left", 0], ["Right", 0], ["Total", t.directActive]]),
-    card("team", "#1E40AF", "users", "Total Team Members", "", null, [["Left", t.left], ["Right", t.right], ["Total", t.total]]),
+    card("dash", "#14B8A6", "chart", "Today's Business Volume", "", null, [["Today's LBV", treeBv(bv.day_left) || 0], ["Today's RBV", treeBv(bv.day_right) || 0]]),
+    card("team", "#F97316", "usercheck", "Total Active Direct Associates", "", t.directActive),
     card("team", "#0F766E", "usercheck", "Total Active Members", "", null, [["Left", t.activeLeft], ["Right", t.activeRight], ["Total", t.active]]),
     card("team", "#B7791F", "card", "Total Active ID", "", null, [["Left", t.leftIds], ["Right", t.rightIds], ["Total", t.totalIds]])].join("");
   el.querySelectorAll("[data-go]").forEach(x => x.onclick = () => go(x.dataset.go));
@@ -537,7 +535,8 @@ const ICO = {
   book: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
   tool: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/>',
   briefcase: '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
-  card: '<rect x="1" y="4" width="22" height="16" rx="2"/><path d="M1 10h22"/>'};
+  card: '<rect x="1" y="4" width="22" height="16" rx="2"/><path d="M1 10h22"/>',
+  ribbon: '<path d="M6 2h12v20l-6-4.5L6 22z"/>'};
 const ic = n => `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[n] || ICO.file}</svg>`;
 function tiles(items, click) {
   $("#v").innerHTML = `<div class="grid">${items.map(([n, l], i) => `<button class="tile" data-i="${i}"><span>${ic(n)}</span>${esc(l)}</button>`).join("")}</div>`;
