@@ -86,7 +86,7 @@ body[data-theme="light"] #v img{background:#e9ecef;border-radius:12px;padding:6p
 .rk-head .hrg{color:#D9BE82}
 .rk-medal{font-size:1.3rem;line-height:1}
 .rk-msg{min-height:2.8em;margin-top:6px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;color:#fff;font-size:.92rem;transition:opacity .45s ease,transform .45s ease}
-.rk-msg small{margin-top:3px;font-size:.74rem;color:#D9BE82}
+.rk-msg small{margin-top:3px;font-size:.74rem;color:#A9AEB8}
 /* sliding tiles: portrait cards (156 x 260), scrolling horizontally, full screen width, no border except the coloured left border that follows the corner curves */
 .ht-wrap{position:relative;display:flex;flex-direction:row;gap:12px;height:260px;width:100vw;margin:0 0 18px calc(50% - 50vw);overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;border-radius:0;box-sizing:border-box;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 .ht-wrap::-webkit-scrollbar{display:none}
@@ -108,7 +108,7 @@ body[data-theme="light"] #v img{background:#e9ecef;border-radius:12px;padding:6p
 /* Menu button: compact pill, card colour inside, light blue (#38bdf8) border only on the left side (follows the curve), golden hamburger, white letters */
 #ptBox #mn.menu{position:static;flex:0 0 auto;display:inline-flex !important;align-items:center;justify-content:center;gap:6px;box-sizing:border-box !important;width:auto !important;min-width:0 !important;height:48px !important;min-height:0 !important;margin:0 -4px 0 0 !important;padding:0 14px !important;border-radius:999px !important;background:#1c1d21;border:0 !important;border-left:4px solid #38bdf8 !important;box-shadow:none;color:#ffffff;font-size:.95rem !important;font-weight:700;line-height:1 !important;white-space:nowrap}
 #ptBox #mn.menu .mi{color:#C9A227;font-size:1.05rem !important;line-height:1}
-.pt-greet{display:block;margin-top:8px;font-size:.8rem;font-weight:400;color:#D9BE82;text-align:left}
+.pt-greet{display:block;margin-top:8px;font-size:.8rem;font-weight:400;color:#A9AEB8;text-align:left}
 /* the home cards: full screen width, dark card, coloured side line, coloured round icon, values split by thin lines */
 #homeSum{width:100vw;margin-left:calc(50% - 50vw)}
 .dc{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 10px;padding:10px 12px 10px 14px;background:#1c1d21;border:1px solid #2e3036;border-left:4px solid var(--c);border-radius:12px;color:#ffffff;text-align:left;font:inherit;box-sizing:border-box;cursor:pointer}
@@ -368,8 +368,8 @@ async function homeSummary(code) {
     <span class="dc-b"><span class="dc-t">${esc(title)}</span>${value != null ? `<span class="dc-v">${value}</span>` : ""}${sub ? `<span class="dc-s">${esc(sub)}</span>` : ""}${groups.map(g => `<span class="dc-g">${g.map(([l, v]) => `<span><small>${esc(l)}</small><b>${v}</b></span>`).join("")}</span>`).join("")}</span>
     <span class="dc-ch" aria-hidden="true">›</span></button>`;
   el.innerHTML = [
-    card("wallet", "#D4AF37", "wallet", "Today's Income", "", inr(0)),
-    card("wallet", "#22C55E", "trend", "Total Income", "", inr(0)),
+    card("wallet", "#22C55E", "wallet", "Today's Income", "", inr(0)),
+    card("wallet", "#D4AF37", "trend", "Total Income", "", inr(0)),
     card("wallet", "#3B82F6", "tree", "Binary Income", "", inr(inc.binary || 0)),
     card("wallet", "#8B5CF6", "cart", "First Purchase Income", "", inr(inc.first_purchase || 0)),
     card("wallet", "#D946EF", "repeat", "Repurchase Income", "", inr(inc.repurchase || 0)),
