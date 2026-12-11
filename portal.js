@@ -101,17 +101,24 @@ body[data-theme="light"] #v img{background:#e9ecef;border-radius:12px;padding:6p
 #ptBox #mn.menu{position:static;flex:0 0 auto;display:inline-flex !important;align-items:center;justify-content:center;gap:6px;box-sizing:border-box !important;width:auto !important;min-width:0 !important;height:48px !important;min-height:0 !important;margin:0 -4px 0 0 !important;padding:0 14px !important;border-radius:999px !important;background:#232228;border:0 !important;box-shadow:none;color:#ffffff;font-size:.95rem !important;font-weight:700;line-height:1 !important;white-space:nowrap}
 #ptBox #mn.menu .mi{color:#C9A227;font-size:1.05rem !important;line-height:1}
 .pt-greet{display:block;margin-top:8px;font-size:.8rem;font-weight:400;color:#D9BE82;text-align:left}
-.hs{margin:0 20px 12px;padding:12px 16px;border:0;border-radius:18px;background:#232228;color:#fff;box-sizing:border-box}
+.hs-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 20px 12px}
+.hs{margin:0 20px 12px;padding:14px 16px;border:0;border-radius:16px;background:#232228;color:#fff;box-sizing:border-box}
+.hs-grid .hs{margin:0}
+.hs h2{margin:0 0 6px;font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#D9BE82}
+.hs-s{padding:9px 0;border-top:1px solid rgba(255,255,255,.07)}
+.hs h2+.hs-s{border-top:0}
+.hs-s span{display:block;font-size:.74rem;color:#a3a8b3}
+.hs-s b{display:block;margin-top:2px;font-size:1.1rem;font-weight:700;color:#fff}
+.hs-t{display:grid;grid-template-columns:1fr 1fr;column-gap:16px}
+.hs-t .hs-s:nth-child(-n+2){border-top:0}
+.hs-t .hs-s:last-child:nth-child(even){grid-column:1/-1}
 .pt-tick{overflow:hidden;margin-top:8px;white-space:nowrap;font-size:.85rem;font-weight:500;color:#fff}
 .pt-tick span.tk{display:inline-block;padding-left:100%;animation:ptick 20s linear infinite;will-change:transform}
 @keyframes ptick{to{transform:translateX(-100%)}}
 #ptBox.entering .pt-tick{display:none}
 @media (prefers-reduced-motion:reduce){.pt-tick span.tk{animation:none;padding-left:0;white-space:normal}}
 .hs h2{margin:0 0 6px;font-size:1rem;color:#D9BE82}
-.hs-r{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid rgba(217,190,130,.2)}
-.hs h2+.hs-r{border-top:0}
-.hs-r b{color:#fff}
-`;
+.hs h2+`;
 function applyTheme(p) {
   if (!$("#octoThemeCss")) { const st = document.createElement("style"); st.id = "octoThemeCss"; st.textContent = THEME_CSS; document.head.appendChild(st); }
   const t = PAGE_THEME[p] || "";
@@ -345,10 +352,11 @@ async function homeSummary(code) {
   const [iw, b, t] = await Promise.all([sb.rpc("my_income_wallets", {p_user: code}), sb.rpc("my_bv_today"), teamStats(code)]);
   const inc = Object.fromEntries((iw.data || []).map(r => [r.income_type, +r.balance]));
   const bv = (Array.isArray(b.data) ? b.data[0] : b.data) || {};
-  const row = (l, v) => `<div class="hs-r"><span>${l}</span><b>${v}</b></div>`;
-  el.innerHTML = `<section class="hs"><h2>Your Income</h2>${INCOME_ROWS.map(([k, l]) => row(l, inr(inc[k] || 0))).join("")}</section>
-  <section class="hs"><h2>Team</h2>${row("Left Members", t.left)}${row("Right Members", t.right)}${row("Total", t.left + t.right)}${row("Active Left Members", t.activeLeft)}${row("Active Right Members", t.activeRight)}${row("Direct Associates", t.direct)}${row("Active Direct Associates", t.activeDirect)}</section>
-  <section class="hs"><h2>Business Volume</h2>${row("Left BV", treeBv(bv.day_left))}${row("Right BV", treeBv(bv.day_right))}</section>`;
+  const stat = (l, v) => `<div class="hs-s"><span>${l}</span><b>${v}</b></div>`;
+  el.innerHTML = `<div class="hs-grid">
+    <section class="hs"><h2>Your Income</h2>${INCOME_ROWS.map(([k, l]) => stat(l.replace(/ Income$/, ""), inr(inc[k] || 0))).join("")}</section>
+    <section class="hs"><h2>Business Volume</h2>${stat("Left BV", treeBv(bv.day_left))}${stat("Right BV", treeBv(bv.day_right))}</section></div>
+  <section class="hs"><h2>Team</h2><div class="hs-t">${stat("Left Members", t.left)}${stat("Right Members", t.right)}${stat("Active Left", t.activeLeft)}${stat("Active Right", t.activeRight)}${stat("Total", t.left + t.right)}${stat("Direct Associates", t.direct)}${stat("Active Direct Associates", t.activeDirect)}</div></section>`;
 }
 
 /* unread notifications: the time of the newest notification the member has opened is kept on this device */
@@ -643,4 +651,4 @@ async function home() {
     <div class="row"><span>Direct associates</span><b>${dc.data ?? 0}</b></div>
     <div class="row"><span>Rank</span><b>${esc(RANKS[w.data?.rank_level || 0])}</b></div></section>
   <section class="card"><h2>Notifications</h2>${(n.data || []).map(x => `<div class="row"><div><b>${esc(x.title)}</b><br><span class="note">${esc(x.body)}</span></div><span class="note">${day(x.created_at)}</span></div>`).join("") || '<p class="mut">Nothing new. Updates about orders, pins and payouts appear here.</p>'}</section>`;
-                }
+}
