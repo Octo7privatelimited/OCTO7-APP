@@ -75,21 +75,21 @@ body[data-theme] #v :is(input,select,textarea){background:var(--tinput) !importa
 body[data-theme="light"] #v .btn{background:#1b1e23 !important;color:#fff !important}
 body[data-theme="light"] #v img{background:#e9ecef;border-radius:12px;padding:6px;box-shadow:0 1px 5px rgba(0,0,0,.14)}
 #homeTiles{margin-top:14px;width:100%;box-sizing:border-box}
-/* rank line: runs from right to left like a TV news ticker */
-.home-rank{margin:0 20px 18px;padding:12px 0;background:#17171b;border:1.5px solid #D4AF37;border-radius:28px;overflow:hidden;white-space:nowrap;font-size:1rem;line-height:1.4;box-sizing:border-box}
+/* rank header: static heading with ribbon badge, rotating message below */
+.home-rank{margin:0 20px 18px;padding:14px 16px;background:#17171b;border:1.5px solid #D4AF37;border-radius:22px;text-align:center;box-sizing:border-box}
 .home-rank:empty{display:none}
-.rk-track{display:inline-block;padding-left:100%;font-weight:600;color:#ffffff;animation:rkMove 18s linear infinite;will-change:transform}
-.rk-track .hrg{color:#D9BE82;font-weight:700}
-.rk-sep{color:#D4AF37;margin:0 14px}
-@keyframes rkMove{from{transform:translateX(0)}to{transform:translateX(-100%)}}
-@media (prefers-reduced-motion:reduce){.home-rank{white-space:normal;padding:12px 18px;text-align:center}.rk-track{animation:none;padding-left:0;display:inline}}
-/* sliding tiles: vertical, one tile in view, dark charcoal */
-.ht-wrap{position:relative;display:flex;flex-direction:column;gap:12px;height:150px;margin:0 20px 18px;overflow-y:auto;overflow-x:hidden;scroll-snap-type:y mandatory;border-radius:22px;box-sizing:border-box;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.rk-head{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:700;color:#fff;font-size:1rem}
+.rk-head .hrg{color:#D9BE82}
+.rk-ribbon{flex:0 0 auto;width:18px;height:24px;background:linear-gradient(#E3CD8B,#C9A227);clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%)}
+.rk-msg{min-height:2.8em;margin-top:8px;display:flex;flex-direction:column;justify-content:center;align-items:center;color:#fff;font-size:.92rem;transition:opacity .45s ease,transform .45s ease}
+.rk-msg small{margin-top:3px;font-size:.74rem;color:#D9BE82}
+/* sliding tiles: horizontal, right to left, one wide tile in view */
+.ht-wrap{position:relative;display:flex;flex-direction:row;gap:12px;height:124px;margin:0 20px 18px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;border-radius:18px;box-sizing:border-box;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 .ht-wrap::-webkit-scrollbar{display:none}
-.ht{flex:0 0 150px;height:150px;width:100%;margin:0;border:2px solid #D4AF37;background:#232428;color:#ffffff;border-radius:22px;padding:18px;box-sizing:border-box;scroll-snap-align:center;display:flex;flex-direction:column;justify-content:space-between;text-align:left;font:inherit;cursor:pointer}
-.ht svg{width:32px;height:32px;color:#C9A227}
-.ht b{display:block;font-size:1.2rem;margin-bottom:4px;color:#ffffff}
-.ht small{display:block;font-size:.85rem;color:#c9ccd2}
+.ht{flex:0 0 82%;height:124px;margin:0;border:1.5px solid #E3CD8B;background:#232428;color:#fff;border-radius:18px;padding:14px 16px;box-sizing:border-box;scroll-snap-align:center;display:flex;flex-direction:column;justify-content:space-between;text-align:left;font:inherit;cursor:pointer}
+.ht svg{width:30px;height:30px;color:#E3CD8B}
+.ht b{display:block;font-size:1.1rem;margin-bottom:2px;color:#fff}
+.ht small{display:block;font-size:.82rem;color:#c9ccd2}
 @keyframes htPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(1.12)}}
 .ht.unread svg{animation:htPulse 2.6s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){.ht.unread svg{animation:none}}
@@ -101,23 +101,22 @@ body[data-theme="light"] #v img{background:#e9ecef;border-radius:12px;padding:6p
 #ptBox h1.nm{margin:0;font-size:1.35rem;line-height:1.2;font-weight:700;white-space:nowrap;text-align:left}
 #ptBox .pt-sub{text-align:left}
 #ptBox.settled .wl{display:none}
-/* Menu button: compact pill, white inside, light golden border, golden hamburger, black letters */
-#ptBox #mn.menu{position:static;flex:0 0 auto;display:inline-flex !important;align-items:center;justify-content:center;gap:6px;box-sizing:border-box !important;width:auto !important;min-width:0 !important;height:48px !important;min-height:0 !important;margin:0 -4px 0 0 !important;padding:0 14px !important;border-radius:999px !important;background:#ffffff;border:1.5px solid #E3CD8B !important;box-shadow:none;color:#000000;font-size:.95rem !important;font-weight:700;line-height:1 !important;white-space:nowrap}
+/* Menu button: compact pill, card colour inside, light golden border, golden hamburger, white letters */
+#ptBox #mn.menu{position:static;flex:0 0 auto;display:inline-flex !important;align-items:center;justify-content:center;gap:6px;box-sizing:border-box !important;width:auto !important;min-width:0 !important;height:48px !important;min-height:0 !important;margin:0 -4px 0 0 !important;padding:0 14px !important;border-radius:999px !important;background:#1c1d21;border:1.5px solid #E3CD8B !important;box-shadow:none;color:#ffffff;font-size:.95rem !important;font-weight:700;line-height:1 !important;white-space:nowrap}
 #ptBox #mn.menu .mi{color:#C9A227;font-size:1.05rem !important;line-height:1}
 .pt-greet{display:block;margin-top:8px;font-size:.8rem;font-weight:400;color:#D9BE82;text-align:left}
-/* the ten home cards: dark card, coloured side line, coloured round icon, values split by thin lines */
-.dc{display:flex;align-items:center;gap:14px;width:calc(100% - 40px);margin:0 20px 12px;padding:14px 12px 14px 16px;background:#1c1d21;border:1px solid #2e3036;border-left:4px solid var(--c);border-radius:14px;color:#ffffff;text-align:left;font:inherit;box-sizing:border-box;cursor:pointer}
-.dc-ic{flex:0 0 44px;width:44px;height:44px;border-radius:50%;background:var(--c);display:flex;align-items:center;justify-content:center;color:#ffffff}
-.dc-ic svg{width:22px;height:22px}
+/* the home cards: dark card, coloured side line, coloured round icon, values split by thin lines */
+.dc{display:flex;align-items:center;gap:12px;width:calc(100% - 40px);margin:0 20px 10px;padding:10px 12px 10px 14px;background:#1c1d21;border:1px solid #2e3036;border-left:4px solid var(--c);border-radius:12px;color:#ffffff;text-align:left;font:inherit;box-sizing:border-box;cursor:pointer}
+.dc-ic{flex:0 0 38px;width:38px;height:38px;border-radius:50%;background:var(--c);display:flex;align-items:center;justify-content:center;color:#ffffff}
+.dc-ic svg{width:20px;height:20px}
 .dc-b{flex:1 1 auto;min-width:0;display:block}
-.dc-t{display:block;font-size:.95rem;color:#d7dae0}
-.dc-v{display:block;margin-top:4px;font-size:1.45rem;font-weight:700;color:#ffffff}
-.dc-s{display:block;margin-top:2px;font-size:.8rem;color:#a3a9b3}
-.dc-g{display:flex;margin-top:8px}
+.dc-t{display:block;font-size:.88rem;color:#d7dae0;white-space:nowrap}
+.dc-v{display:block;margin-top:2px;font-size:1.3rem;font-weight:700;color:#ffffff}
+.dc-g{display:flex;margin-top:5px}
 .dc-g>span{flex:1 1 0;min-width:0;padding:0 10px;border-left:1px solid #3d4048}
 .dc-g>span:first-child{padding-left:0;border-left:0}
-.dc-g small{display:block;font-size:.78rem;color:#a3a9b3}
-.dc-g b{display:block;margin-top:2px;font-size:1.05rem;color:#ffffff}
+.dc-g small{display:block;font-size:.74rem;color:#a3a9b3}
+.dc-g b{display:block;margin-top:1px;font-size:1rem;color:#ffffff}
 .dc-ch{flex:0 0 auto;color:#80858f;font-size:1.5rem;line-height:1}
 `;
 function applyTheme(p) {
@@ -142,35 +141,36 @@ function fitBarTitle() {
 window.addEventListener("resize", fitBarTitle);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitBarTitle);
 
-/* ---------- home: rank ticker, vertical sliding tiles and the ten cards ---------- */
-/* every tile has the same style (golden border, dark charcoal inside, golden icon); no colour field is needed */
+/* ---------- home: rank header, horizontal sliding tiles and the cards ---------- */
+/* every tile has the same style (light golden border, dark charcoal inside, golden icon) */
 const HOME_TILES = [
-  ["ranks", "Ranks & Rewards", "Your rank path and rewards", "trend"],
-  ["shop", "Products", "Dresses and collections", "package"],
-  ["announce", "Announcements", "News from the company", "megaphone"]];
-/* the tile column is a loop: a copy of the last tile stands above the first and copies of the first two tiles stand below the last,
-   so the tiles can keep moving up without ever running back */
+  ["ranks", "Ranks & Rewards", "Your path & achievements", "trend"],
+  ["shop", "Products & Offers", "Explore available products & deals", "package"],
+  ["announce", "Announcements", "Latest updates & news", "megaphone"],
+  ["plan", "Business Plan", "Earning structure & plan", "clipboard"]];
+/* the tile row is a loop: a copy of the last tile stands before the first and copies of the first two tiles stand after the last,
+   so the tiles can keep moving from right to left without ever running back */
 const tileHtml = ([pg, t, sub, ico], copy) => `<button class="ht" data-go="${pg}" type="button"${copy ? ' aria-hidden="true" tabindex="-1"' : ""}>${ic(ico)}<span><b>${esc(t)}</b><small>${esc(sub)}</small></span></button>`;
 const homeTilesHtml = () => `<section id="homeTiles">
   <div class="home-rank" id="homeRank"></div>
   <div class="ht-wrap">${[tileHtml(HOME_TILES[HOME_TILES.length - 1], true), ...HOME_TILES.map(x => tileHtml(x)), tileHtml(HOME_TILES[0], true), tileHtml(HOME_TILES[1], true)].join("")}</div>
   <div id="homeSum"></div></section>`;
-/* the tiles slide up by themselves, always in the same direction: tile 1, 2, 3 and then on to tile 1 again, never back.
-   Every tile stays 4.5 seconds. A finger on the tiles stops the sliding, the finger can slide them, and the automatic sliding
+/* the tiles slide by themselves from right to left, always in the same direction: tile 1, 2, 3, 4 and then on to tile 1 again, never back.
+   Every tile stays 4.5 seconds. A finger on the tiles stops the sliding, the finger can swipe them, and the automatic sliding
    starts again 4.5 seconds after the finger is lifted. */
 function startTileSlider(wrap) {
   if (!wrap) return;
   const tiles = () => [...wrap.children], REAL = HOME_TILES.length;
-  const centreOf = t => t.offsetTop - (wrap.clientHeight - t.offsetHeight) / 2;
+  const centreOf = t => t.offsetLeft - (wrap.clientWidth - t.offsetWidth) / 2;
   const nearest = () => {
-    const ts = tiles(), mid = wrap.scrollTop + wrap.clientHeight / 2, mid_ = t => t.offsetTop + t.offsetHeight / 2;
-    let k = 0; ts.forEach((t, i) => { if (Math.abs(mid_(t) - mid) < Math.abs(mid_(ts[k]) - mid)) k = i; });
+    const ts = tiles(), mid = wrap.scrollLeft + wrap.clientWidth / 2, m = t => t.offsetLeft + t.offsetWidth / 2;
+    let k = 0; ts.forEach((t, i) => { if (Math.abs(m(t) - mid) < Math.abs(m(ts[k]) - mid)) k = i; });
     return k;
   };
   /* jump without any movement to the same looking real tile (the copy and the real tile look the same, so nothing is seen) */
   const jump = i => {
     wrap.style.scrollSnapType = "none";
-    wrap.scrollTop = centreOf(tiles()[i]);
+    wrap.scrollLeft = centreOf(tiles()[i]);
     requestAnimationFrame(() => { wrap.style.scrollSnapType = ""; });
   };
   jump(1);
@@ -194,12 +194,12 @@ function startTileSlider(wrap) {
     if (!document.body.contains(wrap)) { clearInterval(timer); return; }
     if (touching || Date.now() - idle < 4500) return;
     const ts = tiles(), next = Math.min(nearest() + 1, ts.length - 1);
-    wrap.scrollTo({top: centreOf(ts[next]), behavior: "smooth"});
+    wrap.scrollTo({left: centreOf(ts[next]), behavior: "smooth"});
     idle = Date.now() + 900;
   }, 500);
 }
-/* the rank line under "Have a nice day" changes with the rank of the ID.
-   Each result is [text before the rank name, rank name (soft gold), text after the rank name, second part (pure white)] */
+/* the heading of the rank box changes with the rank of the ID.
+   Each result is [text before the rank name, rank name (soft gold), text after the rank name, second part (not used by the header now)] */
 async function homeRankText(code) {
   const {data} = await sb.from("members").select("rank_level").eq("user_id", code).maybeSingle();
   const lvl = +(data?.rank_level || 0);
@@ -214,13 +214,25 @@ async function homeRankText(code) {
   if (lvl === 6) return ["You are now ", "EMERALD RANK", " and share the monthly pool income.", `${fund("home")}. Achieve diamond rank, the highest rank.`];
   return ["You are now ", "DIAMOND RANK", ", the highest rank.", "You share the monthly pool income."];
 }
-/* the ticker runs at the same speed for a short or a long text (about 70 pixels per second) */
-function rankTicker(el) {
-  const tr = el && $(".rk-track", el);
-  if (!tr || !el.clientWidth) return;
-  tr.style.animationDuration = Math.max(8, tr.scrollWidth / 70).toFixed(1) + "s";
+/* the messages under the static heading: every 4 seconds one fades out and the next one fades in */
+const RANK_MSGS = [
+  ["Achieve ranks to earn rank bonus"],
+  ["Achieve ranks to earn rank income"],
+  ["Achieve ranks to earn lifestyle fund", "Two-Wheeler Fund • Car Fund • Home Fund"],
+  ["Achieve ranks to earn monthly pool income"]];
+function startRankRotator(el) {
+  if (!el) return;
+  let i = 0;
+  const show = () => { const [a, b] = RANK_MSGS[i]; el.innerHTML = `<span>${esc(a)}</span>${b ? `<small>${esc(b)}</small>` : ""}`; };
+  show();
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const timer = setInterval(() => {
+    if (!document.body.contains(el)) { clearInterval(timer); return; }
+    el.style.opacity = "0"; el.style.transform = "translateY(6px)";
+    setTimeout(() => { i = (i + 1) % RANK_MSGS.length; show(); el.style.opacity = "1"; el.style.transform = "none"; }, 450);
+  }, 4000);
 }
-/* Ranks & Rewards page (blue): the full rank path with what each rank needs and gives */
+/* Ranks & Rewards page (light): the full rank path with what each rank needs and gives */
 async function ranksPage() {
   const cur = activeMe();
   const {data} = await sb.from("members").select("rank_level").eq("user_id", cur.member_code).maybeSingle();
@@ -334,33 +346,32 @@ async function teamStats(code) {
     leftIds: n("left_activated_ids"), rightIds: n("right_activated_ids"), totalIds: n("total_activated_ids")};
 }
 
-/* ---------- home cards (the ten cards under the sliding tiles) ---------- */
+/* ---------- home cards (the cards under the sliding tiles) ---------- */
 /* income keys as stored in my_income_wallets.income_type: check these match your database.
-   A value the database does not give yet is shown as "—". */
+   A value the database does not give yet is shown as 0. */
 async function homeSummary(code) {
   const el = $("#homeSum");
   if (!el) return;
   const [iw, b, t] = await Promise.all([sb.rpc("my_income_wallets", {p_user: code}), sb.rpc("my_bv_today"), teamStats(code)]);
   const inc = Object.fromEntries((iw.data || []).map(r => [r.income_type, +r.balance]));
   const bv = (Array.isArray(b.data) ? b.data[0] : b.data) || {};
-  const NA = "—";
   const card = (pg, c, ico, title, sub, value, ...groups) => `<button class="dc" type="button" data-go="${pg}" style="--c:${c}">
     <span class="dc-ic">${ic(ico)}</span>
     <span class="dc-b"><span class="dc-t">${esc(title)}</span>${value != null ? `<span class="dc-v">${value}</span>` : ""}${sub ? `<span class="dc-s">${esc(sub)}</span>` : ""}${groups.map(g => `<span class="dc-g">${g.map(([l, v]) => `<span><small>${esc(l)}</small><b>${v}</b></span>`).join("")}</span>`).join("")}</span>
     <span class="dc-ch" aria-hidden="true">›</span></button>`;
   el.innerHTML = [
-    card("wallet", "#D4AF37", "wallet", "Today's Income", "Today's earnings", NA),
-    card("wallet", "#22C55E", "trend", "Total Income", "Lifetime earnings", NA),
-    card("wallet", "#3B82F6", "tree", "Binary Income", "Binary matching pay", inr(inc.binary || 0)),
-    card("wallet", "#8B5CF6", "cart", "First Purchase Income", "New direct purchases", inr(inc.first_purchase || 0)),
-    card("wallet", "#D946EF", "repeat", "Repurchase Income", "Repeat order earnings", inr(inc.repurchase || 0)),
-    card("dash", "#14B8A6", "chart", "Business Volume", "", null, [["Today's LBV", treeBv(bv.day_left)], ["Today's RBV", treeBv(bv.day_right)]]),
-    card("dash", "#4F46E5", "db", "Total Business Volume", "", null, [["Total LBV", NA], ["Total RBV", NA]]),
-    card("team", "#38BDF8", "users", "Total Direct Associates", "", null, [["Left", NA], ["Right", NA], ["Total", t.direct]]),
-    card("team", "#F97316", "usercheck", "Total Active Direct Associates", "", null, [["Left", NA], ["Right", NA], ["Total", t.directActive]]),
-    card("team", "#06B6D4", "users", "Total Team Members & Active Members", "", null,
-      [["Left", t.left], ["Right", t.right], ["Total", t.total]],
-      [["Active Left", t.activeLeft], ["Active Right", t.activeRight], ["Active Total", t.active]])].join("");
+    card("wallet", "#D4AF37", "wallet", "Today's Income", "", inr(0)),
+    card("wallet", "#22C55E", "trend", "Total Income", "", inr(0)),
+    card("wallet", "#3B82F6", "tree", "Binary Income", "", inr(inc.binary || 0)),
+    card("wallet", "#8B5CF6", "cart", "First Purchase Income", "", inr(inc.first_purchase || 0)),
+    card("wallet", "#D946EF", "repeat", "Repurchase Income", "", inr(inc.repurchase || 0)),
+    card("dash", "#14B8A6", "chart", "Business Volume", "", null, [["Today's LBV", treeBv(bv.day_left) || 0], ["Today's RBV", treeBv(bv.day_right) || 0]]),
+    card("dash", "#4F46E5", "db", "Total Business Volume", "", null, [["Total LBV", 0], ["Total RBV", 0]]),
+    card("team", "#38BDF8", "users", "Total Direct Associates", "", null, [["Left", 0], ["Right", 0], ["Total", t.direct]]),
+    card("team", "#F97316", "usercheck", "Total Active Direct Associates", "", null, [["Left", 0], ["Right", 0], ["Total", t.directActive]]),
+    card("team", "#1E40AF", "users", "Total Team Members", "", null, [["Left", t.left], ["Right", t.right], ["Total", t.total]]),
+    card("team", "#0F766E", "usercheck", "Total Active Members", "", null, [["Left", t.activeLeft], ["Right", t.activeRight], ["Total", t.active]]),
+    card("team", "#B7791F", "card", "Total Active ID", "", null, [["Left", t.leftIds], ["Right", t.rightIds], ["Total", t.totalIds]])].join("");
   el.querySelectorAll("[data-go]").forEach(x => x.onclick = () => go(x.dataset.go));
 }
 
@@ -397,15 +408,19 @@ async function portal() {
     </div>
   </div>`;
   $("#mn").onclick = () => go("menu");
-  /* the rank ticker, the sliding tiles and the ten cards */
+  /* the rank box, the sliding tiles and the cards */
   $("#v").insertAdjacentHTML("beforeend", homeTilesHtml());
   const home = $("#homeTiles");
-  home.querySelectorAll(".ht[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
+  home.querySelectorAll(".ht[data-go]").forEach(b => b.onclick = () => {
+    /* no Business Plan page exists yet: it opens the "coming soon" page until you add one */
+    if (b.dataset.go === "plan") { soonT = "Business Plan"; return go("soon"); }
+    go(b.dataset.go);
+  });
   homeRankText(cur.member_code).then(t => {
     const el = $("#homeRank");
     if (!el) return;
-    el.innerHTML = `<span class="rk-track">${esc(t[0])}<span class="hrg">${esc(t[1])}</span>${esc(t[2])}<span class="rk-sep">•</span>${esc(t[3])}</span>`;
-    rankTicker(el);
+    el.innerHTML = `<div class="rk-head"><span class="rk-ribbon" aria-hidden="true"></span><span>${esc(t[0])}<span class="hrg">${esc(t[1])}</span>${esc(t[2])}</span></div><div class="rk-msg"></div>`;
+    startRankRotator($(".rk-msg", el));
   }).catch(() => {});
   homeSummary(cur.member_code).catch(() => {});
   notesUnread(cur.member_code).then(u => { if (u) home.querySelectorAll('[data-go="announce"]').forEach(b => b.classList.add("unread")); }).catch(() => {});
@@ -429,7 +444,7 @@ async function portal() {
     return;
   }
   introLayout(box, true);
-  home.style.display = "none";   /* the ticker and tiles appear after the logo has moved to its place */
+  home.style.display = "none";   /* the rank box and tiles appear after the logo has moved to its place */
   /* zoom in: the logo first, then Welcome and the name, from small to full size */
   const ease = "cubic-bezier(.22,1,.36,1)";
   try {
@@ -468,7 +483,6 @@ async function portal() {
     nameWrap.style.transform = `translate3d(${dxN}px, ${dyN}px, 0) scale(${sN})`;
 
     home.style.display = "";
-    rankTicker($("#homeRank"));   /* the ticker was hidden during the introduction, so its speed is set now that it is visible */
     startTileSlider($(".ht-wrap", home));
     try { home.animate([{opacity: 0, transform: "translateY(14px)"}, {opacity: 1, transform: "none"}], {duration: 700, delay: 700, easing: "ease", fill: "backwards"}); } catch (_) {}
     // PLAY: glide into the header (the Menu button fades in)
