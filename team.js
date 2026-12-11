@@ -325,7 +325,12 @@ function treeGestures(box, layer, svg, B, onTap) {
 }
 
 async function team() {
-  const T = await call(sb.rpc("get_my_team", {p_max_depth: 10})), by = {};
+  /* the tree is loaded from the ID being viewed (not always from my own ID), 10 levels at a time,
+     so an ID that is far below me is reached by tapping down: the server never has to send the whole team */
+  let T;
+  try { T = await call(sb.rpc("get_team_from", {p_root: treeRoot || me.member_code, p_max_depth: 10})); }
+  catch (_) { treeRoot = me.member_code; treeHist = []; T = await call(sb.rpc("get_team_from", {p_root: me.member_code, p_max_depth: 10})); }
+  const by = {};
   T.forEach(r => by[r.member_code] = r);
   if (!by[treeRoot]) { treeRoot = me.member_code; treeHist = []; }
   const away = treeRoot !== me.member_code;
@@ -347,7 +352,7 @@ async function team() {
   $("#sf").onsubmit = e => {
     e.preventDefault();
     const code = String(fullId($("#sf").sq.value) || "").toUpperCase();
-    if (!by[code]) { toast("This User ID is not in your team.", true); return; }
+    /* the server checks that this ID is in my team, however deep it is */
     showTree(code);
   };
   if (away) {
