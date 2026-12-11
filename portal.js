@@ -52,12 +52,16 @@ function render() {
 }
 
 /* ---------- colour themes of the pages opened from the home tiles ---------- */
-const PAGE_THEME = {ranks: "light", shop: "light", announce: "light"};
-const THEME_BAR = {blue: "#082350", light: "#ffffff", green: "#055640"};
-const THEME_PAGE = {blue: "#0a2a5e", light: "#ffffff", green: "#066b4d"};
+const PAGE_THEME = {ranks: "charcoal", shop: "light", announce: "charcoal"};
+const THEME_BAR = {blue: "#082350", light: "#ffffff", green: "#055640", charcoal: "#1c1d21"};
+const THEME_PAGE = {blue: "#0a2a5e", light: "#ffffff", green: "#066b4d", charcoal: "#232428"};
 const THEME_CSS = `
 body[data-theme="blue"]{--tbg:#0a2a5e;--tbar:#082350;--tcard:rgba(255,255,255,.09);--tline:rgba(255,255,255,.18);--tfg:#fff;--tmut:rgba(255,255,255,.74);--tinput:rgba(255,255,255,.1)}
 body[data-theme="light"]{--tbg:#ffffff;--tbar:#ffffff;--tcard:#F8F9FA;--tline:#e2e5e9;--tfg:#1b1e23;--tmut:#5b6470;--tinput:#f1f3f5}
+body[data-theme="charcoal"]{--tbg:#232428;--tbar:#1c1d21;--tcard:#2c2d33;--tline:rgba(255,255,255,.14);--tfg:#fff;--tmut:rgba(255,255,255,.72);--tinput:rgba(255,255,255,.1)}
+body[data-theme="charcoal"] .tb b:not(#idpill){color:#E3CD8B !important}
+body[data-theme="charcoal"] #v h2{color:#E3CD8B !important}
+html,body{overflow-x:hidden}
 body[data-theme="green"]{--tbg:#066b4d;--tbar:#055640;--tcard:rgba(255,255,255,.1);--tline:rgba(255,255,255,.2);--tfg:#fff;--tmut:rgba(255,255,255,.78);--tinput:rgba(255,255,255,.12)}
 body[data-theme]{background:var(--tbg) !important}
 body[data-theme] #app{background:var(--tbg) !important;color:var(--tfg)}
@@ -76,19 +80,17 @@ body[data-theme="light"] #v .btn{background:#1b1e23 !important;color:#fff !impor
 body[data-theme="light"] #v img{background:#e9ecef;border-radius:12px;padding:6px;box-shadow:0 1px 5px rgba(0,0,0,.14)}
 #homeTiles{margin-top:14px;width:100%;box-sizing:border-box}
 /* rank header: static heading with medal badge at the end of the line, rotating message below, left aligned with "Have a nice day" */
-.home-rank{margin:0 20px 16px;padding:0;background:none;border:0;text-align:left;box-sizing:border-box}
+.home-rank{margin:0 0 16px;padding:0;background:none;border:0;text-align:left;box-sizing:border-box}
 .home-rank:empty{display:none}
 .rk-head{display:flex;align-items:center;justify-content:flex-start;gap:8px;font-weight:700;color:#fff;font-size:1rem}
 .rk-head .hrg{color:#D9BE82}
 .rk-medal{font-size:1.3rem;line-height:1}
 .rk-msg{min-height:2.8em;margin-top:6px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;color:#fff;font-size:.92rem;transition:opacity .45s ease,transform .45s ease}
 .rk-msg small{margin-top:3px;font-size:.74rem;color:#D9BE82}
-/* sliding tiles: portrait cards (156 x 260), scrolling horizontally, full screen width, no border except the coloured line on the left side.
-   The coloured line is straight and only runs where the corner curves have ended (top and bottom 18px = the corner radius) */
-.ht-wrap{position:relative;display:flex;flex-direction:row;gap:12px;height:260px;margin:0 0 18px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;border-radius:0;box-sizing:border-box;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+/* sliding tiles: portrait cards (156 x 260), scrolling horizontally, full screen width, no border except the coloured left border that follows the corner curves */
+.ht-wrap{position:relative;display:flex;flex-direction:row;gap:12px;height:260px;width:100vw;margin:0 0 18px calc(50% - 50vw);overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;border-radius:0;box-sizing:border-box;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 .ht-wrap::-webkit-scrollbar{display:none}
-.ht{position:relative;flex:0 0 156px;width:156px;height:260px;min-height:240px;margin:0;border:0;background:#232428;color:#fff;border-radius:18px;padding:16px 14px 16px 18px;box-sizing:border-box;scroll-snap-align:center;display:flex;flex-direction:column;justify-content:space-between;text-align:left;font:inherit;cursor:pointer}
-.ht::before{content:"";position:absolute;left:0;top:18px;bottom:18px;width:4px;border-radius:2px;background:var(--c)}
+.ht{flex:0 0 156px;width:156px;height:260px;min-height:240px;margin:0;border:0;border-left:4px solid var(--c);background:#232428;color:#fff;border-radius:18px;padding:16px 14px;box-sizing:border-box;scroll-snap-align:center;display:flex;flex-direction:column;justify-content:space-between;text-align:left;font:inherit;cursor:pointer}
 .ht svg{width:40px;height:40px;color:#E3CD8B}
 .ht b{display:block;font-size:1.1rem;margin-bottom:2px;color:#fff}
 .ht small{display:block;font-size:.82rem;color:#c9ccd2}
@@ -103,12 +105,12 @@ body[data-theme="light"] #v img{background:#e9ecef;border-radius:12px;padding:6p
 #ptBox h1.nm{margin:0;font-size:1.35rem;line-height:1.2;font-weight:700;white-space:nowrap;text-align:left}
 #ptBox .pt-sub{text-align:left}
 #ptBox.settled .wl{display:none}
-/* Menu button: card colour inside, no border except a straight golden line on the left side (between the corner curves), golden hamburger, white letters */
-#ptBox #mn.menu{position:relative;flex:0 0 auto;display:inline-flex !important;align-items:center;justify-content:center;gap:6px;box-sizing:border-box !important;width:auto !important;min-width:0 !important;height:48px !important;min-height:0 !important;margin:0 -4px 0 0 !important;padding:0 14px 0 18px !important;border-radius:16px !important;background:#1c1d21;border:0 !important;box-shadow:none;color:#ffffff;font-size:.95rem !important;font-weight:700;line-height:1 !important;white-space:nowrap}
-#ptBox #mn.menu::before{content:"";position:absolute;left:0;top:16px;bottom:16px;width:3px;border-radius:2px;background:#E3CD8B}
+/* Menu button: compact pill, card colour inside, golden border only on the left side (follows the curve), golden hamburger, white letters */
+#ptBox #mn.menu{position:static;flex:0 0 auto;display:inline-flex !important;align-items:center;justify-content:center;gap:6px;box-sizing:border-box !important;width:auto !important;min-width:0 !important;height:48px !important;min-height:0 !important;margin:0 -4px 0 0 !important;padding:0 14px !important;border-radius:999px !important;background:#1c1d21;border:0 !important;border-left:4px solid #E3CD8B !important;box-shadow:none;color:#ffffff;font-size:.95rem !important;font-weight:700;line-height:1 !important;white-space:nowrap}
 #ptBox #mn.menu .mi{color:#C9A227;font-size:1.05rem !important;line-height:1}
 .pt-greet{display:block;margin-top:8px;font-size:.8rem;font-weight:400;color:#D9BE82;text-align:left}
 /* the home cards: full screen width, dark card, coloured side line, coloured round icon, values split by thin lines */
+#homeSum{width:100vw;margin-left:calc(50% - 50vw)}
 .dc{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 10px;padding:10px 12px 10px 14px;background:#1c1d21;border:1px solid #2e3036;border-left:4px solid var(--c);border-radius:12px;color:#ffffff;text-align:left;font:inherit;box-sizing:border-box;cursor:pointer}
 .dc-ic{flex:0 0 38px;width:38px;height:38px;border-radius:50%;background:var(--c);display:flex;align-items:center;justify-content:center;color:#ffffff}
 .dc-ic svg{width:20px;height:20px}
@@ -250,7 +252,7 @@ async function ranksPage() {
     "Monthly pool income share + Home Fund",
     "Monthly pool income share"];
   $("#v").innerHTML = `<p class="note" style="margin:4px 4px 12px">${lvl ? "Your rank: " + esc(RANKS[lvl]) + " Rank" : "You are an Associate member."} Only the direct associates you bring in, and the teams that grow through them, count for a rank.</p>
-  ${RANKS.slice(1).map((name, i) => `<div class="card" style="${lvl === i + 1 ? "box-shadow:0 0 0 2px #1b1e23" : ""}">
+  ${RANKS.slice(1).map((name, i) => `<div class="card" style="${lvl === i + 1 ? "box-shadow:0 0 0 2px #E3CD8B" : ""}">
     <h2 style="margin:0 0 6px">${esc(name)} Rank${lvl === i + 1 ? ' <span class="note">(your rank)</span>' : ""}</h2>
     <p style="margin:0;font-weight:600">${i === 0 ? `${need[0]} direct associates` : `Total ${need[i]} direct associates + ${prev} ${esc(RANKS[i])} ranks`}</p>
     ${i === 0 ? "" : `<p class="note" style="margin:4px 0 8px">(${prev} ${esc(RANKS[i])} ranks through your direct associates or their team)</p>`}
