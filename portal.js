@@ -77,7 +77,7 @@ body[data-theme="light"] #v img{background:#e9ecef;border-radius:12px;padding:6p
 #homeTiles{margin-top:30px;width:100%;box-sizing:border-box}
 .ht-wrap{position:relative;display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:8px 20px 16px;box-sizing:border-box;width:100%;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 .ht-wrap::-webkit-scrollbar{display:none}
-.ht{flex:0 0 46%;max-width:190px;min-height:230px;margin:0;border:2px solid #D4AF37;background:#2B2E34;color:#fff;border-radius:22px;padding:18px;scroll-snap-align:center;display:flex;flex-direction:column;justify-content:space-between;text-align:left;font:inherit;cursor:pointer}
+.ht{flex:0 0 46%;max-width:190px;min-height:230px;margin:0;border:0;background:#232228;color:#fff;border-radius:22px;padding:18px;scroll-snap-align:center;display:flex;flex-direction:column;justify-content:space-between;text-align:left;font:inherit;cursor:pointer}
 .ht svg{width:32px;height:32px;color:#C9A227}
 .ht b{display:block;font-size:1.15rem;margin-bottom:4px;color:#fff}
 .ht small{display:block;font-size:.85rem;color:#c9ccd3}
@@ -97,11 +97,11 @@ body[data-theme="light"] #v img{background:#e9ecef;border-radius:12px;padding:6p
 #ptBox h1.nm{margin:0;font-size:1.35rem;line-height:1.2;font-weight:700;white-space:nowrap;text-align:left}
 #ptBox .pt-sub{text-align:left}
 #ptBox.settled .wl{display:none}
-/* Menu button: compact pill, charcoal inside (like the tiles), golden border, golden hamburger, white letters */
-#ptBox #mn.menu{position:static;flex:0 0 auto;display:inline-flex !important;align-items:center;justify-content:center;gap:6px;box-sizing:border-box !important;width:auto !important;min-width:0 !important;height:48px !important;min-height:0 !important;margin:0 -4px 0 0 !important;padding:0 14px !important;border-radius:999px !important;background:#2B2E34;border:1.5px solid #D4AF37 !important;box-shadow:none;color:#ffffff;font-size:.95rem !important;font-weight:700;line-height:1 !important;white-space:nowrap}
+/* Menu button: compact pill, same dark colour as the cards, no border, golden hamburger, white letters */
+#ptBox #mn.menu{position:static;flex:0 0 auto;display:inline-flex !important;align-items:center;justify-content:center;gap:6px;box-sizing:border-box !important;width:auto !important;min-width:0 !important;height:48px !important;min-height:0 !important;margin:0 -4px 0 0 !important;padding:0 14px !important;border-radius:999px !important;background:#232228;border:0 !important;box-shadow:none;color:#ffffff;font-size:.95rem !important;font-weight:700;line-height:1 !important;white-space:nowrap}
 #ptBox #mn.menu .mi{color:#C9A227;font-size:1.05rem !important;line-height:1}
 .pt-greet{display:block;margin-top:8px;font-size:.8rem;font-weight:400;color:#D9BE82;text-align:left}
-.hs{margin:0 20px 12px;padding:12px 16px;border:1.5px solid #D4AF37;border-radius:18px;background:none;color:#fff;box-sizing:border-box}
+.hs{margin:0 20px 12px;padding:12px 16px;border:0;border-radius:18px;background:#232228;color:#fff;box-sizing:border-box}
 .pt-tick{overflow:hidden;margin-top:8px;white-space:nowrap;font-size:.85rem;font-weight:500;color:#fff}
 .pt-tick span.tk{display:inline-block;padding-left:100%;animation:ptick 20s linear infinite;will-change:transform}
 @keyframes ptick{to{transform:translateX(-100%)}}
@@ -643,4 +643,4 @@ async function home() {
     <div class="row"><span>Direct associates</span><b>${dc.data ?? 0}</b></div>
     <div class="row"><span>Rank</span><b>${esc(RANKS[w.data?.rank_level || 0])}</b></div></section>
   <section class="card"><h2>Notifications</h2>${(n.data || []).map(x => `<div class="row"><div><b>${esc(x.title)}</b><br><span class="note">${esc(x.body)}</span></div><span class="note">${day(x.created_at)}</span></div>`).join("") || '<p class="mut">Nothing new. Updates about orders, pins and payouts appear here.</p>'}</section>`;
-}
+                }
