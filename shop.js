@@ -44,6 +44,11 @@ function shopCss() {
 .pills .pill,.chips .chip{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .tile .tn{font-size:.72rem;line-height:1.15;max-width:84px;text-align:center;white-space:normal;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .tile.on .tn{color:var(--brand,#c2185b);font-weight:700}
+.crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0 0 8px}
+.crumbs #tback{flex:0 0 auto;border:1px solid var(--tline,#d5d9de);background:transparent;color:inherit;border-radius:8px;padding:4px 12px;font:inherit;font-size:.8rem;cursor:pointer}
+.crumbs .cr{background:none;border:0;padding:6px 0;font:inherit;font-size:.88rem;font-weight:600;color:var(--brand,#c2185b);text-decoration:underline;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.crumbs b{font-size:.88rem}
+.crumbs i{font-style:normal;color:#8a94a0}
 .ocs{display:flex;gap:12px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .ocs::-webkit-scrollbar{display:none}
 .oc{flex:0 0 calc((100% - 24px) / 2.5);height:var(--oh,150px);box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1px solid var(--tline,#e2e5e9);border-radius:14px;background:linear-gradient(180deg,#fff6dd,#fff);color:inherit;font:inherit;text-align:center;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
@@ -261,7 +266,9 @@ function shopTilesHtml() {
   const n = shopNode(); if (!n) return "";
   const kids = shopKids(n.id);
   const head = shopTab === "Festive" && !shopPath.length && n.heading ? `<h2 class="sh3" style="margin-top:4px">${esc(n.heading)}</h2>` : "";
-  const back = shopPath.length ? `<div class="fsb" style="margin-bottom:6px"><button id="tback" type="button">← Back</button><b style="font-size:.88rem">${esc([SHOP_TAB_LABEL[shopTab] || shopTab, ...shopPath.map(id => (shopData.cats.find(c => c.id === id) || {}).name)].join(" › "))}</b></div>` : "";
+  /* the path above the tiles: tap any step (Women, Ethnic Wear...) to go straight there; the last step is where the customer is now */
+  const steps = [SHOP_TAB_LABEL[shopTab] || shopTab, ...shopPath.map(id => (shopData.cats.find(c => c.id === id) || {}).name)];
+  const back = shopPath.length ? `<div class="crumbs"><button id="tback" type="button">← Back</button>${steps.map((t, i) => (i ? "<i>›</i>" : "") + (i === steps.length - 1 ? `<b>${esc(t)}</b>` : `<button class="cr" data-crumb="${i}" type="button">${esc(t)}</button>`)).join("")}</div>` : "";
   if (!kids.length) return head + back;
   return head + back + `<div class="tiles">${kids.map(k => shopTileBtn(k, `data-cat="${k.id}"`, false)).join("")}</div>`;
 }
@@ -323,6 +330,7 @@ function shopPaintTiles() {
   const box = $("#tileBox");
   box.innerHTML = shopTilesHtml();
   box.querySelectorAll("[data-cat]").forEach(b => b.onclick = () => { shopPath.push(b.dataset.cat); shopFilter = shopFilterNew(); shopPaintTiles(); shopPaintBody(); });
+  box.querySelectorAll("[data-crumb]").forEach(b => b.onclick = () => { shopPath = shopPath.slice(0, +b.dataset.crumb); shopFilter = shopFilterNew(); shopPaintTiles(); shopPaintBody(); window.scrollTo(0, 0); });
   const tb = $("#tback", box);
   if (tb) tb.onclick = () => { shopPath.pop(); shopFilter = shopFilterNew(); shopPaintTiles(); shopPaintBody(); };
 }
@@ -451,4 +459,4 @@ function shopCartView() {
     await call(sb.rpc("place_cart_order", {p_items: items}));
     shopLines = []; toast("Order placed."); await shopLoad();
   });
-  }
+             }
