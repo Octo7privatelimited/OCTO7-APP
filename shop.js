@@ -36,7 +36,7 @@ function shopCss() {
 .tiles{display:flex;gap:14px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .tiles::-webkit-scrollbar{display:none}
 .tile{flex:0 0 auto;width:84px;display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer}
-.tile .pimg{width:84px;height:92px;aspect-ratio:auto;border-radius:14px;object-fit:cover;background:linear-gradient(180deg,#f6eefe,#fff)}
+.tile .pimg{width:84px;height:92px;aspect-ratio:auto;border-radius:14px;object-fit:cover;object-position:top center;background:linear-gradient(180deg,#f6eefe,#fff)}
 .tile .tph{background:linear-gradient(180deg,#f6eefe,#fff)}
 .tiles .tile{-webkit-tap-highlight-color:transparent;touch-action:manipulation;outline:none;user-select:none;-webkit-user-select:none}
 .tiles .tile,.tiles .tile:hover,.tiles .tile:active,.tiles .tile:focus,.tiles .tile:focus-visible{background:none !important;box-shadow:none !important;border:0 !important;transform:none !important;filter:none !important}
@@ -211,7 +211,7 @@ const shopTabList = () => {
   /* clearance products saved before the clearance tiles existed show on the first page only */
   return shopTab === "Clearance" && !shopPath.length ? [...inTree, ...shopData.items.filter(x => x.offer_type === "clearance" && !pids.has(x.id))] : inTree;
 };
-/* a simple picture for every tile; the admin's own picture (Tile pictures) comes first */
+/* a simple picture for every tile; the picture the admin uploaded in Category Tiles > Edit comes first */
 const SHOP_ART = {
   "T-Shirts": '<path d="M28 20L40 14Q50 22 60 14L72 20L86 38L75 46L68 39V92H32V39L25 46L14 38Z" fill="#f2a65a"/><path d="M40 14Q50 22 60 14" fill="none" stroke="#d98833" stroke-width="3"/>',
   "Shirts": '<path d="M28 20L40 14Q50 22 60 14L72 20L86 38L75 46L68 39V92H32V39L25 46L14 38Z" fill="#6fa8dc"/><path d="M40 14L50 30L60 14Q50 22 40 14Z" fill="#fff"/><path d="M50 30V92" stroke="#3d78b3" stroke-width="2"/><circle cx="50" cy="48" r="2" fill="#fff"/><circle cx="50" cy="64" r="2" fill="#fff"/><circle cx="50" cy="80" r="2" fill="#fff"/>',
@@ -236,10 +236,12 @@ const shopTileKey = (cat, name) => `tiles/${cat}_${String(name).replace(/[^A-Za-
 /* tile pictures: the built-in picture shows at once; the admin's own picture (Tile pictures) replaces it as soon as it is known to exist.
    What is known is remembered, so a tab change never shows a blank or a changing picture. */
 const shopTilePics = {};
-const shopTileUrls = n => (shopTab === "All" ? ["Womens", "Mens", "Kids"] : shopTab === "Festive" ? [] : [shopTab]).map(c => shopImgUrl(shopTileKey(c, n))).filter(Boolean);
-const shopTileBest = n => shopTileUrls(n).find(u => shopTilePics[u] === true) || shopArtUrl(n);
-function shopTileProbe(n) {
-  shopTileUrls(n).forEach(u => {
+/* the picture the admin uploaded for this very tile (Category Tiles > Edit) is the first choice; the older name-based pictures and the built-in art follow */
+const shopCatUrl = id => id ? shopImgUrl(`tiles/cat_${id}.webp`) : "";
+const shopTileUrls = (n, id) => [shopCatUrl(id), ...(shopTab === "All" ? ["Womens", "Mens", "Kids"] : shopTab === "Festive" ? [] : [shopTab]).map(c => shopImgUrl(shopTileKey(c, n)))].filter(Boolean);
+const shopTileBest = (n, id) => shopTileUrls(n, id).find(u => shopTilePics[u] === true) || shopArtUrl(n);
+function shopTileProbe(n, id) {
+  shopTileUrls(n, id).forEach(u => {
     if (u in shopTilePics) return;
     shopTilePics[u] = "p";
     const im = new Image();
@@ -250,7 +252,7 @@ function shopTileProbe(n) {
 }
 function shopTileRefresh() {
   document.querySelectorAll("#tileBox img[data-n]").forEach(im => {
-    const u = shopTileBest(im.dataset.n);
+    const u = shopTileBest(im.dataset.n, im.dataset.id);
     if (u && im.getAttribute("src") !== u) im.src = u;
   });
 }
@@ -272,9 +274,9 @@ const shopAgeKind = () => {
 const SHOP_ALIAS = {Women: "Kurtas", Men: "Shirts", Kids: "Boys"};
 function shopTileBtn(k, attr, on) {
   const an = k.art || SHOP_ALIAS[k.name] || k.name;
-  shopTileProbe(an);
-  const u = shopTileBest(an);
-  const pic = u ? `<img class="pimg" data-n="${esc(an)}" src="${esc(u)}" alt="">` : '<span class="pimg tph"></span>';
+  shopTileProbe(an, k.id);
+  const u = shopTileBest(an, k.id);
+  const pic = u ? `<img class="pimg" data-n="${esc(an)}" data-id="${esc(k.id)}" src="${esc(u)}" alt="">` : '<span class="pimg tph"></span>';
   return `<button class="tile${on ? " on" : ""}" ${attr} type="button">${pic}<span class="tn">${esc(k.name)}</span></button>`;
 }
 /* one sideways row of offer cards (2 and a half show at once), then price chips */
@@ -449,4 +451,4 @@ function shopCartView() {
     await call(sb.rpc("place_cart_order", {p_items: items}));
     shopLines = []; toast("Order placed."); await shopLoad();
   });
-}
+  }
