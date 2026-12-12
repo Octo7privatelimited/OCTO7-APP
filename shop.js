@@ -44,10 +44,11 @@ function shopCss() {
 .pills .pill,.chips .chip{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .tile .tn{font-size:.72rem;line-height:1.15;max-width:84px;text-align:center;white-space:normal;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .tile.on .tn{color:var(--brand,#c2185b);font-weight:700}
-.crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:8px 6px;margin:0 0 10px}
-.crumbs button,.crumbs .cr{flex:0 0 auto;border:1px solid var(--tline,#d5d9de);background:transparent;color:inherit;border-radius:8px;padding:4px 12px;font:inherit;font-size:.8rem;line-height:1.4;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-.crumbs .cr.cur{background:#1b1e23;color:#fff;border-color:#1b1e23;font-weight:700;cursor:default}
-.crumbs i{font-style:normal;color:#8a94a0}
+.crumbs{display:flex;flex-wrap:nowrap;align-items:center;gap:5px;margin:0 0 10px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.crumbs::-webkit-scrollbar{display:none}
+.crumbs .cr{flex:0 0 auto;white-space:nowrap;border:1px solid var(--tline,#d5d9de);background:transparent;color:#17171b !important;border-radius:8px;padding:3px 9px;font:inherit;font-size:.72rem;line-height:1.4;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.crumbs .cr.cur{border:2px solid #7ddc9a;background:#effbf3;font-weight:700;cursor:default;padding:2px 8px}
+.crumbs i{flex:0 0 auto;font-style:normal;font-size:.8rem;color:#8a94a0}
 .ocs{display:flex;gap:12px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .ocs::-webkit-scrollbar{display:none}
 .oc{flex:0 0 calc((100% - 24px) / 2.5);height:var(--oh,150px);box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1px solid var(--tline,#e2e5e9);border-radius:14px;background:linear-gradient(180deg,#fff6dd,#fff);color:inherit;font:inherit;text-align:center;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
@@ -267,7 +268,7 @@ function shopTilesHtml() {
   const head = shopTab === "Festive" && !shopPath.length && n.heading ? `<h2 class="sh3" style="margin-top:4px">${esc(n.heading)}</h2>` : "";
   /* the path above the tiles: tap any step (Women, Ethnic Wear...) to go straight there; the last step is where the customer is now */
   const steps = [SHOP_TAB_LABEL[shopTab] || shopTab, ...shopPath.map(id => (shopData.cats.find(c => c.id === id) || {}).name)];
-  const back = shopPath.length ? `<div class="crumbs"><button id="tback" type="button">← Back</button>${steps.map((t, i) => (i ? "<i>›</i>" : "") + (i === steps.length - 1 ? `<span class="cr cur">${esc(t)}</span>` : `<button class="cr" data-crumb="${i}" type="button">${esc(t)}</button>`)).join("")}</div>` : "";
+  const back = shopPath.length ? `<div class="crumbs" id="crumbs">${steps.map((t, i) => (i ? "<i>›</i>" : "") + (i === steps.length - 1 ? `<span class="cr cur">${esc(t)}</span>` : `<button class="cr" data-crumb="${i}" type="button">${esc(t)}</button>`)).join("")}</div>` : "";
   if (!kids.length) return head + back;
   return head + back + `<div class="tiles">${kids.map(k => shopTileBtn(k, `data-cat="${k.id}"`, false)).join("")}</div>`;
 }
@@ -330,6 +331,7 @@ function shopPaintTiles() {
   box.innerHTML = shopTilesHtml();
   box.querySelectorAll("[data-cat]").forEach(b => b.onclick = () => { shopPath.push(b.dataset.cat); shopFilter = shopFilterNew(); shopPaintTiles(); shopPaintBody(); });
   box.querySelectorAll("[data-crumb]").forEach(b => b.onclick = () => { shopPath = shopPath.slice(0, +b.dataset.crumb); shopFilter = shopFilterNew(); shopPaintTiles(); shopPaintBody(); window.scrollTo(0, 0); });
+  const cr = $("#crumbs", box); if (cr) cr.scrollLeft = cr.scrollWidth;
   const tb = $("#tback", box);
   if (tb) tb.onclick = () => { shopPath.pop(); shopFilter = shopFilterNew(); shopPaintTiles(); shopPaintBody(); };
 }
@@ -458,4 +460,4 @@ function shopCartView() {
     await call(sb.rpc("place_cart_order", {p_items: items}));
     shopLines = []; toast("Order placed."); await shopLoad();
   });
-      }
+  }
