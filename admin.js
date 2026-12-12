@@ -337,7 +337,7 @@ async function catm() {
   const chips = `<div style="display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none">${roots.map(z => chip(z.id === catSel, `data-cs="${z.id}"`, z.name)).join("")}</div>`
     + (two ? `<div style="display:flex;gap:8px;overflow-x:auto;padding:0 0 10px;scrollbar-width:none">${chip(!catSub, 'data-css=""', "All")}${subs.map(z => chip(z.id === catSub, `data-css="${z.id}"`, z.name)).join("")}</div>` : "");
   const pill = on => `padding:7px 16px;border-radius:999px;border:1px solid ${on ? "#7ddc9a" : "var(--line)"};background:${on ? "#7ddc9a" : "transparent"};color:${on ? "#17171b" : "var(--mut)"};font:inherit;font-weight:700`;
-  $("#v").innerHTML = `<div class="card"><p class="note">Tap ON or OFF to show or hide a tile for customers. Tap Edit to rename a tile, add a tile inside it, or delete it. The heading inside the Festive Edits tile (Christmas Edit, Diwali Edit...) is changed from its Edit. Stock Clearance works the same way: ON shows the Stock Clearance tab to customers.</p></div>` +
+  $("#v").innerHTML = `<div class="card"><p class="note">Tap ON or OFF to show or hide a tile for customers. Tap Edit to add or change the picture of a tile, rename it, add a tile inside it, or delete it. The heading inside the Festive Edits tile (Christmas Edit, Diwali Edit...) is changed from its Edit. Stock Clearance works the same way: ON shows the Stock Clearance tab to customers.</p></div>` +
     chips + `<div class="card" style="padding:4px 14px">` + shown.map(({c, depth}) => `<div class="row" style="padding:10px 0"><span style="min-width:0"><b style="color:${["#f3d98b", "#f3d98b", "#7dd3fc", "#f1f2f6"][Math.min(depth, 3)]}">${esc(depth < 2 ? c.name.toUpperCase() : c.name)}</b>${depth ? `<br><span style="color:#9aa0ad;font-size:.78rem">${esc(catPath(list, c))}</span>` : ""}${c.main_key === "festive" ? `<br><span class="note">Heading inside: ${esc(c.heading || "not set")}</span>` : ""}</span>
       <span style="display:flex;gap:8px;align-items:center;flex:none"><button type="button" data-ct="${c.id}" data-a="tog" style="${pill(c.is_active)}">${c.is_active ? "ON" : "OFF"}</button><button class="link" type="button" data-ct="${c.id}" data-a="edit" style="padding:7px 4px">Edit</button></span></div>`).join("")
     + "</div>";
@@ -350,12 +350,30 @@ async function catm() {
     const main = !!c.main_key, fest = c.main_key === "festive", hasKids = list.some(z => z.parent_id === c.id);
     const m = document.createElement("div"); m.className = "modal";
     m.innerHTML = `<div class="sheet" style="text-align:left"><h2>${esc(c.name)}</h2>
+      <div style="display:flex;align-items:center;gap:12px;margin:6px 0 12px"><img id="tpv" src="${esc(tileUrl(c.id))}" alt="" style="width:64px;height:80px;object-fit:cover;border-radius:10px;background:#eef0f3;flex:none" onerror="this.style.opacity=0.15"><span style="display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0"><button class="btn" data-p="up" type="button">Upload tile picture</button><button class="link" data-p="rm" type="button">Remove picture</button></span></div>
+      <input type="file" accept="image/*" id="tpf" hidden>
       ${fest ? '<button class="btn" data-m="head" type="button">Edit heading</button>' : ""}
       ${main ? "" : '<button class="btn" data-m="ren" type="button">Rename</button>'}
       <button class="btn" data-m="add" type="button">Add a tile inside ${esc(c.name)}</button>
       ${main ? "" : '<button class="btn ghost" data-m="del" type="button">Delete this tile</button>'}
       <button class="link" data-m="x" type="button">Cancel</button></div>`;
     document.body.appendChild(m);
+    const tpf = m.querySelector("#tpf"), tpv = m.querySelector("#tpv");
+    m.querySelector('[data-p="up"]').onclick = () => tpf.click();
+    tpf.onchange = () => act(tpf, async () => {
+      const file = tpf.files[0]; if (!file) return;
+      const blob = await tileImage(file);
+      const {error} = await sb.storage.from("product-images").upload(tilePath(c.id), blob, {contentType: blob.type || "image/webp", upsert: true, cacheControl: "60"});
+      if (error) throw new Error(error.message);
+      tpv.style.opacity = 1; tpv.src = tileUrl(c.id); tpf.value = "";
+      toast("Tile picture saved.");
+    });
+    m.querySelector('[data-p="rm"]').onclick = e => act(e.currentTarget, async () => {
+      if (!confirm("Remove the picture of " + c.name + "?")) return;
+      const {error} = await sb.storage.from("product-images").remove([tilePath(c.id)]);
+      if (error) throw new Error(error.message);
+      tpv.style.opacity = 0.15; toast("Tile picture removed.");
+    });
     m.querySelectorAll("[data-m]").forEach(mb => mb.onclick = () => act(mb, async () => {
       const a = mb.dataset.m;
       if (a === "x") return m.remove();
@@ -374,6 +392,7 @@ async function catm() {
         if (hasKids) { toast("This tile has tiles inside it. Delete or move those first.", true); return; }
         if (!confirm("Delete " + c.name + "? Products stay; only their link to this tile is removed.")) return;
         await call(sb.from("categories").delete().eq("id", c.id));
+        try { await sb.storage.from("product-images").remove([tilePath(c.id)]); } catch (_) {}
       }
       m.remove(); await done();
     }));
@@ -403,14 +422,12 @@ async function prodm() {
   const shown = p.filter(x => prodFilter === "all" || (prodFilter === "normal" ? !x.offer_type : x.offer_type === prodFilter));
   const thumb = x => { const u = prodPhotos(x)[0]; return u ? `<img src="${esc(prodImgUrl(u))}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:10px;flex:none">` : ""; };
   $("#v").innerHTML = `<button class="btn" id="addp" type="button">Add a product</button>
-  <button class="btn" id="tilp" type="button" style="margin-top:8px">Tile pictures</button>
   <label style="margin-top:12px">Show<select id="pfil">${[["all", "All products"], ["normal", "Normal Products"], ["special", "Special Offer"], ["seasonal", "Seasonal Offer"], ["clearance", "Stock Clearance Offer"]].map(([k, l]) => `<option value="${k}"${k === prodFilter ? " selected" : ""}>${l}</option>`).join("")}</select></label>
   ${shown.map(x => `<div class="card"><div class="row" style="border:0;align-items:flex-start"><span style="display:flex;gap:10px;min-width:0">${thumb(x)}<span><b>${esc(x.name)}</b>${x.active ? "" : ' <span class="tag">Hidden</span>'}<br><span class="note">${adminPrice(x)}, ${+x.pv} PV${x.pool_category ? ", Category " + x.pool_category : ", no pool category: no level income on repurchase"}${x.hsn_code ? ", HSN " + esc(x.hsn_code) : ""}${x.gst_percent !== null && x.gst_percent !== undefined ? ", GST " + +x.gst_percent + "%" : ""}<br>${esc(typeOf(x))}${x.catalog_category ? ", " + esc(x.catalog_category) : ""}${x.item_type ? ", " + esc(x.item_type) : ""}${x.is_combo ? ", Combo" : ""}${(x.sizes || []).length ? "<br>Sizes: " + esc(x.sizes.join(", ")) : ""}${(x.colours || []).length ? "<br>Colours: " + esc(x.colours.join(", ")) : ""}<br>${qtyOf(x)}${stock[x.id] === 0 ? ' <span class="tag">Out of Stock</span>' : ""}</span></span></span><button class="link" data-pv="${x.id}" data-to="${x.active ? 0 : 1}" type="button">${x.active ? "Hide" : "Show"}</button></div>
     <button class="btn" data-pe="${x.id}" type="button">Edit</button>
     ${x.offer_type ? `<button class="btn" data-pn="${x.id}" type="button">Move to Normal Products</button>` : ""}
     <button class="btn ghost" data-pd="${x.id}" type="button">Delete</button></div>`).join("") || '<p class="mut">No products here.</p>'}`;
   $("#addp").onclick = () => { prodForm(null, sw, stock, ct); window.scrollTo(0, 0); };
-  $("#tilp").onclick = () => { tileForm(); window.scrollTo(0, 0); };
   $("#pfil").onchange = e => { prodFilter = e.target.value; prodm(); };
   $("#v").querySelectorAll("[data-pe]").forEach(b => b.onclick = () => { prodForm(p.find(z => z.id === b.dataset.pe), sw, stock, ct); window.scrollTo(0, 0); });
   $("#v").querySelectorAll("[data-pv]").forEach(b => b.onclick = () => act(b, async () => {
@@ -431,26 +448,18 @@ async function prodm() {
   }));
 }
 
-/* the picture of every small tile in the shop: one picture per category and item, saved as a small WebP */
-const tileKey = (cat, name) => `tiles/${cat}_${String(name).replace(/[^A-Za-z0-9]/g, "")}.webp`;
-function tileForm() {
-  const rows = [];
-  for (const c of ["Womens", "Mens", "Kids"]) for (const n of [...ITEM_TYPES[c], "Combo", "Festive Edits"]) rows.push([c, n]);
-  const url = (c, n) => prodImgUrl(tileKey(c, n)) + "?t=" + Date.now();
-  $("#v").innerHTML = `<button class="link" id="pb" type="button">← Back to products</button>
-  <div class="card"><h2>Tile pictures</h2><p class="note">One picture for each small tile the customer sees under Men, Women and Kids. The All tab uses these same pictures.</p></div>
-  ${["Womens", "Mens", "Kids"].map(c => `<div class="card"><h2>${c}</h2>${rows.filter(r => r[0] === c).map(([, n]) => `<div class="row" style="align-items:center"><span style="display:flex;align-items:center;gap:10px"><img data-t="${c}|${esc(n)}" src="${esc(url(c, n))}" alt="" style="width:56px;height:62px;object-fit:cover;border-radius:10px;background:#eef0f3" onerror="this.style.opacity=0.15"><b>${esc(n)}</b></span><span><input type="file" accept="image/*" data-u="${c}|${esc(n)}" style="max-width:170px"></span></div>`).join("")}</div>`).join("")}`;
-  $("#pb").onclick = () => prodm();
-  $("#v").querySelectorAll("[data-u]").forEach(inp => inp.onchange = () => act(inp, async () => {
-    const file = inp.files[0]; if (!file) return;
-    const [c, n] = inp.dataset.u.split("|");
-    const blob = await shrinkImage(file, 400);
-    if (blob.type !== "image/webp" && !/^image\/(jpeg|png)$/.test(blob.type)) throw new Error("Use a JPG, PNG or WebP picture.");
-    const {error} = await sb.storage.from("product-images").upload(tileKey(c, n), blob, {contentType: blob.type || "image/webp", upsert: true, cacheControl: "60"});
-    if (error) throw new Error(error.message);
-    const im = $("#v").querySelector(`[data-t="${inp.dataset.u}"]`); if (im) { im.style.opacity = 1; im.src = url(c, n); }
-    toast("Tile picture saved.");
-  }));
+/* the picture of a category tile: one picture per tile, made 360 x 450 and saved as a small WebP; it is kept under the id of the tile, so renaming the tile does not lose it */
+const tilePath = id => `tiles/cat_${id}.webp`;
+const tileUrl = id => prodImgUrl(tilePath(id)) + "?t=" + Date.now();
+async function tileImage(file) {
+  const bmp = await createImageBitmap(file), W = 360, H = 450;
+  const k = Math.max(W / bmp.width, H / bmp.height), w = bmp.width * k, h = bmp.height * k;
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d"); g.imageSmoothingQuality = "high";
+  g.drawImage(bmp, (W - w) / 2, 0, w, h); /* the top of the picture is kept, so the face is not cut */
+  const wb = await new Promise(r => c.toBlob(r, "image/webp", 0.74));
+  if (wb && wb.type === "image/webp") return wb;
+  return await new Promise(r => c.toBlob(r, "image/jpeg", 0.8));
 }
 
 /* one form for adding and for editing a product; the ON/OFF of a season or of Stock Clearance is set here only */
@@ -643,4 +652,4 @@ async function pubedit() {
     e.preventDefault(); const d = Object.fromEntries(new FormData(e.target));
     act($(".btn"), async () => { for (const [k, v] of Object.entries(d)) await call(sb.rpc("set_public_page", {p_key: k, p_value: v.trim()})); Object.assign(cfg, d); toast("Saved."); });
   };
-}
+        }
