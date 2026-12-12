@@ -36,7 +36,7 @@ function shopCss() {
 .tiles{display:flex;gap:14px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .tiles::-webkit-scrollbar{display:none}
 .tile{flex:0 0 auto;width:84px;display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer}
-.tile .pimg{width:84px;height:92px;aspect-ratio:auto;border-radius:14px;object-fit:cover;object-position:top center;background:linear-gradient(180deg,#f6eefe,#fff)}
+.tile .pimg{width:84px;height:92px;aspect-ratio:auto;border-radius:14px;object-fit:contain;object-position:center bottom;background:none}
 .tile .tph{background:linear-gradient(180deg,#f6eefe,#fff)}
 .tiles .tile{-webkit-tap-highlight-color:transparent;touch-action:manipulation;outline:none;user-select:none;-webkit-user-select:none}
 .tiles .tile,.tiles .tile:hover,.tiles .tile:active,.tiles .tile:focus,.tiles .tile:focus-visible{background:none !important;box-shadow:none !important;border:0 !important;transform:none !important;filter:none !important}
@@ -70,7 +70,7 @@ function shopCss() {
 .pc.out .pimg{opacity:.45}
 .pc.ph{cursor:default}
 #v img.pimg{padding:0 !important;box-shadow:none !important}
-.pimg{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:10px;display:block}
+.pimg{width:100%;aspect-ratio:1/1;object-fit:contain;border-radius:10px;display:block}
 .pimg.pph{display:flex;align-items:center;justify-content:center;background:#e9ecef;color:#8a94a0}
 .pthb{flex:0 0 auto;width:56px;padding:0;border:2px solid transparent;border-radius:10px;background:none;cursor:pointer}
 .pthb.on{border-color:#1b1e23}
