@@ -47,7 +47,7 @@ function shopCss() {
 .crumbs{display:flex;flex-wrap:nowrap;align-items:center;gap:5px;margin:0 0 10px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .crumbs::-webkit-scrollbar{display:none}
 .crumbs .cr{flex:0 0 auto;white-space:nowrap;border:1px solid var(--tline,#d5d9de);background:transparent;color:#17171b !important;border-radius:8px;padding:3px 9px;font:inherit;font-size:.72rem;line-height:1.4;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-.crumbs .cr.cur{border:2px solid #7ddc9a;background:#effbf3;font-weight:700;cursor:default;padding:2px 8px}
+.crumbs .cr.cur{border:2px solid #17171b;background:transparent;font-weight:600;cursor:default;padding:2px 8px}
 .crumbs i{flex:0 0 auto;font-style:normal;font-size:.8rem;color:#8a94a0}
 .ocs{display:flex;gap:12px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .ocs::-webkit-scrollbar{display:none}
@@ -460,4 +460,4 @@ function shopCartView() {
     await call(sb.rpc("place_cart_order", {p_items: items}));
     shopLines = []; toast("Order placed."); await shopLoad();
   });
-  }
+}
