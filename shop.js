@@ -36,7 +36,8 @@ function shopCss() {
 .tiles{display:flex;gap:14px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .tiles::-webkit-scrollbar{display:none}
 .tile{flex:0 0 auto;width:84px;display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer}
-.tile .pimg{width:84px;height:92px;aspect-ratio:auto;border-radius:14px;object-fit:contain;object-position:center bottom;background:none}
+.tile .pimg{width:84px;height:92px;aspect-ratio:auto;border-radius:0;object-fit:contain;object-position:center bottom;background:none}
+#v .tiles .tile img.pimg{background:none !important;border-radius:0 !important;box-shadow:none !important;border:0 !important}
 .tile .tph{background:linear-gradient(180deg,#f6eefe,#fff)}
 .tiles .tile{-webkit-tap-highlight-color:transparent;touch-action:manipulation;outline:none;user-select:none;-webkit-user-select:none}
 .tiles .tile,.tiles .tile:hover,.tiles .tile:active,.tiles .tile:focus,.tiles .tile:focus-visible{background:none !important;box-shadow:none !important;border:0 !important;transform:none !important;filter:none !important}
@@ -460,4 +461,4 @@ function shopCartView() {
     await call(sb.rpc("place_cart_order", {p_items: items}));
     shopLines = []; toast("Order placed."); await shopLoad();
   });
-}
+    }
