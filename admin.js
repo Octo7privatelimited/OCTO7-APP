@@ -279,20 +279,67 @@ const ITEM_TYPES = (() => {
 const adminOff = x => x.mrp && +x.mrp > +x.price ? Math.round((x.mrp - x.price) / x.mrp * 100) : 0;
 const adminPrice = x => (adminOff(x) ? `<s>${inr(x.mrp)}</s> ` : "") + inr(x.price) + (adminOff(x) ? ` (${adminOff(x)}% OFF)` : "");
 
-/* the picture is made smaller on the phone before it is uploaded; WebP when the phone can make it, else JPEG */
-async function shrinkImage(file, max = 900) {
-  try {
-    const bmp = await createImageBitmap(file), s = Math.min(1, max / Math.max(bmp.width, bmp.height));
-    const c = document.createElement("canvas"); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
-    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
-    const w = await new Promise(r => c.toBlob(r, "image/webp", 0.8));
-    if (w && w.type === "image/webp") return w;
-    const b = await new Promise(r => c.toBlob(r, "image/jpeg", 0.82));
-    return b || file;
-  } catch (_) { return file; }
+/* every picture is made smaller on the phone and saved as WebP before it is uploaded; a picture that cannot be read is refused, it is never uploaded as it is.
+   opts.transparent: the background is removed (AI, inside the phone) and the picture is saved as a transparent WebP, never as PNG.
+   opts.fit = [width, height]: the picture is made exactly that size (a cut-out is shown whole, a normal picture keeps its top); otherwise max is the longest side */
+async function readPicture(file) {
+  try { return await createImageBitmap(file); } catch (_) { throw new Error("This picture cannot be read. Use a JPG, PNG or WebP picture."); }
 }
-async function uploadProductImage(id, file) {
-  const blob = await shrinkImage(file), ext = blob.type === "image/webp" ? "webp" : blob.type === "image/png" ? "png" : "jpg";
+const canvasBlob = (c, type, q) => new Promise(r => c.toBlob(r, type, q));
+/* background removal runs inside the phone with the MODNet model (Apache-2.0) through transformers.js (Apache-2.0): no server, no fee, no key.
+   The model is downloaded the first time and then kept by the browser. */
+let bgPipe = null;
+async function removeBackgroundOf(blob) {
+  if (!bgPipe) {
+    for (const u of ["https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2", "https://esm.sh/@huggingface/transformers@4.3.2"]) {
+      try { const m = await import(u); bgPipe = await m.pipeline("background-removal", "Xenova/modnet"); if (bgPipe) break; } catch (_) { bgPipe = null; }
+    }
+    if (!bgPipe) throw new Error("Background removal could not start. Check the internet and try again, or upload with the background.");
+  }
+  const url = URL.createObjectURL(blob);
+  try { return await (await bgPipe(url)).toBlob("image/png"); } finally { URL.revokeObjectURL(url); }
+}
+/* the smallest box that holds everything that is not transparent, so nothing of the person or product is cut */
+function opaqueBox(c) {
+  const w = c.width, h = c.height, d = c.getContext("2d").getImageData(0, 0, w, h).data;
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  return x1 < 0 ? {x: 0, y: 0, w, h} : {x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1};
+}
+async function shrinkImage(file, max = 900, opts = {}) {
+  const bmp = await readPicture(file);
+  let src = bmp, sx = 0, sy = 0, sw = bmp.width, sh = bmp.height;
+  if (opts.transparent) {
+    toast("Removing the background... the first time takes longer.");
+    const k0 = Math.min(1, 1200 / Math.max(bmp.width, bmp.height));
+    const c0 = document.createElement("canvas"); c0.width = Math.round(bmp.width * k0); c0.height = Math.round(bmp.height * k0);
+    c0.getContext("2d").drawImage(bmp, 0, 0, c0.width, c0.height);
+    const cut = await readPicture(await removeBackgroundOf(await canvasBlob(c0, "image/png")));
+    const c1 = document.createElement("canvas"); c1.width = cut.width; c1.height = cut.height;
+    c1.getContext("2d").drawImage(cut, 0, 0);
+    const box = opaqueBox(c1);
+    src = c1; sx = box.x; sy = box.y; sw = box.w; sh = box.h;
+  }
+  let cw, ch, dx = 0, dy = 0, dw, dh;
+  if (opts.fit) {
+    [cw, ch] = opts.fit;
+    if (opts.transparent) { const k = Math.min(cw * 0.94 / sw, ch * 0.94 / sh); dw = sw * k; dh = sh * k; dx = (cw - dw) / 2; dy = ch * 0.97 - dh; }
+    else { const k = Math.max(cw / sw, ch / sh); dw = sw * k; dh = sh * k; dx = (cw - dw) / 2; }
+  } else {
+    const k = Math.min(1, max / Math.max(sw, sh));
+    cw = Math.round(sw * k); ch = Math.round(sh * k); dw = cw; dh = ch;
+  }
+  const c = document.createElement("canvas"); c.width = cw; c.height = ch;
+  const g = c.getContext("2d"); g.imageSmoothingQuality = "high";
+  if (!opts.transparent) { g.fillStyle = "#fff"; g.fillRect(0, 0, cw, ch); }
+  g.drawImage(src, sx, sy, sw, sh, dx, dy, dw, dh);
+  const w = await canvasBlob(c, "image/webp", opts.q || 0.8);
+  if (w && w.type === "image/webp") return w;
+  /* a phone that cannot make WebP: a cut-out stays transparent (PNG), a normal picture becomes JPEG */
+  return opts.transparent ? await canvasBlob(c, "image/png") : await canvasBlob(c, "image/jpeg", 0.82);
+}
+async function uploadProductImage(id, file, noBg = false) {
+  const blob = await shrinkImage(file, 900, {transparent: noBg}), ext = blob.type === "image/webp" ? "webp" : blob.type === "image/png" ? "png" : "jpg";
   const path = `${id}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${ext}`;
   const {error} = await sb.storage.from("product-images").upload(path, blob, {contentType: blob.type || "image/jpeg", upsert: false});
   if (error) throw new Error(error.message);
@@ -351,6 +398,7 @@ async function catm() {
     const m = document.createElement("div"); m.className = "modal";
     m.innerHTML = `<div class="sheet" style="text-align:left"><h2>${esc(c.name)}</h2>
       <div style="display:flex;align-items:center;gap:12px;margin:6px 0 12px"><img id="tpv" src="${esc(tileUrl(c.id))}" alt="" style="width:64px;height:80px;object-fit:cover;border-radius:10px;background:#eef0f3;flex:none" onerror="this.style.opacity=0.15"><span style="display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0"><button class="btn" data-p="up" type="button">Upload tile picture</button><button class="link" data-p="rm" type="button">Remove picture</button></span></div>
+      <label style="display:flex;align-items:center;gap:10px;margin:0 0 12px"><input type="checkbox" id="tbg" style="width:auto;flex:none"><span>Remove background (transparent WebP)</span></label>
       <input type="file" accept="image/*" id="tpf" hidden>
       ${fest ? '<button class="btn" data-m="head" type="button">Edit heading</button>' : ""}
       ${main ? "" : '<button class="btn" data-m="ren" type="button">Rename</button>'}
@@ -358,11 +406,13 @@ async function catm() {
       ${main ? "" : '<button class="btn ghost" data-m="del" type="button">Delete this tile</button>'}
       <button class="link" data-m="x" type="button">Cancel</button></div>`;
     document.body.appendChild(m);
-    const tpf = m.querySelector("#tpf"), tpv = m.querySelector("#tpv");
+    const tpf = m.querySelector("#tpf"), tpv = m.querySelector("#tpv"), tbg = m.querySelector("#tbg");
+    try { tbg.checked = localStorage.getItem("tileBg") !== "0"; } catch (_) { tbg.checked = true; }
     m.querySelector('[data-p="up"]').onclick = () => tpf.click();
     tpf.onchange = () => act(tpf, async () => {
       const file = tpf.files[0]; if (!file) return;
-      const blob = await tileImage(file);
+      try { localStorage.setItem("tileBg", tbg.checked ? "1" : "0"); } catch (_) {}
+      const blob = await shrinkImage(file, 450, {fit: [360, 450], transparent: tbg.checked, q: 0.74});
       const {error} = await sb.storage.from("product-images").upload(tilePath(c.id), blob, {contentType: blob.type || "image/webp", upsert: true, cacheControl: "60"});
       if (error) throw new Error(error.message);
       tpv.style.opacity = 1; tpv.src = tileUrl(c.id); tpf.value = "";
@@ -451,16 +501,6 @@ async function prodm() {
 /* the picture of a category tile: one picture per tile, made 360 x 450 and saved as a small WebP; it is kept under the id of the tile, so renaming the tile does not lose it */
 const tilePath = id => `tiles/cat_${id}.webp`;
 const tileUrl = id => prodImgUrl(tilePath(id)) + "?t=" + Date.now();
-async function tileImage(file) {
-  const bmp = await createImageBitmap(file), W = 360, H = 450;
-  const k = Math.max(W / bmp.width, H / bmp.height), w = bmp.width * k, h = bmp.height * k;
-  const c = document.createElement("canvas"); c.width = W; c.height = H;
-  const g = c.getContext("2d"); g.imageSmoothingQuality = "high";
-  g.drawImage(bmp, (W - w) / 2, 0, w, h); /* the top of the picture is kept, so the face is not cut */
-  const wb = await new Promise(r => c.toBlob(r, "image/webp", 0.74));
-  if (wb && wb.type === "image/webp") return wb;
-  return await new Promise(r => c.toBlob(r, "image/jpeg", 0.8));
-}
 
 /* one form for adding and for editing a product; the ON/OFF of a season or of Stock Clearance is set here only */
 function prodForm(x, sw, stock, ct) {
@@ -517,6 +557,7 @@ function prodForm(x, sw, stock, ct) {
     <label>Name<input name="name" required value="${esc(x.name || "")}"></label>
     <p class="note" style="margin:0 0 6px">Photos</p><div id="ph" style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:8px"></div>
     <label>Add photos (you can choose many)<input name="img" type="file" accept="image/*" multiple></label>
+    <label style="display:flex;align-items:center;gap:10px;margin:0 0 10px"><input type="checkbox" name="nobg" style="width:auto;flex:none"><span>Remove background (transparent WebP). Leave it unticked to keep the background.</span></label>
     <label>Original price (₹), shown cut with a line<input name="mrp" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Example: 2500" value="${x.mrp ?? ""}"></label>
     <label>Offer price (₹), the customer pays this<input name="price" type="number" min="1" step="0.01" required inputmode="decimal" placeholder="Example: 1200" value="${x.price ?? ""}"></label>
     <label>Discount (% OFF), worked out from the two prices; you can also type it here to set the offer price<input name="off" type="number" min="0" max="99" step="1" inputmode="decimal"></label>
@@ -613,7 +654,7 @@ function prodForm(x, sw, stock, ct) {
       const sizes = [...new Set([...SIZE_CHOICES.filter(s => sizesSel.has(s)), ...csvList(g("osz").value)])];
       const uploaded = [];
       try {
-        for (const file of [...g("img").files]) uploaded.push(await uploadProductImage(id, file));
+        for (const file of [...g("img").files]) uploaded.push(await uploadProductImage(id, file, g("nobg").checked));
         await call(sb.rpc("save_product", {p_id: id, p_data: {
           name: g("name").value.trim(), price, pv: +g("pv").value,
           pool_category: g("cat").value ? +g("cat").value : null, hsn_code: g("hsn").value.trim(), gst_percent: g("gst").value === "" ? null : +g("gst").value,
@@ -652,4 +693,4 @@ async function pubedit() {
     e.preventDefault(); const d = Object.fromEntries(new FormData(e.target));
     act($(".btn"), async () => { for (const [k, v] of Object.entries(d)) await call(sb.rpc("set_public_page", {p_key: k, p_value: v.trim()})); Object.assign(cfg, d); toast("Saved."); });
   };
-        }
+   }
