@@ -345,10 +345,12 @@ async function teamStats(code) {
   /* all numbers come from the counters kept by the database (exact, and fast for any number of members) */
   const {data, error} = await sb.rpc("team_numbers", {p_user: code});
   if (error) throw error;
-  const r = (Array.isArray(data) ? data[0] : data) || {}, n = k => +r[k] || 0;
+  const r = (Array.isArray(data) ? data[0] : data) || {}, n = k => +r[k] || 0, m = k => (r[k] == null ? null : +r[k] || 0);
   return {direct: n("direct_members"), directActive: n("direct_active_members"),
+    /* direct associates on the left and on the right (the database must give these two numbers; until then they show 0) */
+    directLeft: m("direct_left_members"), directRight: m("direct_right_members"),
     /* active direct associates on the left and on the right (the database must give these two numbers; until then they show 0) */
-    directActiveLeft: n("direct_active_left_members"), directActiveRight: n("direct_active_right_members"),
+    directActiveLeft: m("direct_active_left_members"), directActiveRight: m("direct_active_right_members"),
     left: n("left_members"), right: n("right_members"), total: n("total_members"),
     activeLeft: n("active_left_members"), activeRight: n("active_right_members"), active: n("active_members"),
     leftIds: n("left_activated_ids"), rightIds: n("right_activated_ids"), totalIds: n("total_activated_ids")};
@@ -360,21 +362,22 @@ async function teamStats(code) {
 async function homeSummary(code) {
   const el = $("#homeSum");
   if (!el) return;
-  const [iw, b, t] = await Promise.all([sb.rpc("my_income_wallets", {p_user: code}), sb.rpc("my_bv_today"), teamStats(code)]);
-  const inc = Object.fromEntries((iw.data || []).map(r => [r.income_type, +r.balance]));
+  const [it, b, t] = await Promise.all([sb.rpc("my_income_totals", {p_user: code}), sb.rpc("my_bv_today"), teamStats(code)]);
+  /* today and total income of every income type, from the database; if the database cannot give them they show a dash, never a wrong 0 */
+  if (it.error) console.error("my_income_totals", it.error);
+  const tot = it.error ? null : Object.fromEntries((it.data || []).map(r => [r.income_type, {today: +r.today_income || 0, total: +r.total_income || 0}]));
+  const two = k => [["Today's Income", tot ? inr(tot[k]?.today || 0) : "—"], ["Total Income", tot ? inr(tot[k]?.total || 0) : "—"]];
   const bv = (Array.isArray(b.data) ? b.data[0] : b.data) || {};
   const card = (pg, c, ico, title, sub, value, ...groups) => `<button class="dc" type="button" data-go="${pg}" style="--c:${c}">
     <span class="dc-ic">${ic(ico)}</span>
     <span class="dc-b"><span class="dc-t">${esc(title)}</span>${value != null ? `<span class="dc-v">${value}</span>` : ""}${sub ? `<span class="dc-s">${esc(sub)}</span>` : ""}${groups.map(g => `<span class="dc-g">${g.map(([l, v]) => `<span><small>${esc(l)}</small><b>${v}</b></span>`).join("")}</span>`).join("")}</span>
     <span class="dc-ch" aria-hidden="true">›</span></button>`;
   el.innerHTML = [
-    card("wallet", "#22C55E", "wallet", "Today's Income", "", inr(0)),
-    card("wallet", "#D4AF37", "trend", "Total Income", "", inr(0)),
-    card("wallet", "#3B82F6", "tree", "Binary Income", "", inr(inc.binary || 0)),
-    card("wallet", "#8B5CF6", "cart", "First Purchase Income", "", inr(inc.first_purchase || 0)),
-    card("wallet", "#D946EF", "repeat", "Repurchase Income", "", inr(inc.repurchase || 0)),
+    card("wallet", "#3B82F6", "tree", "Binary Income", "", null, two("binary_income")),
+    card("wallet", "#8B5CF6", "cart", "First Purchase Income", "", null, two("commission_first_purchase")),
+    card("wallet", "#D946EF", "repeat", "Repurchase Income", "", null, two("commission_repurchase")),
     card("dash", "#14B8A6", "chart", "Today's Business Volume", "", null, [["Today's LBV", treeBv(bv.day_left) || 0], ["Today's RBV", treeBv(bv.day_right) || 0]]),
-    card("team", "#F97316", "usercheck", "Total Active Direct Associates", "", null, [["Left", t.directActiveLeft], ["Right", t.directActiveRight], ["Total", t.directActive]]),
+    card("team", "#F97316", "usercheck", "Total Active Direct Associates", "", null, [["Left", t.directActiveLeft ?? "—"], ["Right", t.directActiveRight ?? "—"], ["Total", t.directActive]]),
     card("team", "#0F766E", "usercheck", "Total Active Members", "", null, [["Left", t.activeLeft], ["Right", t.activeRight], ["Total", t.active]]),
     card("team", "#B7791F", "card", "Total Active ID", "", null, [["Left", t.leftIds], ["Right", t.rightIds], ["Total", t.totalIds]])].join("");
   el.querySelectorAll("[data-go]").forEach(x => x.onclick = () => go(x.dataset.go));
@@ -571,15 +574,15 @@ async function directTeamView() {
   try {
     const t = await teamStats(cur.member_code);
     /* numbers in lakh format (1,25,000) */
-    const num = v => (+v || 0).toLocaleString("en-IN");
+    const num = v => (v == null ? "—" : (+v || 0).toLocaleString("en-IN"));
     /* a heading with Left | Right | Total columns under it (same look as the home cards) */
     const grp = (title, l, r, tot) => `<div style="padding:12px 0 4px;border-top:1px solid rgba(127,127,127,.28)"><div style="font-weight:700;margin-bottom:8px">${title}</div><div style="display:flex">${[["Left", l], ["Right", r], ["Total", tot]].map(([k, v], i) => `<div style="flex:1 1 0;min-width:0;padding:0 12px;${i ? "border-left:1px solid rgba(127,127,127,.35)" : "padding-left:0"}"><small style="display:block;font-size:.85rem;opacity:.7">${k}</small><b style="display:block;margin-top:2px;font-size:1.3rem">${num(v)}</b></div>`).join("")}</div></div>`;
     $("#v").innerHTML = `<div class="card"><h2>Team Summary</h2>
-      <div class="row"><span>Total Direct Associates</span><b>${num(t.direct)}</b></div>
+      ${grp("Direct Associates", t.directLeft, t.directRight, t.direct)}
       ${grp("Active Direct Associates", t.directActiveLeft, t.directActiveRight, t.directActive)}
       ${grp("Members", t.left, t.right, t.total)}
       ${grp("Active Members", t.activeLeft, t.activeRight, t.active)}
-      ${grp("Activated IDs", t.leftIds, t.rightIds, t.totalIds)}</div>
+      ${grp("Active ID", t.leftIds, t.rightIds, t.totalIds)}</div>
     <div class="card"><h2>My Direct Associates</h2><div id="dml"></div><button class="btn" id="dmore" hidden>Load more</button></div>`;
     let off = 0;
     const PAGE = 50;
