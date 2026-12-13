@@ -564,33 +564,35 @@ async function menu() {
 }
 async function soon() { $("#v").innerHTML = `<div class="card"><h2>${esc(soonT)}</h2><p class="mut">This section is being built and will be added in the next update.</p></div>`; }
 
+/* Team Members page: Team Summary (counts from the database counters) and the list of direct associates */
 async function directTeamView() {
   const cur = activeMe();
   $("#v").innerHTML = `<div class="card"><p class="mut">Loading…</p></div>`;
   try {
     const t = await teamStats(cur.member_code);
+    /* numbers in lakh format (1,25,000) */
+    const num = v => (+v || 0).toLocaleString("en-IN");
+    /* a heading with Left, Right and Total counts under it */
+    const grp = (title, l, r, tot) => `<div style="padding:10px 0;border-top:1px solid rgba(127,127,127,.28)">
+      <b>${title}</b>
+      <div class="row"><span>Left</span><b>${num(l)}</b></div>
+      <div class="row"><span>Right</span><b>${num(r)}</b></div>
+      <div class="row"><span>Total</span><b>${num(tot)}</b></div></div>`;
     $("#v").innerHTML = `<div class="card"><h2>Team Summary</h2>
-      <div class="row"><span>Direct Associates</span><b>${t.direct}</b></div>
-      <div class="row"><span>Active Direct Associates</span><b>${t.directActive}</b></div>
-      <div class="row"><span>Left Members</span><b>${t.left}</b></div>
-      <div class="row"><span>Right Members</span><b>${t.right}</b></div>
-      <div class="row"><span>Total Members</span><b>${t.total}</b></div>
-      <div class="row"><span>Active Left Members</span><b>${t.activeLeft}</b></div>
-      <div class="row"><span>Active Right Members</span><b>${t.activeRight}</b></div>
-      <div class="row"><span>Active Members</span><b>${t.active}</b></div>
-      <div class="row"><span>Activated IDs (Left / Right)</span><b>${t.leftIds} / ${t.rightIds}</b></div>
-      <div class="row"><span>Total Activated IDs</span><b>${t.totalIds}</b></div></div>
-    <div class="card"><h2>My direct members</h2><div id="dml"></div><button class="btn" id="dmore" hidden>Load more</button></div>`;
+      <div class="row"><span>Total Direct Associates</span><b>${num(t.direct)}</b></div>
+      ${grp("Active Members", t.activeLeft, t.activeRight, t.active)}
+      ${grp("Activated IDs", t.leftIds, t.rightIds, t.totalIds)}</div>
+    <div class="card"><h2>My Direct Associates</h2><div id="dml"></div><button class="btn" id="dmore" hidden>Load more</button></div>`;
     let off = 0;
     const PAGE = 50, tick = (on, l) => on ? `<b class="pos">${l} ✓</b>` : `<span class="mut">${l} ✗</span>`;
     const more = async () => {
       const {data, error} = await sb.rpc("my_direct_members", {p_user: cur.member_code, p_limit: PAGE, p_offset: off});
       if (error) throw error;
       const rows = data || [];
-      $("#dml").insertAdjacentHTML("beforeend", rows.map(x => `<div class="row"><div><b>${esc(x.full_name || "")}</b><br><span class="note">${esc(x.member_code)}</span></div>
+      $("#dml").insertAdjacentHTML("beforeend", rows.map(x => `<div class="row"><div><b>${esc(x.full_name || "")}</b><br><span class="note">User ID: ${esc(x.member_code)}</span></div>
         <div style="text-align:right">${tick(x.main_active, "Main")} ${tick(x.left_active, "Left")} ${tick(x.right_active, "Right")}<br><span class="note">${x.active_count} of 3 active</span></div></div>`).join(""));
       off += rows.length;
-      if (!off) $("#dml").innerHTML = '<p class="mut">No direct members yet.</p>';
+      if (!off) $("#dml").innerHTML = '<p class="mut">No direct associates yet.</p>';
       $("#dmore").hidden = rows.length < PAGE;
     };
     $("#dmore").onclick = () => more().catch(e => toast(e?.message || "Could not load.", true));
