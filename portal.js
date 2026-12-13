@@ -675,34 +675,55 @@ function password() {
     act($(".btn"), async () => { await call(sb.auth.updateUser({password: f.get("p")})); e.target.reset(); toast("Password updated."); });
   };
 }
+
+/* ---------- Dashboard: Business Volume and Total Business Volume cards ---------- */
+/* small styles used only by these two cards; they work on every colour theme */
+const BV_CSS = `
+.bvb{padding:12px 0;border-top:1px solid rgba(127,127,127,.28)}
+.bvb:first-of-type{border-top:0;padding-top:4px}
+.bvt{font-weight:700;margin-bottom:8px}
+.bvg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bvg>div{min-width:0}
+.bvg small{display:block;font-size:.8rem;opacity:.72;margin-bottom:2px}
+.bvg b{display:block;font-size:1.15rem}
+`;
+function bvCss() {
+  if ($("#octoBvCss")) return;
+  const st = document.createElement("style"); st.id = "octoBvCss"; st.textContent = BV_CSS; document.head.appendChild(st);
+}
+/* one block: a title, then two columns, each a label with its BV count under it */
+const bvBlock = (title, l1, l2, a, b) => `<div class="bvb"><div class="bvt">${title}</div><div class="bvg"><div><small>${l1}</small><b>${a}</b></div><div><small>${l2}</small><b>${b}</b></div></div></div>`;
+
 async function home() {
   const cur = activeMe();
-  const [w, b, n, dc, iw, lf] = await Promise.all([
+  bvCss();
+  const [w, n, dc, iw, lf, sm] = await Promise.all([
     sb.from("members").select("wallet_balance,rank_level").eq("user_id", cur.member_code).maybeSingle(),
-    sb.rpc("my_bv_today"),
     sb.from("notifications").select("*").or(`user_id.eq.${cur.member_code},user_id.is.null`).order("created_at", {ascending: false}).limit(5),
     sb.rpc("my_direct_count"),
     sb.rpc("my_income_wallets", {p_user: cur.member_code}),
-    myLifestyle(cur.member_code)]);
-  const bv = (Array.isArray(b.data) ? b.data[0] : b.data) || {}, L = +(bv.day_left || 0), R = +(bv.day_right || 0);
+    myLifestyle(cur.member_code),
+    sb.rpc("my_bv_summary")]);
+  if (sm.error) console.error("my_bv_summary", sm.error);
+  const bv = (Array.isArray(sm.data) ? sm.data[0] : sm.data) || {};
   const n2 = v => { v = +v || 0; return Number.isInteger(v) ? String(v) : v.toFixed(2); };
+  const TL = +bv.total_left || 0, TR = +bv.total_right || 0;
   const incBal = Object.fromEntries((iw.data || []).map(r => [r.income_type, +r.balance]));
   $("#v").innerHTML = `<section class="hero"><p>Wallet balance</p><div class="bal">${inr(w.data?.wallet_balance)}</div></section>
   ${incomeCard(incBal, 0, false)}
+  <section class="card"><h2>Business Volume</h2>
+    ${bvBlock("Today's BV", "Left side", "Right side", n2(bv.today_left), n2(bv.today_right))}
+    ${bvBlock("Matched BV", "Left", "Right", n2(bv.matched_left), n2(bv.matched_right))}
+    ${bvBlock("Carry forward BV", "Left", "Right", n2(bv.carry_left), n2(bv.carry_right))}
+    ${bvBlock("Forfeited BV", "Left", "Right", n2(bv.forfeited_left), n2(bv.forfeited_right))}
+    <p class="note">The day closes at 11:59 PM IST. From 12:00 AM next day the count will start.</p></section>
+  <section class="card"><h2>Total Business Volume</h2>
+    <div class="bar"><i style="flex:${TL || 0.0001}"></i><i class="r" style="flex:${TR || 0.0001}"></i></div>
+    <div style="margin-top:12px"><div class="bvg"><div><small>Left side</small><b>${n2(TL)}</b></div><div><small>Right side</small><b>${n2(TR)}</b></div></div></div>
+    <p class="note">Left and Right shows the whole BV.</p></section>
   ${lifestyleCard(lf, false)}
   ${royaltyCard(incBal, 0, false)}
   <div style="height:18px"></div>
-  <section class="card"><h2>Your two legs</h2>
-    <div class="bar"><i style="flex:${L || 0.0001}"></i><i class="r" style="flex:${R || 0.0001}"></i></div>
-    <div class="lr"><span>Left ${L} BV</span><span>Right ${R} BV</span></div>
-    <p class="note">Left and Right show the whole BV of today, including the BV matched today.</p></section>
-  <section class="card"><h2>Today's BV</h2>
-    <div class="row"><span>Pairs matched</span><b>${+bv.pairs_today || 0}</b></div>
-    <div class="row"><span>Matched BV (Left / Right)</span><b>${n2(bv.matched_left)} / ${n2(bv.matched_right)}</b></div>
-    <div class="row"><span>Forfeited BV</span><b>${n2(bv.forfeited_today)}</b></div>
-    <div class="row"><span>Pair match income</span><b>${inr(bv.income_today)}</b></div>
-    <div class="row"><span>Carry forward (Left / Right)</span><b>${n2(bv.carry_left)} / ${n2(bv.carry_right)}</b></div>
-    <p class="note">The day closes at 11:59 PM IST. From 12:00 AM the matched and forfeited BV are gone and only the carry forward BV shows in Left and Right.</p></section>
   <section class="card"><h2>My business</h2>
     <div class="row"><span>Direct associates</span><b>${dc.data ?? 0}</b></div>
     <div class="row"><span>Rank</span><b>${esc(RANKS[w.data?.rank_level || 0])}</b></div></section>
