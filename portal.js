@@ -676,8 +676,8 @@ function password() {
   };
 }
 
-/* ---------- Dashboard: Business Volume and Total Business Volume cards ---------- */
-/* small styles used only by these two cards; they work on every colour theme */
+/* ---------- Dashboard: Business Volume card ---------- */
+/* small styles used only by this card; they work on every colour theme */
 const BV_CSS = `
 .bvb{padding:12px 0;border-top:1px solid rgba(127,127,127,.28)}
 .bvb:first-of-type{border-top:0;padding-top:4px}
@@ -707,20 +707,13 @@ async function home() {
   if (sm.error) console.error("my_bv_summary", sm.error);
   const bv = (Array.isArray(sm.data) ? sm.data[0] : sm.data) || {};
   const n2 = v => { v = +v || 0; return Number.isInteger(v) ? String(v) : v.toFixed(2); };
-  const TL = +bv.total_left || 0, TR = +bv.total_right || 0;
   const incBal = Object.fromEntries((iw.data || []).map(r => [r.income_type, +r.balance]));
   $("#v").innerHTML = `<section class="hero"><p>Wallet balance</p><div class="bal">${inr(w.data?.wallet_balance)}</div></section>
   ${incomeCard(incBal, 0, false)}
   <section class="card"><h2>Business Volume</h2>
-    ${bvBlock("Today's BV", "Left side", "Right side", n2(bv.today_left), n2(bv.today_right))}
-    ${bvBlock("Matched BV", "Left", "Right", n2(bv.matched_left), n2(bv.matched_right))}
-    ${bvBlock("Carry forward BV", "Left", "Right", n2(bv.carry_left), n2(bv.carry_right))}
-    ${bvBlock("Forfeited BV", "Left", "Right", n2(bv.forfeited_left), n2(bv.forfeited_right))}
-    <p class="note">The day closes at 11:59 PM IST. From 12:00 AM next day the count will start.</p></section>
-  <section class="card"><h2>Total Business Volume</h2>
-    <div class="bar"><i style="flex:${TL || 0.0001}"></i><i class="r" style="flex:${TR || 0.0001}"></i></div>
-    <div style="margin-top:12px"><div class="bvg"><div><small>Left side</small><b>${n2(TL)}</b></div><div><small>Right side</small><b>${n2(TR)}</b></div></div></div>
-    <p class="note">Left and Right shows the whole BV.</p></section>
+    ${bvBlock("Today's Business Volume", "Left side", "Right side", n2(bv.today_left), n2(bv.today_right))}
+    ${bvBlock("Total Business Volume", "Left side", "Right side", n2(bv.total_left), n2(bv.total_right))}
+    <p class="note">The new day count starts at 12:00 AM and the day closes at 11:59 PM.</p></section>
   ${lifestyleCard(lf, false)}
   ${royaltyCard(incBal, 0, false)}
   <div style="height:18px"></div>
