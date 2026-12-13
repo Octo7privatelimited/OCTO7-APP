@@ -286,90 +286,18 @@ async function readPicture(file) {
   try { return await createImageBitmap(file); } catch (_) { throw new Error("This picture cannot be read. Use a JPG, PNG or WebP picture."); }
 }
 const canvasBlob = (c, type, q) => new Promise(r => c.toBlob(r, type, q));
-/* background removal runs inside the phone: the IS-Net model (DIS, Apache-2.0) with onnxruntime-web (MIT), both kept next to the website's own files: nothing is taken from any other server. No fee, no key.
-   The model (about 46 MB) is kept next to the website's own files in small pieces (GitHub accepts files up to 25 MB); the phone downloads it once and keeps it. It is never taken from anybody else's server. */
-const ORT_JS = "ort.wasm.min.js", ORT_DIR = "./";
-const BG_PARTS = ["isnet-1.bin", "isnet-2.bin", "isnet-3.bin", "isnet-4.bin", "isnet-5.bin", "isnet-6.bin"], WASM_PARTS = ["ortwasm-1.bin", "ortwasm-2.bin"];
-let bgSess = null;
-const bgLoadScript = u => new Promise((ok, no) => { const s = document.createElement("script"); s.src = u; s.onload = ok; s.onerror = () => no(new Error("script")); document.head.appendChild(s); });
-/* a big file is kept in small pieces (GitHub on a phone refuses big files); the pieces are joined here and kept by the browser */
-async function bgJoin(list) {
-  let c = null; const parts = [];
-  try { c = await caches.open("octo7-models"); } catch (_) { c = null; }
-  for (const name of list) {
-    const u = new URL(name, document.baseURI).href; let r = null;
-    if (c) { try { r = await c.match(u); } catch (_) {} }
-    if (!r) {
-      r = await fetch(u);
-      if (!r.ok) throw new Error("A background removal file is not uploaded yet: " + name + ". Upload the picture without removing the background, or ask for help.");
-      if (c) { try { await c.put(u, r.clone()); } catch (_) {} }
-    }
-    parts.push(new Uint8Array(await r.arrayBuffer()));
-  }
-  const all = new Uint8Array(parts.reduce((t, x) => t + x.length, 0)); let o = 0;
-  for (const x of parts) { all.set(x, o); o += x.length; }
-  return all;
-}
-async function bgSession() {
-  if (bgSess) return bgSess;
-  if (!window.ort) { try { await bgLoadScript(new URL(ORT_JS, document.baseURI).href); } catch (_) {} }
-  if (!window.ort) throw new Error("Background removal could not start: its files are not next to admin.js in GitHub. Upload the picture with the background, or ask for help.");
-  ort.env.wasm.numThreads = 1;
-  ort.env.wasm.wasmPaths = new URL(ORT_DIR, document.baseURI).href;
-  ort.env.wasm.wasmBinary = await bgJoin(WASM_PARTS);
-  const bytes = await bgJoin(BG_PARTS);
-  bgSess = await ort.InferenceSession.create(bytes, {executionProviders: ["wasm"], graphOptimizationLevel: "all"});
-  return bgSess;
-}
-/* the mask is cleaned: faint specks go, small pieces away from the person (a pot, a leaf) go, the person and everything joined to her stays whole */
-function bgCleanMask(a, N) {
-  const size = N * N;
-  for (let i = 0; i < size; i++) { const v = (a[i] - 0.12) / 0.76; a[i] = v < 0 ? 0 : v > 1 ? 1 : v; }
-  const lab = new Int32Array(size), stack = new Int32Array(size), area = [0];
-  let n = 0;
-  for (let s = 0; s < size; s++) {
-    if (a[s] < 0.5 || lab[s]) continue;
-    n++; let top = 0, cnt = 0; stack[top++] = s; lab[s] = n;
-    while (top) {
-      const p = stack[--top]; cnt++; const x = p % N, y = (p - x) / N;
-      if (x > 0 && !lab[p - 1] && a[p - 1] >= 0.5) { lab[p - 1] = n; stack[top++] = p - 1; }
-      if (x < N - 1 && !lab[p + 1] && a[p + 1] >= 0.5) { lab[p + 1] = n; stack[top++] = p + 1; }
-      if (y > 0 && !lab[p - N] && a[p - N] >= 0.5) { lab[p - N] = n; stack[top++] = p - N; }
-      if (y < N - 1 && !lab[p + N] && a[p + N] >= 0.5) { lab[p + N] = n; stack[top++] = p + N; }
-    }
-    area[n] = cnt;
-  }
-  const big = Math.max(0, ...area), keepId = new Uint8Array(n + 1);
-  for (let k = 1; k <= n; k++) keepId[k] = area[k] >= big * 0.06 ? 1 : 0;
-  let keep = new Uint8Array(size);
-  for (let i = 0; i < size; i++) keep[i] = lab[i] && keepId[lab[i]] ? 1 : 0;
-  /* spread the kept area by 8 px so the soft edges of the person are not cut */
-  const R = 8, tmp = new Uint8Array(size);
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let v = 0; for (let d = -R; d <= R && !v; d++) { const xx = x + d; if (xx >= 0 && xx < N && keep[y * N + xx]) v = 1; } tmp[y * N + x] = v; }
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let v = 0; for (let d = -R; d <= R && !v; d++) { const yy = y + d; if (yy >= 0 && yy < N && tmp[yy * N + x]) v = 1; } keep[y * N + x] = v; }
-  for (let i = 0; i < size; i++) if (!keep[i]) a[i] = 0;
-}
+/* background removal runs inside the phone with the MODNet model (Apache-2.0) through transformers.js (Apache-2.0): no server, no fee, no key.
+   The model is downloaded the first time and then kept by the browser. */
+let bgPipe = null;
 async function removeBackgroundOf(blob) {
-  const sess = await bgSession();
-  const bmp = await readPicture(blob), W = bmp.width, H = bmp.height, N = 1024, size = N * N;
-  const c = document.createElement("canvas"); c.width = N; c.height = N;
-  const g = c.getContext("2d", {willReadFrequently: true}); g.imageSmoothingQuality = "high"; g.drawImage(bmp, 0, 0, N, N);
-  const px = g.getImageData(0, 0, N, N).data, inp = new Float32Array(3 * size);
-  let mx = 1; for (let i = 0; i < px.length; i += 4) { if (px[i] > mx) mx = px[i]; if (px[i + 1] > mx) mx = px[i + 1]; if (px[i + 2] > mx) mx = px[i + 2]; }
-  for (let i = 0, j = 0; i < size; i++, j += 4) { inp[i] = px[j] / mx - 0.485; inp[size + i] = px[j + 1] / mx - 0.456; inp[2 * size + i] = px[j + 2] / mx - 0.406; }
-  const out = await sess.run({[sess.inputNames[0]]: new ort.Tensor("float32", inp, [1, 3, N, N])});
-  const p = out[sess.outputNames[0]].data;
-  let lo = Infinity, hi = -Infinity; for (let i = 0; i < size; i++) { if (p[i] < lo) lo = p[i]; if (p[i] > hi) hi = p[i]; }
-  const a = new Float32Array(size), range = hi - lo || 1; for (let i = 0; i < size; i++) a[i] = (p[i] - lo) / range;
-  bgCleanMask(a, N);
-  const m = document.createElement("canvas"); m.width = N; m.height = N;
-  const mg = m.getContext("2d"), md = mg.createImageData(N, N);
-  for (let i = 0; i < size; i++) md.data[i * 4 + 3] = Math.round(a[i] * 255);
-  mg.putImageData(md, 0, 0);
-  const o = document.createElement("canvas"); o.width = W; o.height = H;
-  const og = o.getContext("2d"); og.imageSmoothingQuality = "high"; og.drawImage(bmp, 0, 0);
-  og.globalCompositeOperation = "destination-in"; og.drawImage(m, 0, 0, W, H);
-  return await canvasBlob(o, "image/png");
+  if (!bgPipe) {
+    for (const u of ["https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2", "https://esm.sh/@huggingface/transformers@4.3.2"]) {
+      try { const m = await import(u); bgPipe = await m.pipeline("background-removal", "Xenova/modnet"); if (bgPipe) break; } catch (_) { bgPipe = null; }
+    }
+    if (!bgPipe) throw new Error("Background removal could not start. Check the internet and try again, or upload with the background.");
+  }
+  const url = URL.createObjectURL(blob);
+  try { return await (await bgPipe(url)).toBlob("image/png"); } finally { URL.revokeObjectURL(url); }
 }
 /* the smallest box that holds everything that is not transparent, so nothing of the person or product is cut */
 function opaqueBox(c) {
@@ -765,4 +693,4 @@ async function pubedit() {
     e.preventDefault(); const d = Object.fromEntries(new FormData(e.target));
     act($(".btn"), async () => { for (const [k, v] of Object.entries(d)) await call(sb.rpc("set_public_page", {p_key: k, p_value: v.trim()})); Object.assign(cfg, d); toast("Saved."); });
   };
-    }
+   }
