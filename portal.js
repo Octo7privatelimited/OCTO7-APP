@@ -572,27 +572,24 @@ async function directTeamView() {
     const t = await teamStats(cur.member_code);
     /* numbers in lakh format (1,25,000) */
     const num = v => (+v || 0).toLocaleString("en-IN");
-    /* a heading with Left, Right and Total counts under it */
-    const grp = (title, l, r, tot) => `<div style="padding:10px 0;border-top:1px solid rgba(127,127,127,.28)">
-      <b>${title}</b>
-      <div class="row"><span>Left</span><b>${num(l)}</b></div>
-      <div class="row"><span>Right</span><b>${num(r)}</b></div>
-      <div class="row"><span>Total</span><b>${num(tot)}</b></div></div>`;
+    /* a heading with Left | Right | Total columns under it (same look as the home cards) */
+    const grp = (title, l, r, tot) => `<div style="padding:12px 0 4px;border-top:1px solid rgba(127,127,127,.28)"><div style="font-weight:700;margin-bottom:8px">${title}</div><div style="display:flex">${[["Left", l], ["Right", r], ["Total", tot]].map(([k, v], i) => `<div style="flex:1 1 0;min-width:0;padding:0 12px;${i ? "border-left:1px solid rgba(127,127,127,.35)" : "padding-left:0"}"><small style="display:block;font-size:.85rem;opacity:.7">${k}</small><b style="display:block;margin-top:2px;font-size:1.3rem">${num(v)}</b></div>`).join("")}</div></div>`;
     $("#v").innerHTML = `<div class="card"><h2>Team Summary</h2>
       <div class="row"><span>Total Direct Associates</span><b>${num(t.direct)}</b></div>
+      ${grp("Active Direct Associates", t.directActiveLeft, t.directActiveRight, t.directActive)}
+      ${grp("Members", t.left, t.right, t.total)}
       ${grp("Active Members", t.activeLeft, t.activeRight, t.active)}
       ${grp("Activated IDs", t.leftIds, t.rightIds, t.totalIds)}</div>
     <div class="card"><h2>My Direct Associates</h2><div id="dml"></div><button class="btn" id="dmore" hidden>Load more</button></div>`;
     let off = 0;
-    const PAGE = 50, tick = (on, l) => on ? `<b class="pos">${l} ✓</b>` : `<span class="mut">${l} ✗</span>`;
+    const PAGE = 50;
     const more = async () => {
       const {data, error} = await sb.rpc("my_direct_members", {p_user: cur.member_code, p_limit: PAGE, p_offset: off});
       if (error) throw error;
       const rows = data || [];
-      $("#dml").insertAdjacentHTML("beforeend", rows.map(x => `<div class="row"><div><b>${esc(x.full_name || "")}</b><br><span class="note">User ID: ${esc(x.member_code)}</span></div>
-        <div style="text-align:right">${tick(x.main_active, "Main")} ${tick(x.left_active, "Left")} ${tick(x.right_active, "Right")}<br><span class="note">${x.active_count} of 3 active</span></div></div>`).join(""));
+      $("#dml").insertAdjacentHTML("beforeend", rows.map(x => `<div class="row"><div><b>${esc(x.full_name || "")}</b><br><span class="note">${esc(x.member_code)}</span></div></div>`).join(""));
       off += rows.length;
-      if (!off) $("#dml").innerHTML = '<p class="mut">No direct associates yet.</p>';
+      if (!off) $("#dml").innerHTML = '<p class="mut">No direct members yet.</p>';
       $("#dmore").hidden = rows.length < PAGE;
     };
     $("#dmore").onclick = () => more().catch(e => toast(e?.message || "Could not load.", true));
