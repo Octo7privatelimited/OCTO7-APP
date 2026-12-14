@@ -154,8 +154,7 @@ function runSplash(done) {
   ov.id = "octoSplash";
   ov.style.cssText = "position:fixed;inset:0;z-index:9999;background:#17171b;overflow:hidden";
   const slot = (top, w, src, alt, extra = "") => `<div style="position:absolute;left:0;right:0;top:${top};display:flex;justify-content:center;transform:translateY(-50%)"><img src="${src}" alt="${alt}" style="display:block;width:${w};height:auto;opacity:0">${extra}</div>`;
-  /* tagline: bright shiny golden colour */
-  const tagline = '<div class="tagline" style="position:absolute;left:0;right:0;top:100%;margin-top:18px;text-align:center;white-space:nowrap;font-size:min(4.8vw,20px);font-weight:700;letter-spacing:.02em;opacity:0;background:linear-gradient(100deg,#B8860B 0%,#FFD700 25%,#FFF3B0 45%,#FFD700 60%,#B8860B 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;filter:drop-shadow(0 0 6px rgba(255,215,0,.45))">Together For a Better Tomorrow</div>';
+  const tagline = '<div class="tagline" style="position:absolute;left:0;right:0;top:100%;margin-top:18px;text-align:center;white-space:nowrap;color:#E8D29A;font-size:min(4.8vw,20px);font-weight:600;letter-spacing:.02em;opacity:0">Together For a Better Tomorrow</div>';
   ov.innerHTML = slot("19%", "min(58vw, 270px)", LOGO_WORD, "OCTO7") + slot("57%", LOGO_INTRO_W, LOGO_RING, "", tagline);
   document.body.appendChild(ov);
   const [word, ring] = [...ov.querySelectorAll("img")];
@@ -171,8 +170,7 @@ function runSplash(done) {
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const ready = img => new Promise(res => { if (img.complete) return res(); img.onload = img.onerror = () => res(); });
   Promise.race([Promise.all([ready(word), ready(ring)]), sleep(2500)]).then(async () => {
-    /* silver ring exactly in the middle of the screen (same shift as the Welcome screen) */
-    ring.style.translate = "13.13% 0";
+    try { ring.style.translate = (ringShiftOf(ring) * 100).toFixed(2) + "% 0"; } catch (_) {}
     const ease = "cubic-bezier(.22,1,.36,1)", kf = [{transform: "scale(.3)", opacity: 0}, {transform: "scale(1)", opacity: 1}];
     try {
       word.animate(kf, {duration: 1000, easing: ease, fill: "forwards"});
