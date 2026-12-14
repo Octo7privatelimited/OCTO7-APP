@@ -265,72 +265,6 @@ if (typeof sb !== "undefined" && sb && sb.auth && sb.auth.onAuthStateChange) {
   sb.auth.onAuthStateChange(ev => { if (ev === "SIGNED_OUT") _ptUser = null; });
 }
 /* shrink the name so it always stays on one line and never goes under the Menu button */
-/* pictures of the app: the logo without the globe (silver ring and gold 7) and the OCTO7 lettering.
-   The same logo and the same size are used on the first screen of the app and on the member Welcome page. */
-const LOGO_RING = "splash.webp", LOGO_WORD = "wordmark.webp", LOGO_INTRO_W = "min(56vw, 240px)";
-/* The "7" reaches out to the right of the silver ring, so the ring is not in the middle of the picture.
-   The picture is measured: the ring is the silver part, its left edge plus half of its height is the ring centre.
-   Result: how far (as a share of the picture width) the picture must move to the right to put the ring centre in the middle. */
-const _ringShift = {};
-function ringShiftOf(img) {
-  const key = img.currentSrc || img.src;
-  if (key in _ringShift) return _ringShift[key];
-  try {
-    const w = 240, h = Math.max(1, Math.round(w * img.naturalHeight / img.naturalWidth));
-    const c = document.createElement("canvas"); c.width = w; c.height = h;
-    const x = c.getContext("2d", {willReadFrequently: true}); x.drawImage(img, 0, 0, w, h);
-    const d = x.getImageData(0, 0, w, h).data;
-    const silver = i => d[i + 3] > 200 && d[i] > 140 && d[i + 1] > 140 && d[i + 2] > 140 && Math.abs(d[i] - d[i + 1]) < 22 && Math.abs(d[i + 1] - d[i + 2]) < 30;
-    let left = -1, top = -1, bottom = -1;
-    for (let px = 0; px < w && left < 0; px++) { let n = 0; for (let py = 0; py < h; py++) if (silver((py * w + px) * 4)) n++; if (n >= 2) left = px; }
-    for (let py = 0; py < h; py++) { let n = 0; for (let px = 0; px < w; px++) if (silver((py * w + px) * 4)) n++; if (n >= 2) { if (top < 0) top = py; bottom = py; } }
-    if (left < 0 || top < 0) return (_ringShift[key] = 0);
-    return (_ringShift[key] = (w / 2 - (left + (bottom - top) / 2)) / w);
-  } catch (e) { return 0; }
-}
-const INTRO_NAME_SIZE = "clamp(1.8rem, 8vw, 2.6rem)";
-/* the introduction (first moments after login): Welcome, logo and name are centred and large.
-   Each entry is [element, {property: [value while introducing, value afterwards]}]; afterwards = the normal header layout.
-   The first entry (.pt-hero) moves the whole group (logo + Welcome + name + greeting) down together: change "10dvh" to move it more or less. */
-const INTRO_LAYOUT = [
-  [".pt-hero", {position: ["relative", ""], top: ["10dvh", ""]}],
-  [".pt-brand-row", {position: ["relative", ""], display: ["flex", ""], flexDirection: ["column", ""], alignItems: ["center", ""], justifyContent: ["center", ""], width: ["100%", ""]}],
-  [".pt-left", {display: ["flex", ""], flexDirection: ["column", ""], alignItems: ["center", ""], justifyContent: ["center", ""], gap: ["20px", "10px"], width: ["100%", ""]}],
-  [".plogo", {display: ["block", ""], width: [LOGO_INTRO_W, ""], height: ["auto", ""], marginLeft: ["auto", ""], marginRight: ["auto", "0"]}],
-  [".pt-name-wrap", {display: ["flex", ""], flexDirection: ["column", ""], alignItems: ["center", ""], gap: ["10px", ""], width: ["100%", ""], textAlign: ["center", ""]}],
-  [".wl", {fontSize: ["clamp(2.1rem, 10vw, 3.1rem)", ""], lineHeight: ["1.1", ""], textAlign: ["center", ""]}],
-  ["h1.nm", {fontSize: [INTRO_NAME_SIZE, ""], lineHeight: ["1.15", ""], whiteSpace: ["nowrap", ""], textAlign: ["center", ""]}],
-  [".pt-sub", {textAlign: ["center", ""]}],
-  [".pt-greet", {textAlign: ["center", ""]}],
-  ["#mn", {position: ["absolute", ""], top: ["0", ""], right: ["0", ""], opacity: ["0", ""]}]];
-function introLayout(box, on) {
-  for (const [sel, props] of INTRO_LAYOUT) {
-    const el = $(sel, box);
-    if (el) for (const k in props) el.style[k] = props[k][on ? 0 : 1];
-  }
-  /* the silver ring (not the whole picture) is put in the middle of the screen and of the text */
-  const lg = $(".plogo", box);
-  if (lg) {
-    if (on) {
-      const put = () => {
-        if (box.classList.contains("settled")) return;
-        const s = ringMidShift(lg);
-        lg.style.translate = ((s !== null ? s : ringShiftOf(lg)) * 100).toFixed(2) + "% 0";
-      };
-      if (lg.complete && lg.naturalWidth) put(); else lg.addEventListener("load", put, {once: true});
-    } else lg.style.translate = "";
-  }
-  if (on) fitIntroName(box);
-}
-/* the name must fit the screen width, with the same space on the left and on the right */
-function fitIntroName(box) {
-  const h = $("h1.nm", box);
-  if (!h) return;
-  h.style.fontSize = INTRO_NAME_SIZE;
-  let fs = parseFloat(getComputedStyle(h).fontSize);
-  const max = box.clientWidth - 32;
-  while (h.scrollWidth > max && fs > 14) { fs -= 1; h.style.fontSize = fs + "px"; }
-}
 function fitPortalName(box) {
   const h = box && $("h1.nm", box);
   if (!h) return;
@@ -448,72 +382,7 @@ async function portal() {
   if (lg && !lg.complete) lg.addEventListener("load", () => fitPortalName($("#ptBox")));
   if (settled) { fitPortalName($("#ptBox")); startTileSlider($(".ht-wrap", home)); return; }
 
-  const box = $("#ptBox"), logo = $(".plogo", box), nameWrap = $(".pt-name-wrap", box);
-  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (!box || !logo || !nameWrap || reduced) {
-    if (box) { box.classList.remove("entering"); box.classList.add("settled"); }
-    _ptUser = who;
-    fitPortalName(box);
-    startTileSlider($(".ht-wrap", home));
-    return;
-  }
-  introLayout(box, true);
-  home.style.display = "none";   /* the rank box and tiles appear after the logo has moved to its place */
-  /* zoom in: the logo first, then Welcome and the name, from small to full size */
-  const ease = "cubic-bezier(.22,1,.36,1)";
-  try {
-    logo.animate([{transform: "scale(.3)", opacity: 0}, {transform: "scale(1)", opacity: 1}], {duration: 1000, easing: ease, fill: "backwards"});
-    nameWrap.animate([{transform: "scale(.8)", opacity: 0}, {transform: "scale(1)", opacity: 1}], {duration: 900, delay: 450, easing: ease, fill: "backwards"});
-  } catch (_) {}
-
-  setTimeout(() => {
-    if (!document.body.contains(box)) return;
-    box.classList.remove("entering");
-
-    // FIRST: where the centred welcome sits now
-    const logoFirst = logo.getBoundingClientRect(), nameFirst = nameWrap.getBoundingClientRect();
-    const hEl = $("h1.nm", box), hFirst = hEl.getBoundingClientRect();
-    const wl = $(".wl", box);
-    if (wl) { wl.style.opacity = "0"; wl.style.maxHeight = "0"; wl.style.marginBottom = "0"; }
-
-    // LAST: leave the introduction layout and switch to the header layout
-    introLayout(box, false);
-    box.classList.add("settled");
-    fitPortalName(box);
-    _ptUser = who;
-    const logoLast = logo.getBoundingClientRect(), nameLast = nameWrap.getBoundingClientRect();
-    const dxL = (logoFirst.left + logoFirst.width / 2) - (logoLast.left + logoLast.width / 2);
-    const dyL = (logoFirst.top + logoFirst.height / 2) - (logoLast.top + logoLast.height / 2);
-    const sc = logoLast.width ? logoFirst.width / logoLast.width : 1;
-    const hLast = hEl.getBoundingClientRect();
-    const sN = hLast.width ? hFirst.width / hLast.width : 1;
-    const ox = hLast.left - nameLast.left, oy = hLast.top - nameLast.top;
-    const dxN = hFirst.left - nameLast.left - sN * ox, dyN = hFirst.top - nameLast.top - sN * oy;
-
-    // INVERT: hold the logo and name at the old spot
-    logo.style.transition = "none"; nameWrap.style.transition = "none";
-    logo.style.transformOrigin = "center center"; nameWrap.style.transformOrigin = "top left";
-    logo.style.transform = `translate3d(${dxL}px, ${dyL}px, 0) scale(${sc})`;
-    nameWrap.style.transform = `translate3d(${dxN}px, ${dyN}px, 0) scale(${sN})`;
-
-    home.style.display = "";
-    startTileSlider($(".ht-wrap", home));
-    try { home.animate([{opacity: 0, transform: "translateY(14px)"}, {opacity: 1, transform: "none"}], {duration: 700, delay: 700, easing: "ease", fill: "backwards"}); } catch (_) {}
-    // PLAY: glide into the header (the Menu button fades in)
-    const mn = $("#mn", box);
-    try { if (mn) mn.animate([{opacity: 0}, {opacity: 1}], {duration: 600, delay: 500, easing: "ease", fill: "backwards"}); } catch (_) {}
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      box.classList.add("animating");
-      logo.style.transition = "transform 1.15s cubic-bezier(.22,1,.36,1)";
-      nameWrap.style.transition = "transform 1.15s cubic-bezier(.22,1,.36,1)";
-      logo.style.transform = "translate3d(0, 0, 0) scale(1)";
-      nameWrap.style.transform = "translate3d(0, 0, 0) scale(1)";
-      setTimeout(() => {
-        box.classList.remove("animating");
-        [logo, nameWrap].forEach(el => { el.style.transition = ""; el.style.transform = ""; el.style.transformOrigin = ""; });
-      }, 1200);
-    }));
-  }, 2700);
+  playPortalIntro($("#ptBox"), home, () => { _ptUser = who; });
 }
 
 const ICO = {
