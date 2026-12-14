@@ -373,13 +373,13 @@ async function homeSummary(code) {
     <span class="dc-b"><span class="dc-t">${esc(title)}</span>${value != null ? `<span class="dc-v">${value}</span>` : ""}${sub ? `<span class="dc-s">${esc(sub)}</span>` : ""}${groups.map(g => `<span class="dc-g">${g.map(([l, v]) => `<span><small>${esc(l)}</small><b>${v}</b></span>`).join("")}</span>`).join("")}</span>
     <span class="dc-ch" aria-hidden="true">›</span></button>`;
   el.innerHTML = [
-    card("wallet", "#3B82F6", "tree", "Binary Income", "", null, two("binary_income")),
+    card("wallet", "#22C55E", "tree", "Binary Income", "", null, two("binary_income")),
     card("wallet", "#8B5CF6", "cart", "First Purchase Income", "", null, two("commission_first_purchase")),
-    card("wallet", "#D946EF", "repeat", "Repurchase Income", "", null, two("commission_repurchase")),
+    card("wallet", "#D4AF37", "repeat", "Repurchase Income", "", null, two("commission_repurchase")),
     card("dash", "#14B8A6", "chart", "Today's Business Volume", "", null, [["Today's LBV", treeBv(bv.day_left) || 0], ["Today's RBV", treeBv(bv.day_right) || 0]]),
     card("team", "#F97316", "usercheck", "Total Active Direct Associates", "", null, [["Left", t.directActiveLeft ?? "—"], ["Right", t.directActiveRight ?? "—"], ["Total", t.directActive]]),
-    card("team", "#0F766E", "usercheck", "Total Active Members", "", null, [["Left", t.activeLeft], ["Right", t.activeRight], ["Total", t.active]]),
-    card("team", "#B7791F", "card", "Total Active ID", "", null, [["Left", t.leftIds], ["Right", t.rightIds], ["Total", t.totalIds]])].join("");
+    card("team", "#3B82F6", "usercheck", "Total Active Members", "", null, [["Left", t.activeLeft], ["Right", t.activeRight], ["Total", t.active]]),
+    card("team", "#D946EF", "card", "Total Active ID", "", null, [["Left", t.leftIds], ["Right", t.rightIds], ["Total", t.totalIds]])].join("");
   el.querySelectorAll("[data-go]").forEach(x => x.onclick = () => go(x.dataset.go));
 }
 
@@ -688,13 +688,17 @@ const BV_CSS = `
 .bvg>div{min-width:0}
 .bvg small{display:block;font-size:.8rem;opacity:.72;margin-bottom:2px}
 .bvg b{display:block;font-size:1.15rem}
+.bvbar{display:flex;gap:4px;height:14px;margin:0 0 12px}
+.bvbar i{display:block;min-width:12px;border-radius:999px}
 `;
 function bvCss() {
   if ($("#octoBvCss")) return;
   const st = document.createElement("style"); st.id = "octoBvCss"; st.textContent = BV_CSS; document.head.appendChild(st);
 }
 /* one block: a title, then two columns, each a label with its BV count under it */
-const bvBlock = (title, l1, l2, a, b) => `<div class="bvb"><div class="bvt">${title}</div><div class="bvg"><div><small>${l1}</small><b>${a}</b></div><div><small>${l2}</small><b>${b}</b></div></div></div>`;
+/* bar = [left, right]: a blue (left) and yellow (right) bar under the title, each part as wide as its share; a side with 0 still shows a small piece */
+const bvBar = (l, r) => { l = Math.max(+l || 0, 0); r = Math.max(+r || 0, 0); if (!l && !r) l = r = 1; return `<div class="bvbar"><i style="flex:${l} 1 0;background:#6C8CFF"></i><i style="flex:${r} 1 0;background:#FFC312"></i></div>`; };
+const bvBlock = (title, l1, l2, a, b, bar) => `<div class="bvb"><div class="bvt">${title}</div>${bar ? bvBar(a, b) : ""}<div class="bvg"><div><small>${l1}</small><b>${a}</b></div><div><small>${l2}</small><b>${b}</b></div></div></div>`;
 
 async function home() {
   const cur = activeMe();
@@ -714,7 +718,7 @@ async function home() {
   ${incomeCard(incBal, 0, false)}
   <section class="card"><h2>Business Volume</h2>
     ${bvBlock("Today's Business Volume", "Left side", "Right side", n2(bv.today_left), n2(bv.today_right))}
-    ${bvBlock("Total Business Volume", "Left side", "Right side", n2(bv.total_left), n2(bv.total_right))}
+    ${bvBlock("Total Business Volume", "Left side", "Right side", n2(bv.total_left), n2(bv.total_right), true)}
     <p class="note">The new day count starts at 12:00 AM and the day closes at 11:59 PM.</p></section>
   ${lifestyleCard(lf, false)}
   ${royaltyCard(incBal, 0, false)}
