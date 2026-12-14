@@ -146,16 +146,19 @@ const start = () => sb.auth.getSession().then(({data}) => boot(data.session));
 const nv = performance.getEntriesByType ? performance.getEntriesByType("navigation")[0] : null;
 
 /* First screen when the app is opened: the OCTO7 lettering and the logo (silver ring with the gold 7) zoom in from small
-   to full size, stay for a moment, then the app opens (Sign In screen, or the member Welcome page when already logged in). */
+   to full size, then the golden tagline appears under the logo, stays for a moment, then the app opens
+   (Sign In screen, or the member Welcome page when already logged in). */
 function runSplash(done) {
   const old = $("#splash"); if (old) old.remove();
   const ov = document.createElement("div");
   ov.id = "octoSplash";
   ov.style.cssText = "position:fixed;inset:0;z-index:9999;background:#17171b;overflow:hidden";
-  const slot = (top, w, src, alt) => `<div style="position:absolute;left:0;right:0;top:${top};display:flex;justify-content:center;transform:translateY(-50%)"><img src="${src}" alt="${alt}" style="display:block;width:${w};height:auto;opacity:0"></div>`;
-  ov.innerHTML = slot("19%", "min(58vw, 270px)", LOGO_WORD, "OCTO7") + slot("57%", LOGO_INTRO_W, LOGO_RING, "");
+  const slot = (top, w, src, alt, extra = "") => `<div style="position:absolute;left:0;right:0;top:${top};display:flex;justify-content:center;transform:translateY(-50%)"><img src="${src}" alt="${alt}" style="display:block;width:${w};height:auto;opacity:0">${extra}</div>`;
+  const tagline = '<div class="tagline" style="position:absolute;left:0;right:0;top:100%;margin-top:18px;text-align:center;white-space:nowrap;color:#E8D29A;font-size:min(4.8vw,20px);font-weight:600;letter-spacing:.02em;opacity:0">Together For a Better Tomorrow</div>';
+  ov.innerHTML = slot("19%", "min(58vw, 270px)", LOGO_WORD, "OCTO7") + slot("57%", LOGO_INTRO_W, LOGO_RING, "", tagline);
   document.body.appendChild(ov);
   const [word, ring] = [...ov.querySelectorAll("img")];
+  const tag = ov.querySelector(".tagline");
   let opened = false;
   const open = () => { if (!opened) { opened = true; done(); } };
   const finish = () => {
@@ -171,8 +174,9 @@ function runSplash(done) {
     const ease = "cubic-bezier(.22,1,.36,1)", kf = [{transform: "scale(.3)", opacity: 0}, {transform: "scale(1)", opacity: 1}];
     try {
       word.animate(kf, {duration: 1000, easing: ease, fill: "forwards"});
-      await ring.animate(kf, {duration: 1000, delay: 250, easing: ease, fill: "forwards"}).finished;
-    } catch (_) { word.style.opacity = ring.style.opacity = 1; }
+      ring.animate(kf, {duration: 1000, delay: 250, easing: ease, fill: "forwards"});
+      await tag.animate([{transform: "scale(.8)", opacity: 0}, {transform: "scale(1)", opacity: 1}], {duration: 900, delay: 900, easing: ease, fill: "forwards"}).finished;
+    } catch (_) { word.style.opacity = ring.style.opacity = tag.style.opacity = 1; }
     await sleep(1200);
     finish();
   });
