@@ -133,7 +133,8 @@ select{-webkit-appearance:none;appearance:none;padding-right:42px;background-ima
 .w2 .wtop img{display:block;width:auto;max-width:62vw;max-height:9dvh;margin:1dvh auto 0;object-fit:contain}
 .w2 h1{font-size:2.6rem;letter-spacing:.08em;margin:2dvh 0 0;text-align:center}
 .w2 .wmid{flex:1;width:100%;min-height:0;display:flex;align-items:center;justify-content:center;overflow:visible}
-.w2 .wmid img{display:block;width:auto;height:auto;max-width:72vw;max-height:34dvh;margin:0 auto;object-fit:contain;overflow:visible;transform:translateX(6%)}
+/* translateX puts the silver ring (not the whole picture with the flair) in the middle of the screen */
+.w2 .wmid img{display:block;width:auto;height:auto;max-width:72vw;max-height:34dvh;margin:0 auto;object-fit:contain;overflow:visible;transform:translateX(13.13%)}
 .w2 .wbot{width:100%;max-width:440px;margin:0 auto}
 .signin{display:block;width:100%;padding:15px;border:0;border-radius:40px;background:#fff;color:#1b2440;font:inherit;font-size:1.5rem;font-weight:600}
 .su{color:#f1f2f6;margin:12px 0 8px;font-size:1.02rem}
