@@ -127,15 +127,22 @@ button.cam{border:2px solid var(--card)}
 .nd.gap{border:0;background:none}.nd.root{border-color:#ffffff;background:#2a2b33}
 select{-webkit-appearance:none;appearance:none;padding-right:42px;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'><path d='M1 1l6 6 6-6' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>");background-repeat:no-repeat;background-position:right 14px center}
 
-/* Public welcome screen */
-.w2{height:100vh;height:100dvh;width:100%;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:8px;text-align:center;padding:max(16px,env(safe-area-inset-top)) 22px max(10px,env(safe-area-inset-bottom));background:#17171b;color:#fff}
-.w2 .wtop{width:100%;display:flex;justify-content:center;align-items:center}
-.w2 .wtop img{display:block;width:auto;max-width:62vw;max-height:9dvh;margin:1dvh auto 0;object-fit:contain}
+/* Public welcome screen
+   - the silver ring is exactly in the middle of the screen (equal space above and below)
+   - the OCTO7 wordmark sits above the ring: left of the O is in line with the left of the ring, right of the 7 is in line with the right of the ring
+   - the tagline is light green and a little lower
+   --rw   = width of the ring picture (the picture also holds the 7 sticking out on the right)
+   --ring = width of the silver ring only (about 73.74% of the picture); change .7374 a little if the wordmark is 2-5px too wide or too narrow */
+.w2{position:relative;--rw:min(62vw,250px);--ring:calc(var(--rw) * .7374);height:100vh;height:100dvh;width:100%;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:8px;text-align:center;padding:max(16px,env(safe-area-inset-top)) 22px max(10px,env(safe-area-inset-bottom));background:#17171b;color:#fff}
 .w2 h1{font-size:2.6rem;letter-spacing:.08em;margin:2dvh 0 0;text-align:center}
-.w2 .wmid{flex:1;width:100%;min-height:0;display:flex;align-items:center;justify-content:center;overflow:visible}
-/* translateX puts the silver ring (not the whole picture with the flair) in the middle of the screen */
-.w2 .wmid img{display:block;width:auto;height:auto;max-width:72vw;max-height:34dvh;margin:0 auto;object-fit:contain;overflow:visible;transform:translateX(13.13%)}
-.w2 .wbot{width:100%;max-width:440px;margin:0 auto}
+.w2 .wtop{position:absolute;left:0;right:0;top:calc(50% - var(--ring) / 2 - 14dvh);width:100%;display:flex;justify-content:center;align-items:center}
+.w2 .wtop img{display:block;width:var(--ring);max-width:none;max-height:none;height:auto;margin:0 auto;object-fit:contain}
+.w2 .wmid{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);width:100%;min-height:0;display:flex;align-items:center;justify-content:center;overflow:visible}
+/* translateX puts the silver ring (not the whole picture with the 7) in the middle of the screen */
+.w2 .wmid img{display:block;width:var(--rw);height:auto;max-width:none;max-height:none;margin:0 auto;object-fit:contain;overflow:visible;transform:translateX(13.13%)}
+/* tagline: light green, lower than before (raise 7dvh to 9dvh to move it down more) */
+.w2 .wtag,.w2 .tagline,.w2 .wsub,.w2 .wtg{position:absolute;left:0;right:0;top:calc(50% + var(--ring) / 2 + 7dvh);margin:0;text-align:center;color:#90EE90 !important;font-weight:600}
+.w2 .wbot{position:absolute;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);width:calc(100% - 44px);max-width:440px;margin:0}
 .signin{display:block;width:100%;padding:15px;border:0;border-radius:40px;background:#fff;color:#1b2440;font:inherit;font-size:1.5rem;font-weight:600}
 .su{color:#f1f2f6;margin:12px 0 8px;font-size:1.02rem}
 .sup{background:none;border:0;color:#fff;font:inherit;font-weight:700;text-decoration:underline;padding:0}
@@ -158,6 +165,6 @@ select{-webkit-appearance:none;appearance:none;padding-right:42px;background-ima
   #splash{transition:none!important}
   .pt.entering .plogo,.pt.entering .pt-name-wrap,.pt.entering .note{animation:none!important;opacity:1!important;transform:none!important}
   .pt,.pt-hero,.pt-brand-row,.pt-left,.plogo,.pt-name-wrap,.pt .wl,.pt .pt-sub,.pt h1.nm,.pt .menu,.pt .note{transition:none!important}
-                    }
+}
 
 .wcount{color:#D4AF37;font-weight:700;margin:0 0 10px;font-size:1.02rem;text-align:center}
