@@ -22,16 +22,17 @@ const PAGES = {
 const ID_KEY = "octo7_active_member_id";
 const PAGE_KEY = "octo7_last_page";
 
-/* logo centering styles (Home page: silver ring in the exact middle of the screen) */
+/* Home page logo styles: the silver ring is moved to the exact middle of the screen by centerHome() below;
+   Welcome, the name and "Have a nice day" sit together under the ring. */
 (function () {
   const s = document.createElement("style");
   s.textContent = `
-    .pt:not(.settled){--ringy:24px}
-    .pt:not(.settled) .pt-brand-row{position:relative;top:var(--ringy)}
-    .pt:not(.settled) .plogo{translate:var(--rs,0%) 0}
     .pt:not(.settled) .pt-left{position:relative}
-    .pt:not(.settled) .pt-name-wrap{position:absolute;top:100%;left:50%;width:max-content;max-width:92vw;margin-top:28px;translate:-50% 0;text-align:center}
+    .pt:not(.settled) .plogo{translate:var(--rx,0px) var(--ry,0px)}
+    .pt:not(.settled) .plogo:not([data-rc]){visibility:hidden}
+    .pt:not(.settled) .pt-name-wrap{position:absolute;top:100%;left:50%;width:max-content;max-width:92vw;margin-top:0;translate:-50% var(--ty,0px);text-align:center}
     .pt:not(.settled) .pt-name-wrap h1.nm{white-space:normal}
+    .pt:not(.settled) .pt-name-wrap .note{margin-top:14px;text-align:center;animation:none;opacity:1}
   `;
   document.head.appendChild(s);
 })();
@@ -159,11 +160,13 @@ sb.auth.onAuthStateChange(ev => {
 const start = () => sb.auth.getSession().then(({data}) => boot(data.session));
 const nv = performance.getEntriesByType ? performance.getEntriesByType("navigation")[0] : null;
 
-/* Measures the silver ring itself (left edge + diameter) in the logo picture.
-   Returns: shift = how far the picture must move sideways (fraction of its own width) so the middle of the ring
-   is exactly in the middle of the screen (the 7 sticking out on the right is ignored);
-   top / bottom = where the ring starts and ends (fraction of picture height);
-   mid = vertical middle of the ring (fraction of picture height). Returns null if it cannot measure. */
+/* Measures the silver ring itself in the logo picture. A pixel counts as logo when it is visible
+   (not transparent) and bright, so a dark picture background is ignored too.
+   Returns (all as fractions of the picture width / height):
+   cx = middle of the ring sideways (the 7 sticking out on the right is ignored), cy = middle of the ring up-down,
+   top / bottom = where the ring starts and ends, mid = same as cy,
+   shift = how far the picture must move sideways (fraction of its width) to put the ring in the middle.
+   Returns null if it cannot measure. */
 function ringMetrics(img) {
   try {
     const w0 = img.naturalWidth, h0 = img.naturalHeight;
@@ -177,20 +180,25 @@ function ringMetrics(img) {
     let minX = w, minY = h, maxY = -1;
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
-        if (d[(y * w + x) * 4 + 3] > 60) {
+        const i = (y * w + x) * 4;
+        if (d[i + 3] > 60 && Math.max(d[i], d[i + 1], d[i + 2]) > 70) {
           if (x < minX) minX = x;
           if (y < minY) minY = y;
           if (y > maxY) maxY = y;
         }
       }
     }
-    if (maxY < 0 || minX <= 1) return null;
-    const cx = minX + (maxY - minY + 1) / 2;   /* middle of the ring */
+    if (maxY < 0) return null;
+    const dia = maxY - minY + 1;
+    const cx = (minX + dia / 2) / w;
+    const cy = (minY + maxY + 1) / 2 / h;
     return {
-      shift: (w / 2 - cx) / w,
+      cx,
+      cy,
+      shift: 0.5 - cx,
       top: minY / h,
       bottom: (maxY + 1) / h,
-      mid: (minY + maxY + 1) / 2 / h
+      mid: cy
     };
   } catch (_) { return null; }
 }
@@ -200,7 +208,7 @@ function ringMidShift(img) {
   return m ? m.shift : null;
 }
 
-/* Puts the silver ring in the exact middle (sideways) on the Home page logo and on the sign-in welcome screen logo */
+/* Sign-in welcome screen: puts the silver ring in the exact middle (sideways) */
 function fixRingImg(img) {
   if (!img || img.dataset.rc) return;
   const run = () => {
@@ -208,16 +216,85 @@ function fixRingImg(img) {
     const s = ringMidShift(img);
     if (s === null) return;
     img.dataset.rc = "1";
-    const p = (s * 100).toFixed(2) + "%";
-    if (img.closest(".w2")) img.style.transform = `translateX(${p})`;
-    else img.style.setProperty("--rs", p);
+    img.style.transform = `translateX(${(s * 100).toFixed(2)}%)`;
   };
   if (img.complete && img.naturalWidth) run();
   else img.addEventListener("load", run, {once: true});
 }
+
+/* ---------- Home page (Member Portal): ring exactly in the middle of the screen ----------
+   RING_Y_OFFSET: + moves the ring down, - moves it up (in px). 0 = exact middle of the screen.
+   TEXT_GAP: space between the ring and "Welcome" (in px). */
+const RING_Y_OFFSET = 0;
+const TEXT_GAP = 26;
+
+/* position of an element in the page, ignoring transforms and translate */
+function layoutPos(el) {
+  let x = 0, y = 0, n = el;
+  while (n) { x += n.offsetLeft || 0; y += n.offsetTop || 0; n = n.offsetParent; }
+  return [x, y];
+}
+
+let homeBusy = false;
+async function centerHome() {
+  const img = document.querySelector(".pt:not(.settled) .plogo");
+  if (!img || homeBusy) return;
+  const pt = img.closest(".pt");
+  homeBusy = true;
+  try {
+    if (!(img.complete && img.naturalWidth)) {
+      await new Promise(r => {
+        img.addEventListener("load", r, {once: true});
+        img.addEventListener("error", r, {once: true});
+        setTimeout(r, 1500);
+      });
+    }
+    const wrap = pt.querySelector(".pt-name-wrap");
+    const note = pt.querySelector(".note");
+    /* "Have a nice day" goes together with Welcome and the name */
+    if (wrap && note && !wrap.contains(note)) wrap.appendChild(note);
+
+    const nw = img.naturalWidth, nh = img.naturalHeight;
+    const m = ringMetrics(img) || {cx: nw && nh ? (nh / 2) / nw : 0.5, cy: 0.5, top: 0, bottom: 1};
+    const ew = img.offsetWidth, eh = img.offsetHeight;
+    let dw = ew, dh = eh, ox = 0, oy = 0;
+    if (nw && nh) {
+      const s = Math.min(ew / nw, eh / nh);
+      dw = nw * s; dh = nh * s; ox = (ew - dw) / 2; oy = (eh - dh) / 2;
+    }
+    const sx = window.scrollX || 0, sy = window.scrollY || 0;
+    const [lx, ly] = layoutPos(img);
+    const X = lx - sx + ox + m.cx * dw;
+    const Y = ly - sy + oy + m.cy * dh;
+    const dx = window.innerWidth / 2 - X;
+    const dy = window.innerHeight / 2 + RING_Y_OFFSET - Y;
+    img.style.setProperty("--rx", dx.toFixed(1) + "px");
+    img.style.setProperty("--ry", dy.toFixed(1) + "px");
+
+    if (wrap) {
+      const ringBottom = ly - sy + oy + m.bottom * dh + dy;
+      const wy = layoutPos(wrap)[1] - sy;
+      wrap.style.setProperty("--ty", (ringBottom + TEXT_GAP - wy).toFixed(1) + "px");
+    }
+  } catch (_) {}
+  finally {
+    img.dataset.rc = "1";
+    homeBusy = false;
+  }
+}
+
+let rcFrame = 0;
 new MutationObserver(() => {
-  document.querySelectorAll(".plogo, .w2 .wmid img").forEach(fixRingImg);
+  document.querySelectorAll(".w2 .wmid img").forEach(fixRingImg);
+  if (document.querySelector(".pt:not(.settled) .plogo:not([data-rc])")) {
+    cancelAnimationFrame(rcFrame);
+    rcFrame = requestAnimationFrame(centerHome);
+  }
 }).observe(document.body, {childList: true, subtree: true});
+
+window.addEventListener("orientationchange", () => {
+  setTimeout(() => { if (document.querySelector(".pt:not(.settled) .plogo")) centerHome(); }, 400);
+});
 
 /* First screen when the app is opened: the OCTO7 lettering and the logo (silver ring with the gold 7) zoom in from small
    to full size, then the green tagline appears under the logo, stays for a moment, then the app opens
