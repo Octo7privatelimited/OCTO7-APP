@@ -22,6 +22,20 @@ const PAGES = {
 const ID_KEY = "octo7_active_member_id";
 const PAGE_KEY = "octo7_last_page";
 
+/* logo centering styles (Home page: silver ring in the exact middle of the screen) */
+(function () {
+  const s = document.createElement("style");
+  s.textContent = `
+    .pt:not(.settled){--ringy:24px}
+    .pt:not(.settled) .pt-brand-row{position:relative;top:var(--ringy)}
+    .pt:not(.settled) .plogo{translate:var(--rs,0%) 0}
+    .pt:not(.settled) .pt-left{position:relative}
+    .pt:not(.settled) .pt-name-wrap{position:absolute;top:100%;left:50%;width:max-content;max-width:92vw;margin-top:28px;translate:-50% 0;text-align:center}
+    .pt:not(.settled) .pt-name-wrap h1.nm{white-space:normal}
+  `;
+  document.head.appendChild(s);
+})();
+
 /* the page to open at start: the link hash first, then the last page of this session.
    go() in portal.js saves the page and the hash. */
 function getSavedPage() {
@@ -145,10 +159,12 @@ sb.auth.onAuthStateChange(ev => {
 const start = () => sb.auth.getSession().then(({data}) => boot(data.session));
 const nv = performance.getEntriesByType ? performance.getEntriesByType("navigation")[0] : null;
 
-/* Measures the silver ring itself (left edge + diameter) and returns how far the picture must move
-   (as a fraction of its own width) so the middle of the ring sits exactly in the middle of the screen.
-   The 7 sticking out on the right is ignored. Returns null if it cannot measure. */
-function ringMidShift(img) {
+/* Measures the silver ring itself (left edge + diameter) in the logo picture.
+   Returns: shift = how far the picture must move sideways (fraction of its own width) so the middle of the ring
+   is exactly in the middle of the screen (the 7 sticking out on the right is ignored);
+   top / bottom = where the ring starts and ends (fraction of picture height);
+   mid = vertical middle of the ring (fraction of picture height). Returns null if it cannot measure. */
+function ringMetrics(img) {
   try {
     const w0 = img.naturalWidth, h0 = img.naturalHeight;
     if (!w0 || !h0) return null;
@@ -170,21 +186,51 @@ function ringMidShift(img) {
     }
     if (maxY < 0 || minX <= 1) return null;
     const cx = minX + (maxY - minY + 1) / 2;   /* middle of the ring */
-    return (w / 2 - cx) / w;
+    return {
+      shift: (w / 2 - cx) / w,
+      top: minY / h,
+      bottom: (maxY + 1) / h,
+      mid: (minY + maxY + 1) / 2 / h
+    };
   } catch (_) { return null; }
 }
 
+function ringMidShift(img) {
+  const m = ringMetrics(img);
+  return m ? m.shift : null;
+}
+
+/* Puts the silver ring in the exact middle (sideways) on the Home page logo and on the sign-in welcome screen logo */
+function fixRingImg(img) {
+  if (!img || img.dataset.rc) return;
+  const run = () => {
+    if (img.dataset.rc) return;
+    const s = ringMidShift(img);
+    if (s === null) return;
+    img.dataset.rc = "1";
+    const p = (s * 100).toFixed(2) + "%";
+    if (img.closest(".w2")) img.style.transform = `translateX(${p})`;
+    else img.style.setProperty("--rs", p);
+  };
+  if (img.complete && img.naturalWidth) run();
+  else img.addEventListener("load", run, {once: true});
+}
+new MutationObserver(() => {
+  document.querySelectorAll(".plogo, .w2 .wmid img").forEach(fixRingImg);
+}).observe(document.body, {childList: true, subtree: true});
+
 /* First screen when the app is opened: the OCTO7 lettering and the logo (silver ring with the gold 7) zoom in from small
-   to full size, then the golden tagline appears under the logo, stays for a moment, then the app opens
-   (Sign In screen, or the member Welcome page when already logged in). */
+   to full size, then the green tagline appears under the logo, stays for a moment, then the app opens
+   (Sign In screen, or the member Welcome page when already logged in).
+   The silver ring is in the exact middle of the screen; OCTO7 above and the tagline below are the same distance from the ring. */
 function runSplash(done) {
   const old = $("#splash"); if (old) old.remove();
   const ov = document.createElement("div");
   ov.id = "octoSplash";
   ov.style.cssText = "position:fixed;inset:0;z-index:9999;background:#17171b;overflow:hidden";
-  const slot = (top, w, src, alt, extra = "") => `<div style="position:absolute;left:0;right:0;top:${top};display:flex;justify-content:center;transform:translateY(-50%)"><img src="${src}" alt="${alt}" style="display:block;width:${w};height:auto;opacity:0">${extra}</div>`;
-  const tagline = '<div class="tagline" style="position:absolute;left:0;right:0;top:100%;margin-top:18px;text-align:center;white-space:nowrap;color:#E8D29A;font-size:min(4.8vw,20px);font-weight:600;letter-spacing:.02em;opacity:0">Together For a Better Tomorrow</div>';
-  ov.innerHTML = slot("19%", "min(58vw, 270px)", LOGO_WORD, "OCTO7") + slot("57%", LOGO_INTRO_W, LOGO_RING, "", tagline);
+  const slot = (top, w, src, alt) => `<div style="position:absolute;left:0;right:0;top:${top};display:flex;justify-content:center;transform:translateY(-50%)"><img src="${src}" alt="${alt}" style="display:block;width:${w};height:auto;opacity:0"></div>`;
+  const tagline = '<div class="tagline" style="position:absolute;left:0;right:0;top:75%;text-align:center;white-space:nowrap;color:#2EC460;font-size:min(4.8vw,20px);font-weight:600;letter-spacing:.02em;opacity:0">Together For a Better Tomorrow</div>';
+  ov.innerHTML = slot("19%", "min(58vw, 270px)", LOGO_WORD, "OCTO7") + slot("50%", LOGO_INTRO_W, LOGO_RING, "") + tagline;
   document.body.appendChild(ov);
   const [word, ring] = [...ov.querySelectorAll("img")];
   const tag = ov.querySelector(".tagline");
@@ -199,10 +245,24 @@ function runSplash(done) {
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const ready = img => new Promise(res => { if (img.complete) return res(); img.onload = img.onerror = () => res(); });
   Promise.race([Promise.all([ready(word), ready(ring)]), sleep(2500)]).then(async () => {
-    /* silver ring exactly in the middle: equal space from the ring to the left and right side of the screen */
+    /* silver ring exactly in the middle of the screen: equal space to left, right, top and bottom */
+    let m = null;
     try {
-      const s = ringMidShift(ring);
-      ring.style.translate = (s !== null ? (s * 100).toFixed(2) : (ringShiftOf(ring) * 100).toFixed(2)) + "% 0";
+      m = ringMetrics(ring);
+      const sx = m ? m.shift * 100 : ringShiftOf(ring) * 100;
+      const sy = m ? (0.5 - m.mid) * 100 : 0;
+      ring.style.translate = sx.toFixed(2) + "% " + sy.toFixed(2) + "%";
+    } catch (_) {}
+    /* OCTO7 above and the tagline below: the same distance from the ring */
+    try {
+      const H = ov.clientHeight || window.innerHeight;
+      const G = Math.max(44, Math.min(90, Math.round(H * 0.09)));
+      const rr = ring.getBoundingClientRect();
+      const ringTop = rr.top + (m ? m.top : 0) * rr.height;
+      const ringBot = rr.top + (m ? m.bottom : 1) * rr.height;
+      const wr = word.getBoundingClientRect();
+      word.parentElement.style.top = (ringTop - G - wr.height / 2) + "px";
+      tag.style.top = (ringBot + G) + "px";
     } catch (_) {}
     const ease = "cubic-bezier(.22,1,.36,1)", kf = [{transform: "scale(.3)", opacity: 0}, {transform: "scale(1)", opacity: 1}];
     try {
