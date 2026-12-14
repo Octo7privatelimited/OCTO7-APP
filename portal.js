@@ -312,7 +312,11 @@ function introLayout(box, on) {
   const lg = $(".plogo", box);
   if (lg) {
     if (on) {
-      const put = () => { if (!box.classList.contains("settled")) lg.style.translate = (ringShiftOf(lg) * 100).toFixed(2) + "% 0"; };
+      const put = () => {
+        if (box.classList.contains("settled")) return;
+        const s = ringMidShift(lg);
+        lg.style.translate = ((s !== null ? s : ringShiftOf(lg)) * 100).toFixed(2) + "% 0";
+      };
       if (lg.complete && lg.naturalWidth) put(); else lg.addEventListener("load", put, {once: true});
     } else lg.style.translate = "";
   }
