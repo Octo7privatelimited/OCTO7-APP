@@ -21,23 +21,9 @@ const PAGES = {
 
 const ID_KEY = "octo7_active_member_id";
 const PAGE_KEY = "octo7_last_page";
-const RING_Y_OFFSET = 0;
-const TEXT_GAP = 26;
 
-/* Home page logo centering & welcome text order styles */
-(function () {
-  const s = document.createElement("style");
-  s.textContent = `
-    .pt:not(.settled) .pt-left{position:relative}
-    .pt:not(.settled) .plogo{translate:var(--rx,0px) var(--ry,0px)}
-    .pt:not(.settled) .plogo:not([data-rc]){visibility:hidden}
-    .pt:not(.settled) .pt-name-wrap{position:absolute;top:100%;left:50%;width:max-content;max-width:92vw;margin-top:0;translate:-50% var(--ty,0px);text-align:center}
-    .pt:not(.settled) .pt-name-wrap h1.nm{white-space:normal;margin-bottom:0}
-    .pt:not(.settled) .pt-name-wrap .note{position:static !important;top:auto !important;bottom:auto !important;left:auto !important;right:auto !important;transform:none !important;translate:none !important;margin-top:10px !important;text-align:center;animation:none;opacity:1;display:block}
-  `;
-  document.head.appendChild(s);
-})();
-
+/* the page to open at start: the link hash first, then the last page of this session.
+   go() in portal.js saves the page and the hash. */
 function getSavedPage() {
   const h = String(location.hash || "").replace(/^#/, "").trim();
   if (h && PAGES[h]) return h;
@@ -55,22 +41,16 @@ function idKind(m) {
   if (s.startsWith("R")) return "Right Child ID";
   return "Child ID";
 }
+const kindRank = m => { const k = idKind(m); return k === "Main ID" ? 0 : k === "Left Child ID" ? 1 : k === "Right Child ID" ? 2 : 3; };
 
-const kindRank = m => {
-  const k = idKind(m);
-  return k === "Main ID" ? 0 : k === "Left Child ID" ? 1 : k === "Right Child ID" ? 2 : 3;
-};
-
+/* all IDs that belong to the same person */
 async function myIdRows() {
   const cur = activeMe();
   const {data: {user}} = await sb.auth.getUser();
   const main = cur.id_type === "child" ? (cur.main_id || cur.user_id) : cur.user_id;
   const parts = [];
   if (user) parts.push(`auth_uid.eq.${user.id}`);
-  if (main) {
-    parts.push(`user_id.eq.${main}`);
-    parts.push(`main_id.eq.${main}`);
-  }
+  if (main) { parts.push(`user_id.eq.${main}`); parts.push(`main_id.eq.${main}`); }
   let rows = [];
   if (parts.length) {
     const {data} = await sb.from("members").select("*").or(parts.join(","));
@@ -78,22 +58,15 @@ async function myIdRows() {
   }
   if (!rows.length && cur && cur.user_id) rows = [cur];
   const seen = new Set(), out = [];
-  for (const r of rows) {
-    if (r.user_id && !seen.has(r.user_id)) {
-      seen.add(r.user_id);
-      out.push(r);
-    }
-  }
+  for (const r of rows) { if (r.user_id && !seen.has(r.user_id)) { seen.add(r.user_id); out.push(r); } }
   out.sort((a, b) => kindRank(a) - kindRank(b));
   return out;
 }
 
+/* switch to another ID of the same person */
 async function switchToId(code, silent) {
   const {data: m, error} = await sb.from("members").select("*").eq("user_id", code).maybeSingle();
-  if (error || !m) {
-    if (!silent) toast("Could not switch ID.", true);
-    return false;
-  }
+  if (error || !m) { if (!silent) toast("Could not switch ID.", true); return false; }
   const {data: p} = await sb.from("member_profiles").select("*").eq("user_id", m.user_id).maybeSingle();
   const st = m.status !== "Active" ? String(m.status).toLowerCase() : (m.is_activated ? "active" : "pending");
   me = {...(p || {}), ...m, id: authUser ? authUser.id : m.auth_uid, member_code: m.user_id, status: st};
@@ -125,10 +98,7 @@ async function openSwitchIdModal() {
   $("#sw_close", m).onclick = () => m.remove();
 
   const rows = await myIdRows();
-  if (!rows.length) {
-    $("#sw_sub", m).textContent = "No linked IDs found.";
-    return;
-  }
+  if (!rows.length) { $("#sw_sub", m).textContent = "No linked IDs found."; return; }
 
   $("#sw_sub", m).innerHTML = `You are on: <b style="color:#fff">${esc(idKind(cur))} - ${esc(curKey)}</b>`;
   $("#sw_list", m).innerHTML = rows.map(r => {
@@ -144,18 +114,14 @@ async function openSwitchIdModal() {
       if (key === curKey) { m.remove(); return; }
       btn.disabled = true;
       const ok = await switchToId(key, false);
-      if (ok) m.remove();
-      else btn.disabled = false;
+      if (ok) m.remove(); else btn.disabled = false;
     };
   });
 }
 window.openSwitchIdModal = openSwitchIdModal;
 
 async function boot(session) {
-  if (!session) {
-    if (typeof welcomeView === "function") welcomeView();
-    return;
-  }
+  if (!session) { if (typeof welcomeView === "function") welcomeView(); return; }
   if (!window.__octo7Booting) {
     window.__octo7Booting = true;
     try { await loadMe(); } finally { window.__octo7Booting = false; }
@@ -179,8 +145,10 @@ sb.auth.onAuthStateChange(ev => {
 const start = () => sb.auth.getSession().then(({data}) => boot(data.session));
 const nv = performance.getEntriesByType ? performance.getEntriesByType("navigation")[0] : null;
 
-/* ---------- Silver ring centering & Home layout ---------- */
-function ringMetrics(img) {
+/* Measures the silver ring itself (left edge + diameter) and returns how far the picture must move
+   (as a fraction of its own width) so the middle of the ring sits exactly in the middle of the screen.
+   The 7 sticking out on the right is ignored. Returns null if it cannot measure. */
+function ringMidShift(img) {
   try {
     const w0 = img.naturalWidth, h0 = img.naturalHeight;
     if (!w0 || !h0) return null;
@@ -193,126 +161,30 @@ function ringMetrics(img) {
     let minX = w, minY = h, maxY = -1;
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
-        const i = (y * w + x) * 4;
-        if (d[i + 3] > 60 && Math.max(d[i], d[i + 1], d[i + 2]) > 70) {
+        if (d[(y * w + x) * 4 + 3] > 60) {
           if (x < minX) minX = x;
           if (y < minY) minY = y;
           if (y > maxY) maxY = y;
         }
       }
     }
-    if (maxY < 0) return null;
-    const dia = maxY - minY + 1;
-    const cx = (minX + dia / 2) / w;
-    const cy = (minY + maxY + 1) / 2 / h;
-    return {
-      cx,
-      cy,
-      shift: 0.5 - cx,
-      top: minY / h,
-      bottom: (maxY + 1) / h,
-      mid: cy
-    };
-  } catch (_) {
-    return null;
-  }
+    if (maxY < 0 || minX <= 1) return null;
+    const cx = minX + (maxY - minY + 1) / 2;   /* middle of the ring */
+    return (w / 2 - cx) / w;
+  } catch (_) { return null; }
 }
 
-function fixRingImg(img) {
-  if (!img || img.dataset.rc) return;
-  const run = () => {
-    if (img.dataset.rc) return;
-    const m = ringMetrics(img);
-    if (!m) return;
-    img.dataset.rc = "1";
-    img.style.transform = `translateX(${(m.shift * 100).toFixed(2)}%)`;
-  };
-  if (img.complete && img.naturalWidth) run();
-  else img.addEventListener("load", run, {once: true});
-}
-
-function layoutPos(el) {
-  let x = 0, y = 0, n = el;
-  while (n) {
-    x += n.offsetLeft || 0;
-    y += n.offsetTop || 0;
-    n = n.offsetParent;
-  }
-  return [x, y];
-}
-
-let homeBusy = false;
-async function centerHome() {
-  const img = document.querySelector(".pt:not(.settled) .plogo");
-  if (!img || homeBusy) return;
-  const pt = img.closest(".pt");
-  homeBusy = true;
-  try {
-    if (!(img.complete && img.naturalWidth)) {
-      await new Promise(r => {
-        img.addEventListener("load", r, {once: true});
-        img.addEventListener("error", r, {once: true});
-        setTimeout(r, 1500);
-      });
-    }
-    const wrap = pt.querySelector(".pt-name-wrap");
-    const note = pt.querySelector(".note") || pt.querySelector(".pt-note");
-    if (wrap && note) wrap.appendChild(note);
-
-    const nw = img.naturalWidth, nh = img.naturalHeight;
-    const m = ringMetrics(img) || {cx: nw && nh ? (nh / 2) / nw : 0.5, cy: 0.5, top: 0, bottom: 1};
-    const ew = img.offsetWidth, eh = img.offsetHeight;
-    let dw = ew, dh = eh, ox = 0, oy = 0;
-    if (nw && nh) {
-      const s = Math.min(ew / nw, eh / nh);
-      dw = nw * s; dh = nh * s; ox = (ew - dw) / 2; oy = (eh - dh) / 2;
-    }
-    const sx = window.scrollX || 0, sy = window.scrollY || 0;
-    const [lx, ly] = layoutPos(img);
-    const X = lx - sx + ox + m.cx * dw;
-    const Y = ly - sy + oy + m.cy * dh;
-    const dx = window.innerWidth / 2 - X;
-    const dy = window.innerHeight / 2 + RING_Y_OFFSET - Y;
-    img.style.setProperty("--rx", dx.toFixed(1) + "px");
-    img.style.setProperty("--ry", dy.toFixed(1) + "px");
-
-    if (wrap) {
-      const ringBottom = ly - sy + oy + m.bottom * dh + dy;
-      const wy = layoutPos(wrap)[1] - sy;
-      wrap.style.setProperty("--ty", (ringBottom + TEXT_GAP - wy).toFixed(1) + "px");
-    }
-  } catch (_) {}
-  finally {
-    img.dataset.rc = "1";
-    homeBusy = false;
-  }
-}
-
-let rcFrame = 0;
-new MutationObserver(() => {
-  document.querySelectorAll(".w2 .wmid img").forEach(fixRingImg);
-  if (document.querySelector(".pt:not(.settled) .plogo:not([data-rc])")) {
-    cancelAnimationFrame(rcFrame);
-    rcFrame = requestAnimationFrame(centerHome);
-  }
-}).observe(document.body, {childList: true, subtree: true});
-
-window.addEventListener("orientationchange", () => {
-  setTimeout(() => {
-    if (document.querySelector(".pt:not(.settled) .plogo")) centerHome();
-  }, 400);
-});
-
-/* ---------- Splash screen ---------- */
+/* First screen when the app is opened: the OCTO7 lettering and the logo (silver ring with the gold 7) zoom in from small
+   to full size, then the golden tagline appears under the logo, stays for a moment, then the app opens
+   (Sign In screen, or the member Welcome page when already logged in). */
 function runSplash(done) {
-  const old = $("#splash");
-  if (old) old.remove();
+  const old = $("#splash"); if (old) old.remove();
   const ov = document.createElement("div");
   ov.id = "octoSplash";
   ov.style.cssText = "position:fixed;inset:0;z-index:9999;background:#17171b;overflow:hidden";
-  const slot = (top, w, src, alt) => `<div style="position:absolute;left:0;right:0;top:${top};display:flex;justify-content:center;transform:translateY(-50%)"><img src="${src}" alt="${alt}" style="display:block;width:${w};height:auto;opacity:0"></div>`;
-  const tagline = '<div class="tagline" style="position:absolute;left:0;right:0;top:75%;text-align:center;white-space:nowrap;color:#2EC460;font-size:min(4.8vw,20px);font-weight:600;letter-spacing:.02em;opacity:0">Together For a Better Tomorrow</div>';
-  ov.innerHTML = slot("19%", "min(58vw, 270px)", LOGO_WORD, "OCTO7") + slot("50%", LOGO_INTRO_W, LOGO_RING, "") + tagline;
+  const slot = (top, w, src, alt, extra = "") => `<div style="position:absolute;left:0;right:0;top:${top};display:flex;justify-content:center;transform:translateY(-50%)"><img src="${src}" alt="${alt}" style="display:block;width:${w};height:auto;opacity:0">${extra}</div>`;
+  const tagline = '<div class="tagline" style="position:absolute;left:0;right:0;top:100%;margin-top:18px;text-align:center;white-space:nowrap;color:#E8D29A;font-size:min(4.8vw,20px);font-weight:600;letter-spacing:.02em;opacity:0">Together For a Better Tomorrow</div>';
+  ov.innerHTML = slot("19%", "min(58vw, 270px)", LOGO_WORD, "OCTO7") + slot("57%", LOGO_INTRO_W, LOGO_RING, "", tagline);
   document.body.appendChild(ov);
   const [word, ring] = [...ov.querySelectorAll("img")];
   const tag = ov.querySelector(".tagline");
@@ -320,51 +192,27 @@ function runSplash(done) {
   const open = () => { if (!opened) { opened = true; done(); } };
   const finish = () => {
     open();
-    try {
-      ov.animate([{opacity: 1}, {opacity: 0}], {duration: 550, easing: "ease", fill: "forwards"})
-        .finished.then(() => ov.remove(), () => ov.remove());
-    } catch (_) {
-      ov.remove();
-    }
+    try { ov.animate([{opacity: 1}, {opacity: 0}], {duration: 550, easing: "ease", fill: "forwards"}).finished.then(() => ov.remove(), () => ov.remove()); }
+    catch (_) { ov.remove(); }
   };
-  setTimeout(finish, 7000);
+  setTimeout(finish, 7000);   /* never stay stuck on this screen */
   const sleep = ms => new Promise(r => setTimeout(r, ms));
-  const ready = img => new Promise(res => {
-    if (img.complete) return res();
-    img.onload = img.onerror = () => res();
-  });
+  const ready = img => new Promise(res => { if (img.complete) return res(); img.onload = img.onerror = () => res(); });
   Promise.race([Promise.all([ready(word), ready(ring)]), sleep(2500)]).then(async () => {
-    let m = null;
+    /* silver ring exactly in the middle: equal space from the ring to the left and right side of the screen */
     try {
-      m = ringMetrics(ring);
-      if (m) {
-        const sx = (m.shift * 100).toFixed(2);
-        const sy = ((0.5 - m.mid) * 100).toFixed(2);
-        ring.style.translate = `${sx}% ${sy}%`;
-      }
-    } catch (_) {}
-    try {
-      const H = ov.clientHeight || window.innerHeight;
-      const G = Math.max(44, Math.min(90, Math.round(H * 0.09)));
-      const rr = ring.getBoundingClientRect();
-      const ringTop = rr.top + (m ? m.top : 0) * rr.height;
-      const ringBot = rr.top + (m ? m.bottom : 1) * rr.height;
-      const wr = word.getBoundingClientRect();
-      word.parentElement.style.top = (ringTop - G - wr.height / 2) + "px";
-      tag.style.top = (ringBot + G) + "px";
+      const s = ringMidShift(ring);
+      ring.style.translate = (s !== null ? (s * 100).toFixed(2) : (ringShiftOf(ring) * 100).toFixed(2)) + "% 0";
     } catch (_) {}
     const ease = "cubic-bezier(.22,1,.36,1)", kf = [{transform: "scale(.3)", opacity: 0}, {transform: "scale(1)", opacity: 1}];
     try {
       word.animate(kf, {duration: 1000, easing: ease, fill: "forwards"});
       ring.animate(kf, {duration: 1000, delay: 250, easing: ease, fill: "forwards"});
       await tag.animate([{transform: "scale(.8)", opacity: 0}, {transform: "scale(1)", opacity: 1}], {duration: 900, delay: 900, easing: ease, fill: "forwards"}).finished;
-    } catch (_) {
-      word.style.opacity = ring.style.opacity = tag.style.opacity = 1;
-    }
+    } catch (_) { word.style.opacity = ring.style.opacity = tag.style.opacity = 1; }
     await sleep(1200);
     finish();
   });
 }
-
 if (nv && nv.type !== "navigate") start();
 else runSplash(start);
