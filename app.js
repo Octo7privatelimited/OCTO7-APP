@@ -336,10 +336,10 @@ function runSplash(done) {
     const ease = "cubic-bezier(.22,1,.36,1)", kf = [{transform: "scale(.3)", opacity: 0}, {transform: "scale(1)", opacity: 1}];
     try {
       word.animate(kf, {duration: 1000, easing: ease, fill: "forwards"});
-      ring.animate(kf, {duration: 1000, delay: 250, easing: ease, fill: "forwards"});
-      await tag.animate([{transform: "scale(.8)", opacity: 0}, {transform: "scale(1)", opacity: 1}], {duration: 900, delay: 900, easing: ease, fill: "forwards"}).finished;
+      ring.animate(kf, {duration: 1000, easing: ease, fill: "forwards"});
+      await tag.animate([{transform: "scale(.8)", opacity: 0}, {transform: "scale(1)", opacity: 1}], {duration: 1000, easing: ease, fill: "forwards"}).finished;
     } catch (_) { word.style.opacity = ring.style.opacity = tag.style.opacity = 1; }
-    await sleep(1200);
+    await sleep(2000);   /* same total time on screen as before */
     finish();
   });
 }
@@ -363,7 +363,7 @@ function playPortalIntro(box, home, markSettled) {
   const ease = "cubic-bezier(.22,1,.36,1)";
   try {
     logo.animate([{transform: "scale(.3)", opacity: 0}, {transform: "scale(1)", opacity: 1}], {duration: 1000, easing: ease, fill: "backwards"});
-    nameWrap.animate([{transform: "scale(.8)", opacity: 0}, {transform: "scale(1)", opacity: 1}], {duration: 900, delay: 450, easing: ease, fill: "backwards"});
+    nameWrap.animate([{transform: "scale(.8)", opacity: 0}, {transform: "scale(1)", opacity: 1}], {duration: 1000, easing: ease, fill: "backwards"});
   } catch (_) {}
 
   setTimeout(() => {
