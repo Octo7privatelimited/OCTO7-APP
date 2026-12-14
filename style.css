@@ -59,7 +59,7 @@ nav button.on{color:var(--brand);font-weight:700;box-shadow:inset 0 3px 0 var(--
 .pt-left{display:flex;flex-direction:column;align-items:center;gap:14px}
 .plogo{width:min(44vw,176px);height:auto;max-height:176px;object-fit:contain;border-radius:0;overflow:visible;will-change:transform,opacity}
 .pt-name-wrap{display:flex;flex-direction:column;align-items:center;will-change:transform,opacity}
-.pt .wl{display:block;color:#f1f2f6;font-size:1.15rem;font-weight:600;opacity:1;max-height:2.2em;margin-bottom:4px;overflow:hidden;transition:opacity .45s ease,max-height .55s ease,margin .55s ease}
+.pt .wl{display:block;color:#90EE90;font-size:1.15rem;font-weight:600;opacity:1;max-height:2.2em;margin-bottom:4px;overflow:hidden;transition:opacity .45s ease,max-height .55s ease,margin .55s ease}
 .pt .pt-sub{display:none;color:#e5e7eb;font-size:.96rem;font-weight:500;line-height:1.25;margin-bottom:2px;opacity:0;transition:opacity .5s ease .25s}
 .pt h1.nm{color:#fff;font-weight:700;font-size:1.85rem;margin:0;line-height:1.18}
 .pt .menu{opacity:0;pointer-events:none;transition:opacity .45s ease .35s}
