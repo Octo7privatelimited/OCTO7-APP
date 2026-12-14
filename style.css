@@ -161,9 +161,3 @@ select{-webkit-appearance:none;appearance:none;padding-right:42px;background-ima
                     }
 
 .wcount{color:#D4AF37;font-weight:700;margin:0 0 10px;font-size:1.02rem;text-align:center}
-
-/* Member welcome page: logo exactly in the middle of the screen, Welcome + name below it */
-.pt:not(.settled){min-height:100dvh;padding-top:0;margin:-8px 0 calc(-92px - env(safe-area-inset-bottom))}
-.pt:not(.settled) .pt-left{position:relative}
-.pt:not(.settled) .pt-name-wrap{position:absolute;top:100%;left:-40vw;right:-40vw;margin-top:14px}
-.pt:not(.settled) .note{height:0;margin:0;position:relative;top:96px;overflow:visible}
