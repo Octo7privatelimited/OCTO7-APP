@@ -21,9 +21,10 @@ const PAGES = {
 
 const ID_KEY = "octo7_active_member_id";
 const PAGE_KEY = "octo7_last_page";
+const RING_Y_OFFSET = 0;
+const TEXT_GAP = 26;
 
-/* Home page logo styles: the silver ring is moved to the exact middle of the screen by centerHome() below;
-   Welcome, the name and "Have a nice day" sit together under the ring. */
+/* Home page logo centering & welcome text order styles */
 (function () {
   const s = document.createElement("style");
   s.textContent = `
@@ -31,14 +32,12 @@ const PAGE_KEY = "octo7_last_page";
     .pt:not(.settled) .plogo{translate:var(--rx,0px) var(--ry,0px)}
     .pt:not(.settled) .plogo:not([data-rc]){visibility:hidden}
     .pt:not(.settled) .pt-name-wrap{position:absolute;top:100%;left:50%;width:max-content;max-width:92vw;margin-top:0;translate:-50% var(--ty,0px);text-align:center}
-    .pt:not(.settled) .pt-name-wrap h1.nm{white-space:normal}
-    .pt:not(.settled) .pt-name-wrap .note{margin-top:14px;text-align:center;animation:none;opacity:1}
+    .pt:not(.settled) .pt-name-wrap h1.nm{white-space:normal;margin-bottom:0}
+    .pt:not(.settled) .pt-name-wrap .note{position:static !important;top:auto !important;bottom:auto !important;left:auto !important;right:auto !important;transform:none !important;translate:none !important;margin-top:10px !important;text-align:center;animation:none;opacity:1;display:block}
   `;
   document.head.appendChild(s);
 })();
 
-/* the page to open at start: the link hash first, then the last page of this session.
-   go() in portal.js saves the page and the hash. */
 function getSavedPage() {
   const h = String(location.hash || "").replace(/^#/, "").trim();
   if (h && PAGES[h]) return h;
@@ -56,16 +55,22 @@ function idKind(m) {
   if (s.startsWith("R")) return "Right Child ID";
   return "Child ID";
 }
-const kindRank = m => { const k = idKind(m); return k === "Main ID" ? 0 : k === "Left Child ID" ? 1 : k === "Right Child ID" ? 2 : 3; };
 
-/* all IDs that belong to the same person */
+const kindRank = m => {
+  const k = idKind(m);
+  return k === "Main ID" ? 0 : k === "Left Child ID" ? 1 : k === "Right Child ID" ? 2 : 3;
+};
+
 async function myIdRows() {
   const cur = activeMe();
   const {data: {user}} = await sb.auth.getUser();
   const main = cur.id_type === "child" ? (cur.main_id || cur.user_id) : cur.user_id;
   const parts = [];
   if (user) parts.push(`auth_uid.eq.${user.id}`);
-  if (main) { parts.push(`user_id.eq.${main}`); parts.push(`main_id.eq.${main}`); }
+  if (main) {
+    parts.push(`user_id.eq.${main}`);
+    parts.push(`main_id.eq.${main}`);
+  }
   let rows = [];
   if (parts.length) {
     const {data} = await sb.from("members").select("*").or(parts.join(","));
@@ -73,15 +78,22 @@ async function myIdRows() {
   }
   if (!rows.length && cur && cur.user_id) rows = [cur];
   const seen = new Set(), out = [];
-  for (const r of rows) { if (r.user_id && !seen.has(r.user_id)) { seen.add(r.user_id); out.push(r); } }
+  for (const r of rows) {
+    if (r.user_id && !seen.has(r.user_id)) {
+      seen.add(r.user_id);
+      out.push(r);
+    }
+  }
   out.sort((a, b) => kindRank(a) - kindRank(b));
   return out;
 }
 
-/* switch to another ID of the same person */
 async function switchToId(code, silent) {
   const {data: m, error} = await sb.from("members").select("*").eq("user_id", code).maybeSingle();
-  if (error || !m) { if (!silent) toast("Could not switch ID.", true); return false; }
+  if (error || !m) {
+    if (!silent) toast("Could not switch ID.", true);
+    return false;
+  }
   const {data: p} = await sb.from("member_profiles").select("*").eq("user_id", m.user_id).maybeSingle();
   const st = m.status !== "Active" ? String(m.status).toLowerCase() : (m.is_activated ? "active" : "pending");
   me = {...(p || {}), ...m, id: authUser ? authUser.id : m.auth_uid, member_code: m.user_id, status: st};
@@ -113,7 +125,10 @@ async function openSwitchIdModal() {
   $("#sw_close", m).onclick = () => m.remove();
 
   const rows = await myIdRows();
-  if (!rows.length) { $("#sw_sub", m).textContent = "No linked IDs found."; return; }
+  if (!rows.length) {
+    $("#sw_sub", m).textContent = "No linked IDs found.";
+    return;
+  }
 
   $("#sw_sub", m).innerHTML = `You are on: <b style="color:#fff">${esc(idKind(cur))} - ${esc(curKey)}</b>`;
   $("#sw_list", m).innerHTML = rows.map(r => {
@@ -129,14 +144,18 @@ async function openSwitchIdModal() {
       if (key === curKey) { m.remove(); return; }
       btn.disabled = true;
       const ok = await switchToId(key, false);
-      if (ok) m.remove(); else btn.disabled = false;
+      if (ok) m.remove();
+      else btn.disabled = false;
     };
   });
 }
 window.openSwitchIdModal = openSwitchIdModal;
 
 async function boot(session) {
-  if (!session) { if (typeof welcomeView === "function") welcomeView(); return; }
+  if (!session) {
+    if (typeof welcomeView === "function") welcomeView();
+    return;
+  }
   if (!window.__octo7Booting) {
     window.__octo7Booting = true;
     try { await loadMe(); } finally { window.__octo7Booting = false; }
@@ -160,13 +179,7 @@ sb.auth.onAuthStateChange(ev => {
 const start = () => sb.auth.getSession().then(({data}) => boot(data.session));
 const nv = performance.getEntriesByType ? performance.getEntriesByType("navigation")[0] : null;
 
-/* Measures the silver ring itself in the logo picture. A pixel counts as logo when it is visible
-   (not transparent) and bright, so a dark picture background is ignored too.
-   Returns (all as fractions of the picture width / height):
-   cx = middle of the ring sideways (the 7 sticking out on the right is ignored), cy = middle of the ring up-down,
-   top / bottom = where the ring starts and ends, mid = same as cy,
-   shift = how far the picture must move sideways (fraction of its width) to put the ring in the middle.
-   Returns null if it cannot measure. */
+/* ---------- Silver ring centering & Home layout ---------- */
 function ringMetrics(img) {
   try {
     const w0 = img.naturalWidth, h0 = img.naturalHeight;
@@ -200,38 +213,31 @@ function ringMetrics(img) {
       bottom: (maxY + 1) / h,
       mid: cy
     };
-  } catch (_) { return null; }
+  } catch (_) {
+    return null;
+  }
 }
 
-function ringMidShift(img) {
-  const m = ringMetrics(img);
-  return m ? m.shift : null;
-}
-
-/* Sign-in welcome screen: puts the silver ring in the exact middle (sideways) */
 function fixRingImg(img) {
   if (!img || img.dataset.rc) return;
   const run = () => {
     if (img.dataset.rc) return;
-    const s = ringMidShift(img);
-    if (s === null) return;
+    const m = ringMetrics(img);
+    if (!m) return;
     img.dataset.rc = "1";
-    img.style.transform = `translateX(${(s * 100).toFixed(2)}%)`;
+    img.style.transform = `translateX(${(m.shift * 100).toFixed(2)}%)`;
   };
   if (img.complete && img.naturalWidth) run();
   else img.addEventListener("load", run, {once: true});
 }
 
-/* ---------- Home page (Member Portal): ring exactly in the middle of the screen ----------
-   RING_Y_OFFSET: + moves the ring down, - moves it up (in px). 0 = exact middle of the screen.
-   TEXT_GAP: space between the ring and "Welcome" (in px). */
-const RING_Y_OFFSET = 0;
-const TEXT_GAP = 26;
-
-/* position of an element in the page, ignoring transforms and translate */
 function layoutPos(el) {
   let x = 0, y = 0, n = el;
-  while (n) { x += n.offsetLeft || 0; y += n.offsetTop || 0; n = n.offsetParent; }
+  while (n) {
+    x += n.offsetLeft || 0;
+    y += n.offsetTop || 0;
+    n = n.offsetParent;
+  }
   return [x, y];
 }
 
@@ -250,9 +256,8 @@ async function centerHome() {
       });
     }
     const wrap = pt.querySelector(".pt-name-wrap");
-    const note = pt.querySelector(".note");
-    /* "Have a nice day" goes together with Welcome and the name */
-    if (wrap && note && !wrap.contains(note)) wrap.appendChild(note);
+    const note = pt.querySelector(".note") || pt.querySelector(".pt-note");
+    if (wrap && note) wrap.appendChild(note);
 
     const nw = img.naturalWidth, nh = img.naturalHeight;
     const m = ringMetrics(img) || {cx: nw && nh ? (nh / 2) / nw : 0.5, cy: 0.5, top: 0, bottom: 1};
@@ -293,15 +298,15 @@ new MutationObserver(() => {
 }).observe(document.body, {childList: true, subtree: true});
 
 window.addEventListener("orientationchange", () => {
-  setTimeout(() => { if (document.querySelector(".pt:not(.settled) .plogo")) centerHome(); }, 400);
+  setTimeout(() => {
+    if (document.querySelector(".pt:not(.settled) .plogo")) centerHome();
+  }, 400);
 });
 
-/* First screen when the app is opened: the OCTO7 lettering and the logo (silver ring with the gold 7) zoom in from small
-   to full size, then the green tagline appears under the logo, stays for a moment, then the app opens
-   (Sign In screen, or the member Welcome page when already logged in).
-   The silver ring is in the exact middle of the screen; OCTO7 above and the tagline below are the same distance from the ring. */
+/* ---------- Splash screen ---------- */
 function runSplash(done) {
-  const old = $("#splash"); if (old) old.remove();
+  const old = $("#splash");
+  if (old) old.remove();
   const ov = document.createElement("div");
   ov.id = "octoSplash";
   ov.style.cssText = "position:fixed;inset:0;z-index:9999;background:#17171b;overflow:hidden";
@@ -315,22 +320,29 @@ function runSplash(done) {
   const open = () => { if (!opened) { opened = true; done(); } };
   const finish = () => {
     open();
-    try { ov.animate([{opacity: 1}, {opacity: 0}], {duration: 550, easing: "ease", fill: "forwards"}).finished.then(() => ov.remove(), () => ov.remove()); }
-    catch (_) { ov.remove(); }
+    try {
+      ov.animate([{opacity: 1}, {opacity: 0}], {duration: 550, easing: "ease", fill: "forwards"})
+        .finished.then(() => ov.remove(), () => ov.remove());
+    } catch (_) {
+      ov.remove();
+    }
   };
-  setTimeout(finish, 7000);   /* never stay stuck on this screen */
+  setTimeout(finish, 7000);
   const sleep = ms => new Promise(r => setTimeout(r, ms));
-  const ready = img => new Promise(res => { if (img.complete) return res(); img.onload = img.onerror = () => res(); });
+  const ready = img => new Promise(res => {
+    if (img.complete) return res();
+    img.onload = img.onerror = () => res();
+  });
   Promise.race([Promise.all([ready(word), ready(ring)]), sleep(2500)]).then(async () => {
-    /* silver ring exactly in the middle of the screen: equal space to left, right, top and bottom */
     let m = null;
     try {
       m = ringMetrics(ring);
-      const sx = m ? m.shift * 100 : ringShiftOf(ring) * 100;
-      const sy = m ? (0.5 - m.mid) * 100 : 0;
-      ring.style.translate = sx.toFixed(2) + "% " + sy.toFixed(2) + "%";
+      if (m) {
+        const sx = (m.shift * 100).toFixed(2);
+        const sy = ((0.5 - m.mid) * 100).toFixed(2);
+        ring.style.translate = `${sx}% ${sy}%`;
+      }
     } catch (_) {}
-    /* OCTO7 above and the tagline below: the same distance from the ring */
     try {
       const H = ov.clientHeight || window.innerHeight;
       const G = Math.max(44, Math.min(90, Math.round(H * 0.09)));
@@ -346,10 +358,13 @@ function runSplash(done) {
       word.animate(kf, {duration: 1000, easing: ease, fill: "forwards"});
       ring.animate(kf, {duration: 1000, delay: 250, easing: ease, fill: "forwards"});
       await tag.animate([{transform: "scale(.8)", opacity: 0}, {transform: "scale(1)", opacity: 1}], {duration: 900, delay: 900, easing: ease, fill: "forwards"}).finished;
-    } catch (_) { word.style.opacity = ring.style.opacity = tag.style.opacity = 1; }
+    } catch (_) {
+      word.style.opacity = ring.style.opacity = tag.style.opacity = 1;
+    }
     await sleep(1200);
     finish();
   });
 }
+
 if (nv && nv.type !== "navigate") start();
 else runSplash(start);
