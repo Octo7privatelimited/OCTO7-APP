@@ -290,8 +290,10 @@ function ringShiftOf(img) {
 }
 const INTRO_NAME_SIZE = "clamp(1.8rem, 8vw, 2.6rem)";
 /* the introduction (first moments after login): Welcome, logo and name are centred and large.
-   Each entry is [element, {property: [value while introducing, value afterwards]}]; afterwards = the normal header layout. */
+   Each entry is [element, {property: [value while introducing, value afterwards]}]; afterwards = the normal header layout.
+   The first entry (.pt-hero) moves the whole group (logo + Welcome + name + greeting) down together: change "10dvh" to move it more or less. */
 const INTRO_LAYOUT = [
+  [".pt-hero", {position: ["relative", ""], top: ["10dvh", ""]}],
   [".pt-brand-row", {position: ["relative", ""], display: ["flex", ""], flexDirection: ["column", ""], alignItems: ["center", ""], justifyContent: ["center", ""], width: ["100%", ""]}],
   [".pt-left", {display: ["flex", ""], flexDirection: ["column", ""], alignItems: ["center", ""], justifyContent: ["center", ""], gap: ["20px", "10px"], width: ["100%", ""]}],
   [".plogo", {display: ["block", ""], width: [LOGO_INTRO_W, ""], height: ["auto", ""], marginLeft: ["auto", ""], marginRight: ["auto", "0"]}],
