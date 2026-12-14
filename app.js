@@ -145,6 +145,35 @@ sb.auth.onAuthStateChange(ev => {
 const start = () => sb.auth.getSession().then(({data}) => boot(data.session));
 const nv = performance.getEntriesByType ? performance.getEntriesByType("navigation")[0] : null;
 
+/* Measures the silver ring itself (left edge + diameter) and returns how far the picture must move
+   (as a fraction of its own width) so the middle of the ring sits exactly in the middle of the screen.
+   The 7 sticking out on the right is ignored. Returns null if it cannot measure. */
+function ringMidShift(img) {
+  try {
+    const w0 = img.naturalWidth, h0 = img.naturalHeight;
+    if (!w0 || !h0) return null;
+    const k = Math.min(1, 400 / w0), w = Math.round(w0 * k), h = Math.round(h0 * k);
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    const g = c.getContext("2d");
+    g.drawImage(img, 0, 0, w, h);
+    const d = g.getImageData(0, 0, w, h).data;
+    let minX = w, minY = h, maxY = -1;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (d[(y * w + x) * 4 + 3] > 60) {
+          if (x < minX) minX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (maxY < 0 || minX <= 1) return null;
+    const cx = minX + (maxY - minY + 1) / 2;   /* middle of the ring */
+    return (w / 2 - cx) / w;
+  } catch (_) { return null; }
+}
+
 /* First screen when the app is opened: the OCTO7 lettering and the logo (silver ring with the gold 7) zoom in from small
    to full size, then the golden tagline appears under the logo, stays for a moment, then the app opens
    (Sign In screen, or the member Welcome page when already logged in). */
@@ -170,7 +199,11 @@ function runSplash(done) {
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const ready = img => new Promise(res => { if (img.complete) return res(); img.onload = img.onerror = () => res(); });
   Promise.race([Promise.all([ready(word), ready(ring)]), sleep(2500)]).then(async () => {
-    try { ring.style.translate = (ringShiftOf(ring) * 100).toFixed(2) + "% 0"; } catch (_) {}
+    /* silver ring exactly in the middle: equal space from the ring to the left and right side of the screen */
+    try {
+      const s = ringMidShift(ring);
+      ring.style.translate = (s !== null ? (s * 100).toFixed(2) : (ringShiftOf(ring) * 100).toFixed(2)) + "% 0";
+    } catch (_) {}
     const ease = "cubic-bezier(.22,1,.36,1)", kf = [{transform: "scale(.3)", opacity: 0}, {transform: "scale(1)", opacity: 1}];
     try {
       word.animate(kf, {duration: 1000, easing: ease, fill: "forwards"});
