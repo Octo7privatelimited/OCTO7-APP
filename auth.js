@@ -11,6 +11,13 @@ function welcomeView() {
   app.querySelectorAll(".wf button").forEach(b => b.onclick = () => pubView(b.dataset.k));
 }
 const PUBT = {about: "About us", products: "Products", opp: "Opportunity", contact: "Contact us"};
+/* About us text: shown when the founder has not saved his own text in Founder Administration > Website Pages.
+   If he saves a text there, that text is shown instead. */
+const ABOUT_TEXT = [
+  "OCTO7 is a modern direct selling and network marketing enterprise committed to bringing premium-quality apparel and a diverse range of products to the market through a simple, transparent, and innovative business model.",
+  "Driven by transparency, innovation, and advanced digital technology, OCTO7 is dedicated to creating meaningful business opportunities that encourage entrepreneurship, support financial growth, and contribute to an improved quality of life for its members.",
+  "Through its evolving digital platform and collaborative business network, OCTO7 strives to empower individuals, foster lasting relationships, and build a sustainable business ecosystem founded on shared growth, trust, and long-term value."];
+const aboutCard = () => `<div class="card"><h2 style="font-size:1.25rem;margin:0 0 14px">About OCTO7</h2>${ABOUT_TEXT.map((t, n) => `<p style="line-height:1.65;font-size:1rem;margin:0 0 ${n < ABOUT_TEXT.length - 1 ? 16 : 0}px">${esc(t)}</p>`).join("")}</div>`;
 async function pubView(k) {
   app.innerHTML = `<div class="tb enter"><button class="bk" id="bk" aria-label="Back">←</button><b>${PUBT[k]}</b></div><main id="v" class="enter"><p class="mut">Loading…</p></main>`;
   $("#bk").onclick = welcomeView;
@@ -21,7 +28,7 @@ async function pubView(k) {
     return;
   }
   const i = (await sb.rpc("public_info")).data || {};
-  if (k === "about") $("#v").innerHTML = blk(i.about_text);
+  if (k === "about") $("#v").innerHTML = String(i.about_text || "").trim() ? blk(i.about_text) : aboutCard();
   else if (k === "opp") $("#v").innerHTML = blk(i.opportunity_text);
   else $("#v").innerHTML = `<div class="card">${i.help_phone ? `<div class="row"><span>Phone</span><a class="link" href="tel:${esc(i.help_phone)}">${esc(i.help_phone)}</a></div>` : ""}${i.help_email ? `<div class="row"><span>Email</span><a class="link" href="mailto:${esc(i.help_email)}">${esc(i.help_email)}</a></div>` : ""}${i.help_hours ? `<div class="row"><span>Hours</span><b>${esc(i.help_hours)}</b></div>` : ""}${i.help_phone || i.help_email || i.help_hours ? "" : '<p class="mut">Contact details will be added soon.</p>'}</div>`;
 }
@@ -290,4 +297,4 @@ async function activateView() {
   watchPending();
   page = "portal"; hist = [];
   render();
-}
+      }
