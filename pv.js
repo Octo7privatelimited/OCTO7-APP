@@ -1,4 +1,4 @@
-/* OCTO7 | pv.js - "My PV / Team Volume" page (add-on, same style as ids.js).
+/* OCTO7 | pv.js - "My PV / Team Volume" page + PV card on the home screen (add-on, same style as ids.js).
    Loaded AFTER app.js:  <script src="pv.js?v=1"></script>
    PV is not cash: it is never shown in, or added to, any wallet. It is not used for rank. */
 (() => {
@@ -55,4 +55,24 @@
     const g = $("#pvg");
     if (g) g.onclick = () => { cFrom = $("#pvf").value; cTo = $("#pvt").value; if (!cFrom || !cTo) return toast("Choose both dates.", true); mypv(); };
   }
+
+  /* PV card on the home screen: appended under the other cards after they are drawn; it opens the My PV page */
+  const baseHome = homeSummary;
+  homeSummary = async function (code) {
+    await baseHome(code);
+    const el = $("#homeSum");
+    if (!el) return;
+    let a = "—", b = "—";
+    try {
+      const {data, error} = await sb.rpc("my_pv_summary");
+      if (!error) { const r = (Array.isArray(data) ? data[0] : data) || {}; a = num(r.personal_pv); b = num(r.total_team_pv); }
+    } catch (_) {}
+    const old = $("#pvCard"); if (old) old.remove();
+    el.insertAdjacentHTML("beforeend", `<button class="dc" type="button" id="pvCard" style="--c:#EAB308">
+      <span class="dc-ic">${ic("pv")}</span>
+      <span class="dc-b"><span class="dc-t">Product Volume (This Month)</span>
+        <span class="dc-g"><span><small>Personal PV</small><b>${a}</b></span><span><small>Team PV</small><b>${b}</b></span></span></span>
+      <span class="dc-ch" aria-hidden="true">›</span></button>`);
+    $("#pvCard").onclick = () => go("mypv");
+  };
 })();
