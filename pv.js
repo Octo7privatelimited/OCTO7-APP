@@ -1,6 +1,7 @@
 /* OCTO7 | pv.js - "My PV / Team Volume" page + PV card on the home screen (add-on, same style as ids.js).
-   Loaded AFTER app.js:  <script src="pv.js?v=1"></script>
-   PV is not cash: it is never shown in, or added to, any wallet. It is not used for rank. */
+   Loaded AFTER app.js:  <script src="pv.js?v=2"></script>
+   PV is not cash: it is never shown in, or added to, any wallet. It is not used for rank.
+   Every ID (Main, Left, Right) has its own PV, like its own wallet. */
 (() => {
   ICO.pv = '<path d="M3 20h18M6 20V11M11 20V5M16 20v-7M21 20V8"/>';
   MENU.splice(MENU.length - 1, 0, ["pv", "My PV / Team Volume", "mypv"]);
@@ -10,6 +11,8 @@
   const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const stamp = t => new Date(t).toLocaleString("en-IN", {day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"});
   let range = "month", cFrom = "", cTo = "";
+  /* the ID that is open right now (Main, Left or Right): every ID has its own PV, like its own wallet */
+  const curId = () => String((typeof activeMe === "function" ? activeMe() : me)?.member_code || "");
 
   function period() {
     const now = new Date();
@@ -20,17 +23,19 @@
 
   async function mypv() {
     const [from, to] = period();
+    const id = curId();
     const bad = from > to;
     let s = null, lv = [], hx = [];
     if (!bad) {
       [s, lv, hx] = await Promise.all([
-        call(sb.rpc("my_pv_summary", {p_from: from, p_to: to})),
-        call(sb.rpc("my_pv_levels", {p_from: from, p_to: to})),
-        call(sb.rpc("my_pv_history", {p_limit: 100}))]);
+        call(sb.rpc("my_pv_summary", {p_from: from, p_to: to, p_user: id})),
+        call(sb.rpc("my_pv_levels", {p_from: from, p_to: to, p_user: id})),
+        call(sb.rpc("my_pv_history", {p_limit: 100, p_user: id}))]);
     }
     const r = (s && s[0]) || {};
     const opt = (v, l) => `<option value="${v}"${range === v ? " selected" : ""}>${l}</option>`;
     $("#v").innerHTML = `<div class="card"><h2>Period</h2>
+      <p class="note">PV of ID: <b>${esc(id)}</b></p>
       <label>Show PV for<select id="pvr">${opt("month", "This month")}${opt("last", "Last month")}${opt("custom", "Custom period")}</select></label>
       ${range === "custom" ? `<label>From<input id="pvf" type="date" value="${esc(cFrom)}"></label><label>To<input id="pvt" type="date" value="${esc(cTo)}"></label><button class="btn" id="pvg">Show</button>` : ""}
       <p class="note">${esc(from)} to ${esc(to)}</p>
@@ -64,7 +69,7 @@
     if (!el) return;
     let a = "—", b = "—";
     try {
-      const {data, error} = await sb.rpc("my_pv_summary");
+      const {data, error} = await sb.rpc("my_pv_summary", {p_user: code || curId()});
       if (!error) { const r = (Array.isArray(data) ? data[0] : data) || {}; a = num(r.personal_pv); b = num(r.total_team_pv); }
     } catch (_) {}
     const old = $("#pvCard"); if (old) old.remove();
