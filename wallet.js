@@ -6,12 +6,13 @@ async function wallet() {
   const min = +cfg.min_withdraw || 0, pct = +cfg.admin_charge_percent || 0, tds = +cfg.tds_percent || 0;
   const minT = +cfg.min_income_transfer || 500;
 
-  const [w, iw, wd, tx, lf] = await Promise.all([
+  const [w, iw, wd, tx, lf, rw] = await Promise.all([
     call(sb.from("members").select("wallet_balance").eq("user_id", code).maybeSingle()),
     call(sb.rpc("my_income_wallets", {p_user: code})),
     call(sb.from("withdrawals").select("*").eq("user_id", code).order("created_at", {ascending: false}).limit(10)),
     call(sb.from("wallet_ledger").select("*").eq("user_id", code).in("type", ["income_transfer", "lifestyle_claim"]).order("created_at", {ascending: false}).limit(10)),
-    myLifestyle(code)]);
+    myLifestyle(code),
+    isChild ? 0 : call(sb.rpc("my_repurchase_wallet", {p_user: code}))]);
 
   const bal = Object.fromEntries((iw || []).map(r => [r.income_type, +r.balance]));
 
@@ -27,8 +28,9 @@ async function wallet() {
     <p class="note">Withdrawals are made from the Main ID only.</p>`
   : `<form id="wf" class="card"><h2>Withdraw</h2>
     <label>Withdrawal amount (minimum ${inr(min)})<input name="amt" type="number" inputmode="decimal" min="${min}" step="1" required></label>
-    <p class="note" id="pv">Admin charge ${pct}% and TDS as per the income tax rules are deducted. KYC must be approved.</p>
+    <p class="note" id="pv">10% goes to your Repurchase Wallet up to the monthly limit of your rank. TDS is deducted as per the income tax rules. KYC must be approved.</p>
     <button class="btn">Withdraw</button></form>`}
+  ${isChild ? "" : `<div class="card"><div class="row" style="border:0"><b>Repurchase Wallet</b><b>${inr(rw)}</b></div></div>`}
   <button class="btn" id="pd">Payout Details</button>
   ${incomeCard(bal, minT, true)}
   ${lifestyleCard(lf, true)}
@@ -66,7 +68,7 @@ async function wallet() {
   const f = $("#wf");
   f.amt.oninput = () => {
     const a = +f.amt.value || 0;
-    $("#pv").textContent = a ? `Admin charge about ${inr(a * pct / 100)}. TDS (${tds}% with PAN, 20% without PAN, after ₹20,000 a year) is also deducted.` : `Admin charge ${pct}% and TDS as per the income tax rules are deducted. KYC must be approved.`;
+    $("#pv").textContent = a ? `10% goes to your Repurchase Wallet up to your monthly limit. TDS (${tds}% with PAN, 20% without PAN, after ₹20,000 a year) is also deducted.` : `10% goes to your Repurchase Wallet up to the monthly limit of your rank. TDS is deducted as per the income tax rules. KYC must be approved.`;
   };
   f.onsubmit = e => {
     e.preventDefault();
