@@ -303,6 +303,8 @@ async function homeSummary(code) {
   const el = $("#homeSum");
   if (!el) return;
   const [it, b, t] = await Promise.all([sb.rpc("my_income_totals", {p_user: code}), sb.rpc("my_bv_today"), teamStats(code)]);
+  const sv = await sb.rpc("my_sv_summary", {p_user: code});
+  const svr = sv.error ? null : (sv.data || [])[0];
   /* today and total income of every income type, from the database; if the database cannot give them they show a dash, never a wrong 0 */
   if (it.error) console.error("my_income_totals", it.error);
   const tot = it.error ? null : Object.fromEntries((it.data || []).map(r => [r.income_type, {today: +r.today_income || 0, total: +r.total_income || 0}]));
@@ -320,6 +322,7 @@ async function homeSummary(code) {
     card("wallet", "#14B8A6", "tree", "RSMC Wallet", "", null, two("rsmc_income", true)),
     card("wallet", "#3B82F6", "wallet", "Monthly Rank Bonus", "", null, two("pool_income")),
     ...(tot?.binary_income?.total ? [card("wallet", "#22C55E", "tree", "SV Matching Income", "", null, two("binary_income"))] : []),
+    card("dash", "#0EA5E9", "package", "My ISV / RSV", "", null, [["ISV", svr ? +svr.isv : "—"], ["RSV", svr ? +svr.rsv : "—"]]),
     card("dash", "#38BDF8", "chart", "Today's Sales Volume (SV)", "", null, [["Left SV", treeBv(bv.day_left) || 0], ["Right SV", treeBv(bv.day_right) || 0]]),
     card("team", "#F97316", "usercheck", "Total Active Direct Associates", "", null, [["Left", t.directActiveLeft ?? "—"], ["Right", t.directActiveRight ?? "—"], ["Total", t.directActive]]),
     card("team", "#3B82F6", "usercheck", "Total Active Members", "", null, [["Left", t.activeLeft], ["Right", t.activeRight], ["Total", t.active]]),
