@@ -58,19 +58,17 @@ async function loadSettings() {
 }
 const RANKS = ["No rank", "Bronze", "Silver", "Gold", "Platinum", "Sapphire", "Emerald", "Diamond"];
 const STATUS = {Pending: "Waiting for confirmation", Confirmed: "Confirmed", Cancelled: "Cancelled"};
-const KIND = {binary_income: "Binary income", commission_first_purchase: "First purchase income", commission_repurchase: "Repurchase income",
+const KIND = {binary_income: "Binary income", commission_first_purchase: "ISLC income", commission_repurchase: "RSLC income", ismc_income: "ISMC income", rsmc_income: "RSMC income",
   withdrawal: "Withdrawal", withdrawal_refund: "Withdrawal refund", transfer_in: "Transfer in", transfer_out: "Transfer out",
-  income_transfer: "Transferred to Main Wallet", pool_income: "Pool income", lifestyle_claim: "Lifestyle fund claim"};
+  income_transfer: "Transferred to Main Wallet", pool_income: "Monthly Rank Bonus", lifestyle_claim: "Lifestyle fund claim"};
 /* the regular income wallets: [income type used in wallet_ledger and income_wallets, label] */
-const INCOME_WALLETS = [["binary_income", "Binary Income"], ["commission_first_purchase", "First Purchase Income"], ["commission_repurchase", "Repurchase Income"]];
+const INCOME_WALLETS = [["commission_first_purchase", "ISLC Wallet"], ["ismc_income", "ISMC Wallet"], ["commission_repurchase", "RSLC Wallet"], ["rsmc_income", "RSMC Wallet"], ["binary_income", "Old Binary Income"]];
 
 /* Lifestyle funds: [key, label]. Balance and target of each ID come from my_lifestyle_funds (targets are in app_settings). */
 const LIFESTYLE_FUNDS = [["two_wheeler", "Accumulated Two Wheeler Fund"], ["car", "Accumulated Car Fund"], ["home", "Accumulated Home Fund"]];
-const LIFESTYLE_TARGET_DEFAULT = {two_wheeler: 15000, car: 150000, home: 300000};
+const LIFESTYLE_TARGET_DEFAULT = {two_wheeler: 15000, car: 100000, home: 300000};
 /* labels of every income wallet, used by the transfer button */
-const INCOME_LABEL = Object.fromEntries([...INCOME_WALLETS, ["pool_income", "Pool Income"]]);
-/* Rank Bonus and Rank Income have no rules yet, so they stay at 0 */
-const ROYALTY_ZERO = [["rank_bonus", "Rank Bonus"], ["rank_income", "Rank Income"]];
+const INCOME_LABEL = Object.fromEntries([...INCOME_WALLETS, ["pool_income", "Monthly Rank Bonus"]]);
 
 async function myLifestyle(code) {
   const {data} = await sb.rpc("my_lifestyle_funds", {p_user: code});
@@ -89,7 +87,7 @@ const transferBtn = (t, b, minT) => {
   return `<button class="btn" data-t="${t}" style="margin-top:10px"${ok ? "" : " disabled"}>Transfer to Main Wallet</button>${ok ? "" : `<p class="note" style="margin:8px 0 0">Minimum ${inr(minT)} required to transfer</p>`}`;
 };
 function incomeCard(bal, minT, withTransfer) {
-  return `<section class="card" style="margin-top:18px">${tileHead("Regular Income Wallets")}${INCOME_WALLETS.map(([t, label], i) =>
+  return `<section class="card" style="margin-top:18px">${tileHead("Regular Income Wallets")}${INCOME_WALLETS.filter(([t]) => t !== "binary_income" || bal[t] > 0).map(([t, label], i) =>
     `<div style="padding:14px 0;${tileSep(i)}"><div class="row" style="border:0;padding:0"><b>${esc(label)}</b><b>${inr(bal[t] || 0)}</b></div>${withTransfer ? transferBtn(t, bal[t] || 0, minT) : ""}</div>`).join("")}</section>`;
 }
 function lifestyleCard(rows, withClaim) {
@@ -105,7 +103,5 @@ function lifestyleCard(rows, withClaim) {
 }
 function royaltyCard(bal, minT, withTransfer) {
   const pool = bal.pool_income || 0;
-  return `<section class="card" style="margin-top:18px">${tileHead("Royalty &amp; Achievements")}${ROYALTY_ZERO.map(([k, label], i) =>
-    `<div class="row" style="border:0;padding:14px 0;${tileSep(i)}"><b>${esc(label)}</b><b>${inr(0)}</b></div>`).join("")}
-    <div style="padding:14px 0;${tileSep(1)}"><div class="row" style="border:0;padding:0"><b>Pool Income</b><b>${inr(pool)}</b></div>${withTransfer ? transferBtn("pool_income", pool, minT) : ""}</div></section>`;
+  return `<section class="card" style="margin-top:18px">${tileHead("Royalty &amp; Achievements")}<div style="padding:14px 0;${tileSep(0)}"><div class="row" style="border:0;padding:0"><b>Monthly Rank Bonus</b><b>${inr(pool)}</b></div>${withTransfer ? transferBtn("pool_income", pool, minT) : ""}</div></section>`;
 }
