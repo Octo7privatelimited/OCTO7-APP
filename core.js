@@ -62,7 +62,7 @@ const KIND = {binary_income: "Binary income", commission_first_purchase: "ISLC i
   withdrawal: "Withdrawal", withdrawal_refund: "Withdrawal refund", transfer_in: "Transfer in", transfer_out: "Transfer out",
   income_transfer: "Transferred to Main Wallet", pool_income: "Monthly Rank Bonus", lifestyle_claim: "Lifestyle fund claim"};
 /* the regular income wallets: [income type used in wallet_ledger and income_wallets, label] */
-const INCOME_WALLETS = [["commission_first_purchase", "ISLC Wallet"], ["ismc_income", "ISMC Wallet"], ["commission_repurchase", "RSLC Wallet"], ["rsmc_income", "RSMC Wallet"], ["binary_income", "Old Binary Income"]];
+const INCOME_WALLETS = [["commission_first_purchase", "ISLC Wallet"], ["ismc_income", "ISMC Wallet"], ["commission_repurchase", "RSLC Wallet"], ["rsmc_income", "RSMC Wallet"], ["binary_income", "SV Matching Income"]];
 
 /* Lifestyle funds: [key, label]. Balance and target of each ID come from my_lifestyle_funds (targets are in app_settings). */
 const LIFESTYLE_FUNDS = [["two_wheeler", "Accumulated Two Wheeler Fund"], ["car", "Accumulated Car Fund"], ["home", "Accumulated Home Fund"]];
