@@ -1,66 +1,126 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OCTO7 Shop</title>
-<style>body{font-family:system-ui;max-width:600px;margin:auto;padding:16px;background:#fff;color:#111}input,button{font:inherit;width:100%;box-sizing:border-box;padding:10px;margin:4px 0}.p{display:flex;gap:8px;align-items:center}.p input{width:70px}td,th{border:1px solid #ccc;padding:4px;font-size:.85rem}table{border-collapse:collapse;width:100%}@media print{button{display:none}}</style>
-<div id="v"><p><a href="index.html">← Back to app</a></p><h2>OCTO7 Shop</h2><p><b>Purchase only</b>: order below, no login or password needed. <a id="join" href="index.html">Want to work with the company? Register here</a> <span id="sp"></span></p><div id="list"></div>
-<input id="n" placeholder="Name"><input id="a" placeholder="Delivery address"><input id="pin" placeholder="PIN code" inputmode="numeric">
-<details><summary>Login with email (optional)</summary><input id="em" placeholder="Email ID" type="email"><button id="esend">Send email OTP</button><input id="eotp" placeholder="Email OTP" inputmode="numeric"><button id="elogin">Login</button><p id="who"></p></details><p><b>To order, verify your mobile number</b></p><input id="m" placeholder="10 digit mobile number" inputmode="numeric"><button id="send">Send OTP</button>
-<input id="otp" placeholder="OTP" inputmode="numeric"><button id="buy">Verify and place order</button></div>
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>OCTO7 Shop</title>
+<style>
+body{font-family:system-ui;max-width:640px;margin:auto;padding:0 10px 80px;background:#fff;color:#111}
+input,select,button{font:inherit;padding:10px;border:1px solid #ccc;border-radius:8px;background:#fff;color:#111;box-sizing:border-box}
+.w input,.w select,.w button{width:100%;margin:4px 0}.b{background:#111827;color:#fff}
+header{position:sticky;top:0;background:#fff;padding:8px 0;z-index:2}header input{width:100%}
+.pills{display:flex;gap:6px;overflow-x:auto;padding:6px 0}.pills button{white-space:nowrap;border-radius:20px;padding:6px 12px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:10px}.g>div{border:1px solid #eee;border-radius:8px;padding:6px}img{width:100%;aspect-ratio:3/4;object-fit:cover}
+s{color:#888}nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #ddd}nav button{flex:1;border:0;font-size:.75rem}
+dialog{width:92%;max-width:420px;border:0;border-radius:16px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #ccc;padding:3px;font-size:.8rem}
+@media print{nav,header,button{display:none}}
+</style>
+<header><div style="display:flex;justify-content:space-between"><button id="pin">Deliver to: set PIN</button><span>Wallet ₹0</span></div><input id="q" placeholder="Search in OCTO7"></header>
+<main id="v">Loading...</main><dialog id="d" class="w"></dialog>
+<nav><button data-t="home">Home</button><button data-t="cats">Categories</button><button data-t="offers">Offers</button><button data-t="net">My Network</button><button data-t="bag">Bag <b id="bn"></b></button></nav>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 const SB_URL = "https://xqckhmrzdzhsdronrbow.supabase.co", SB_KEY = "sb_publishable_kvOcNoJlS_YTk0vf8N4HBg_WWrWLsGp";
 const sb = supabase.createClient(SB_URL, SB_KEY, {auth: {persistSession: false, detectSessionInUrl: false}});
-const $ = id => document.getElementById(id);
+const $ = s => document.querySelector(s), all = (s, f) => document.querySelectorAll(s).forEach(f);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
-const phone = () => "+91" + $("m").value.trim();
-let verified = false;
+const img = p => p ? sb.storage.from("product-images").getPublicUrl(p).data.publicUrl : "";
 const ref = new URLSearchParams(location.search).get("ref");
-sb.rpc("retail_sponsor", {p_ref: ref}).then(({data}) => {
-  if (!data) return;
-  $("sp").textContent = "(Sponsor ID: " + data + ")";
-  $("join").href = "index.html?sp=" + encodeURIComponent(data);
-});
-const sel = (a, k) => a && a.length ? `<select data-${k}><option value="">${k}</option>${a.map(x => `<option>${esc(x)}</option>`).join("")}</select>` : "";
-sb.rpc("retail_products").then(({data, error}) => {
-  $("list").innerHTML = error ? "Could not load products." : data.map((p, n) => `${p.category !== data[n - 1]?.category ? `<h3>${esc(p.category || "Other")}</h3>` : ""}<label class="p">${p.image ? `<img alt="" width="64" src="${sb.storage.from("product-images").getPublicUrl(p.image).data.publicUrl}">` : ""}<span style="flex:1">${esc(p.name)} - ₹${+p.price}</span>${sel(p.sizes, "size")}${sel(p.colours, "colour")}<input type="number" min="0" max="20" value="0" data-id="${p.id}"></label>`).join("");
-});
-$("m").oninput = () => { verified = false; };
-$("send").onclick = async () => {
-  if (!/^[6-9][0-9]{9}$/.test($("m").value.trim())) return alert("Enter a 10 digit mobile number");
-  const {error} = await sb.auth.signInWithOtp({phone: phone(), options: {data: {guest: true}}});
-  alert(error ? error.message : "OTP sent by SMS");
-};
-$("esend").onclick = async () => {
-  const {error} = await sb.auth.signInWithOtp({email: $("em").value.trim(), options: {data: {guest: true}}});
-  alert(error ? error.message : "OTP sent to your email");
-};
-$("elogin").onclick = async () => {
-  const {error} = await sb.auth.verifyOtp({email: $("em").value.trim(), token: $("eotp").value.trim(), type: "email"});
-  if (error) return alert("The OTP is wrong or has expired");
-  verified = false;
-  $("who").textContent = "Logged in as " + $("em").value.trim();
-  await sb.rpc("cleanup_failed_signup");
-};
-$("buy").onclick = async () => {
-  const items = [...document.querySelectorAll("[data-id]")].filter(i => +i.value > 0).map(i => ({id: i.dataset.id, qty: +i.value, size: i.parentElement.querySelector("[data-size]")?.value, colour: i.parentElement.querySelector("[data-colour]")?.value}));
-  if (!items.length) return alert("Choose a product");
-  if (!verified) {
-    const r = await sb.auth.verifyOtp({phone: phone(), token: $("otp").value.trim(), type: "sms"});
-    if (r.error) return alert("The OTP is wrong or has expired");
-    verified = true;
-  }
-  const {data, error} = await sb.rpc("place_retail_order", {p_items: items, p_name: $("n").value, p_address: $("a").value, p_pincode: $("pin").value.trim(), p_ref: ref, p_mobile: $("m").value.trim()});
-  if (error) return alert(error.message);
-  await sb.rpc("cleanup_failed_signup");  // frees the number for a later registration
-  invoice(data);
-};
-function invoice(o) {
-  const c = o.company || {}, kerala = /^6[789]/.test(o.pincode);
-  let tax = 0;
-  const rows = o.items.map(i => { const amt = i.price * i.qty, t = amt - amt / (1 + i.gst / 100); tax += t;
-    return `<tr><td>${esc(i.name)} ${esc(i.size)} ${esc(i.colour)}</td><td>${esc(i.hsn)}</td><td>${i.qty}</td><td>${(amt - t).toFixed(2)}</td><td>${i.gst}%</td><td>${amt.toFixed(2)}</td></tr>`; }).join("");
-  $("v").innerHTML = `<h2>Tax Invoice ${esc(o.invoice_no)}</h2><p><b>${esc(c.company_name)}</b><br>${esc(c.company_address)}<br>GSTIN: ${esc(c.company_gstin)}</p>
-    <p>${new Date(o.created_at).toLocaleDateString("en-IN")}<br>${esc(o.name)}, ${esc(o.mobile)}<br>${esc(o.address)} - ${esc(o.pincode)}</p>
-    <table><tr><th>Item</th><th>HSN</th><th>Qty</th><th>Taxable</th><th>GST</th><th>Amount</th></tr>${rows}</table>
-    <p>${kerala ? `CGST ₹${(tax / 2).toFixed(2)}, SGST ₹${(tax / 2).toFixed(2)}` : `IGST ₹${tax.toFixed(2)}`}<br>Delivery ₹${(+o.delivery || 0).toFixed(2)}<br><b>Total ₹${(+o.total).toFixed(2)}</b> (inclusive of GST)</p>
-    <button onclick="print()">Print / Save PDF</button>`;
+const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+let list = [], bag = load("o7bag") || [], mobile = "", pin = load("o7pin") || "";
+const find = id => list.find(p => p.id === id);
+const price = p => `<b>₹${+p.price}</b> ${+p.mrp > +p.price ? `<s>₹${+p.mrp}</s> ${Math.round((1 - p.price / p.mrp) * 100)}% off` : ""}<br><small>SV: ${+p.sv}</small>`;
+const count = () => { save("o7bag", bag); $("#bn").textContent = bag.length || ""; $("#pin").textContent = "Deliver to: " + (pin || "set PIN"); };
+const opts = (a, id, label) => a?.length ? `<select id="${id}"><option value="">Choose ${label}</option>${a.map(x => `<option>${esc(x)}</option>`).join("")}</select>` : "";
+
+function grid(items) {
+  $("#g").innerHTML = items.map(p => `<div data-p="${p.id}"><img alt="" src="${img(p.images?.[0])}"><div>${esc(p.name)}</div>${price(p)}</div>`).join("") || "No products found.";
+  all("[data-p]", e => e.onclick = () => product(find(e.dataset.p)));
 }
+function home(items = list) {
+  const cats = [...new Set(list.map(p => p.category).filter(Boolean))];
+  const pills = [["New Arrivals", () => list], ["Under ₹499", () => list.filter(p => p.price <= 499)], ["Price: Low", () => [...list].sort((a, b) => a.price - b.price)], ["Price: High", () => [...list].sort((a, b) => b.price - a.price)], ...cats.map(c => [c, () => list.filter(p => p.category === c)])];
+  $("#v").innerHTML = `<div class="pills">${pills.map((x, i) => `<button data-f="${i}">${esc(x[0])}</button>`).join("")}</div><div class="g" id="g"></div>`;
+  all("[data-f]", b => b.onclick = () => grid(pills[b.dataset.f][1]()));
+  grid(items);
+}
+function product(p) {
+  $("#v").innerHTML = `<div class="w"><button id="back">← Back</button>${(p.images || []).map(i => `<img alt="" src="${img(i)}">`).join("")}<h3>${esc(p.name)}</h3><p>${price(p)}</p>${opts(p.sizes, "sz", "size")}${opts(p.colours, "cl", "colour")}<button class="b" id="buy">Buy Now</button><button id="add">Add to Bag</button><p>${esc(p.description)}</p></div>`;
+  scrollTo(0, 0);
+  const add = () => {
+    const size = $("#sz")?.value || "", colour = $("#cl")?.value || "";
+    if (($("#sz") && !size) || ($("#cl") && !colour)) { alert("Choose size and colour"); return false; }
+    const old = bag.find(x => x.id === p.id && x.size === size && x.colour === colour);
+    if (old) old.on = true; else bag.push({id: p.id, size, colour, qty: 1, on: true});
+    count(); return true;
+  };
+  $("#back").onclick = () => home();
+  const signed = f => mobile ? f() : login(true, f);
+  $("#add").onclick = () => signed(() => { if (add()) alert("Added to Bag"); });
+  $("#buy").onclick = () => signed(() => { if (add()) showBag(); });
+}
+function showBag() {
+  bag = bag.filter(x => find(x.id)); count();
+  const sel = bag.filter(x => x.on), sum = k => sel.reduce((t, x) => t + find(x.id)[k] * x.qty, 0);
+  $("#v").innerHTML = bag.length ? `<h3>Shopping Bag</h3><label><input type="checkbox" id="every" ${sel.length === bag.length ? "checked" : ""}> Select all</label>
+    ${bag.map((x, i) => `<p><input type="checkbox" data-on="${i}" ${x.on ? "checked" : ""}> ${esc(find(x.id).name)} ${esc(x.size)} ${esc(x.colour)} - ₹${+find(x.id).price}<br>Qty <input type="number" min="1" max="20" value="${x.qty}" data-q="${i}"> <button data-x="${i}">✕</button></p>`).join("")}
+    <p><b>Total ₹${sum("price")}</b> + delivery if any<br>Total SV: ${sum("sv")}<br>Payment: Online (UPI)</p><div class="w"><button class="b" id="order" ${sel.length ? "" : "disabled"}>Place Order</button></div>` : "<p>Your bag is empty.</p>";
+  if (!bag.length) return;
+  $("#every").onchange = e => { bag.forEach(x => x.on = e.target.checked); showBag(); };
+  all("[data-on]", e => e.onchange = () => { bag[e.dataset.on].on = e.checked; showBag(); });
+  all("[data-q]", e => e.onchange = () => { bag[e.dataset.q].qty = Math.min(20, Math.max(1, parseInt(e.value) || 1)); showBag(); });
+  all("[data-x]", e => e.onclick = () => { bag.splice(e.dataset.x, 1); showBag(); });
+  $("#order").onclick = () => mobile ? address() : login(true, address);
+}
+function login(needMobile, done) {
+  const d = $("#d");
+  d.innerHTML = `<h3>Login</h3><input id="lid" placeholder="${needMobile ? "10 digit mobile number" : "Mobile number or email ID"}"><label><input type="checkbox" id="age" style="width:auto"> I am 18 or older and accept the OCTO7 terms</label><button id="send" disabled>Send OTP</button><input id="otp" placeholder="OTP" inputmode="numeric"><button class="b" id="go" disabled>Login now</button><button id="close">Close</button>`;
+  d.showModal();
+  const id = () => $("#lid").value.trim(), mail = () => !needMobile && id().includes("@");
+  const cred = () => mail() ? {email: id()} : {phone: "+91" + id()};
+  $("#age").onchange = e => { $("#send").disabled = $("#go").disabled = !e.target.checked; };
+  $("#close").onclick = () => d.close();
+  $("#send").onclick = async () => {
+    if (!mail() && !/^[6-9][0-9]{9}$/.test(id())) return alert("Enter a valid 10 digit mobile number");
+    const {error} = await sb.auth.signInWithOtp({...cred(), options: {data: {guest: true}}});
+    alert(error ? error.message : "OTP sent");
+  };
+  $("#go").onclick = async () => {
+    const {error} = await sb.auth.verifyOtp({...cred(), token: $("#otp").value.trim(), type: mail() ? "email" : "sms"});
+    if (error) return alert("The OTP is wrong or has expired");
+    if (!mail()) mobile = id(); else await sb.rpc("cleanup_failed_signup");
+    d.close(); done();
+  };
+}
+function address() {
+  $("#v").innerHTML = `<div class="w"><h3>Delivery address</h3><input id="n" placeholder="Name"><input id="a" placeholder="House, street, place"><input id="pc" placeholder="PIN code" inputmode="numeric" value="${esc(pin)}"><button class="b" id="ok">Place order and pay online</button></div>`;
+  $("#ok").onclick = async () => {
+    $("#ok").disabled = true;
+    const items = bag.filter(x => x.on).map(({id, qty, size, colour}) => ({id, qty, size, colour}));
+    const {data, error} = await sb.rpc("place_retail_order", {p_items: items, p_name: $("#n").value, p_address: $("#a").value, p_pincode: $("#pc").value.trim(), p_ref: ref, p_mobile: mobile});
+    if (error) { $("#ok").disabled = false; return alert(error.message); }
+    await sb.rpc("cleanup_failed_signup");
+    bag = bag.filter(x => !x.on); mobile = ""; count(); invoice(data);
+  };
+}
+function invoice(o) {
+  const c = o.company || {};
+  let tax = 0;
+  const rows = o.items.map(i => { const amt = i.price * i.qty; tax += amt - amt / (1 + i.gst / 100);
+    return `<tr><td>${esc(i.name)} ${esc(i.size)} ${esc(i.colour)}</td><td>${esc(i.hsn)}</td><td>${i.qty}</td><td>${i.gst}%</td><td>${amt.toFixed(2)}</td></tr>`; }).join("");
+  $("#v").innerHTML = `<h2>Order placed, payment pending</h2><h3>Tax Invoice ${esc(o.invoice_no)}</h3><p><b>${esc(c.company_name)}</b><br>${esc(c.company_address)}<br>GSTIN: ${esc(c.company_gstin)}</p><p>${new Date(o.created_at).toLocaleDateString("en-IN")}<br>${esc(o.name)}, ${esc(o.mobile)}<br>${esc(o.address)} - ${esc(o.pincode)}</p>
+    <table><tr><th>Item</th><th>HSN</th><th>Qty</th><th>GST</th><th>Amount</th></tr>${rows}</table>
+    <p>${/^6[789]/.test(o.pincode) ? `CGST ₹${(tax / 2).toFixed(2)}, SGST ₹${(tax / 2).toFixed(2)}` : `IGST ₹${tax.toFixed(2)}`} (included)<br>Delivery ₹${+o.delivery || 0}<br><b>Total ₹${(+o.total).toFixed(2)}</b><br>SV: ${+o.sv}</p><p id="pay"></p><button onclick="print()">Print / Save PDF</button>`;
+  sb.rpc("retail_upi").then(({data}) => {
+    $("#pay").innerHTML = data ? `<a href="upi://pay?pa=${encodeURIComponent(data)}&pn=OCTO7&am=${(+o.total).toFixed(2)}&cu=INR&tn=${encodeURIComponent(o.invoice_no)}">Pay ₹${(+o.total).toFixed(2)} by UPI</a><br><small>UPI ID: ${esc(data)}. The order is confirmed after payment is received.</small>` : "Online payment is not set up yet. Please contact the company.";
+  });
+}
+async function network() {
+  const {data} = await sb.rpc("retail_sponsor", {p_ref: ref});
+  $("#v").innerHTML = `<div class="w"><h3>My Network</h3><p>Already a member? <a href="index.html?login=1">Login with User ID and password</a></p><p>Want to work with OCTO7? <a href="index.html?sp=${encodeURIComponent(data || "")}">Register here</a>${data ? ` (Sponsor ID: ${esc(data)})` : ""}</p><button id="cl">Customer login (mobile OTP)</button></div>`;
+  $("#cl").onclick = () => login(true, () => alert("Logged in"));
+}
+const tabs = {home: () => home(), net: network, bag: showBag,
+  cats: () => home(),
+  offers: () => home(list.filter(p => +p.mrp > +p.price))};
+all("[data-t]", b => b.onclick = () => tabs[b.dataset.t]());
+$("#q").oninput = e => home(list.filter(p => p.name.toLowerCase().includes(e.target.value.toLowerCase())));
+$("#pin").onclick = () => { const v = (prompt("PIN code", pin) || "").trim(); if (/^[1-9][0-9]{5}$/.test(v)) { pin = v; save("o7pin", v); count(); } };
+sb.rpc("retail_products").then(({data, error}) => { if (error) { $("#v").textContent = "Could not load products."; return; } list = data; count(); home(); });
 </script>
