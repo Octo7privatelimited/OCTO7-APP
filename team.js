@@ -131,9 +131,9 @@ function treeNodeHtml(n, cmp) {
     return `<div class="tn tc" data-d="${n.d}"><div class="tp ${st[1]}${n.root ? " root" : ""}"${n.root ? "" : ` data-c="${esc(r.member_code)}"`}><span>${idStack(r.member_code)}</span></div></div>`;
   }
   return `<div class="tn" data-d="${n.d}"><div class="tnr">
-    <div class="tbv"><i>LBV</i><b>${treeBv(r.left_bv)}</b></div>
+    <div class="tbv"><i>L-SV</i><b>${treeBv(r.left_bv)}</b></div>
     <div class="tp ${st[1]}${n.root ? " root" : ""}"${n.root ? "" : ` data-c="${esc(r.member_code)}"`}><span>${idStack(r.member_code)}</span></div>
-    <div class="tbv"><i>RBV</i><b>${treeBv(r.right_bv)}</b></div></div>
+    <div class="tbv"><i>R-SV</i><b>${treeBv(r.right_bv)}</b></div></div>
     <div class="tbr"><span class="tbd ${st[1]}">${st[0]}</span></div>
     <div class="tct">L ${+r.left_team || 0} &middot; R ${+r.right_team || 0}</div></div>`;
 }
