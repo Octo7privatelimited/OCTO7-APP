@@ -2,7 +2,7 @@
 <style>body{font-family:system-ui;max-width:600px;margin:auto;padding:16px;background:#fff;color:#111}input,button{font:inherit;width:100%;box-sizing:border-box;padding:10px;margin:4px 0}.p{display:flex;gap:8px;align-items:center}.p input{width:70px}td,th{border:1px solid #ccc;padding:4px;font-size:.85rem}table{border-collapse:collapse;width:100%}@media print{button{display:none}}</style>
 <div id="v"><h2>OCTO7 Shop</h2><p><b>Purchase only</b>: order below, no login or password needed. <a id="join" href="index.html">Want to work with the company? Register here</a> <span id="sp"></span></p><div id="list"></div>
 <input id="n" placeholder="Name"><input id="a" placeholder="Delivery address"><input id="pin" placeholder="PIN code" inputmode="numeric">
-<input id="m" placeholder="Mobile number or email ID"><input id="mob" placeholder="Delivery mobile number" inputmode="numeric" hidden><button id="send">Send OTP</button>
+<details><summary>Login with email (optional)</summary><input id="em" placeholder="Email ID" type="email"><button id="esend">Send email OTP</button><input id="eotp" placeholder="Email OTP" inputmode="numeric"><button id="elogin">Login</button><p id="who"></p></details><p><b>To order, verify your mobile number</b></p><input id="m" placeholder="10 digit mobile number" inputmode="numeric"><button id="send">Send OTP</button>
 <input id="otp" placeholder="OTP" inputmode="numeric"><button id="buy">Verify and place order</button></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
@@ -10,8 +10,7 @@ const SB_URL = "https://xqckhmrzdzhsdronrbow.supabase.co", SB_KEY = "sb_publisha
 const sb = supabase.createClient(SB_URL, SB_KEY, {auth: {persistSession: false, detectSessionInUrl: false}});
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
-const isMail = () => $("m").value.includes("@");
-const cred = () => isMail() ? {email: $("m").value.trim()} : {phone: "+91" + $("m").value.trim()};
+const phone = () => "+91" + $("m").value.trim();
 let verified = false;
 const ref = new URLSearchParams(location.search).get("ref");
 sb.rpc("retail_sponsor", {p_ref: ref}).then(({data}) => {
@@ -23,21 +22,32 @@ const sel = (a, k) => a && a.length ? `<select data-${k}><option value="">${k}</
 sb.rpc("retail_products").then(({data, error}) => {
   $("list").innerHTML = error ? "Could not load products." : data.map(p => `<label class="p"><span style="flex:1">${esc(p.name)} - ₹${+p.price}</span>${sel(p.sizes, "size")}${sel(p.colours, "colour")}<input type="number" min="0" max="20" value="0" data-id="${p.id}"></label>`).join("");
 });
-$("m").oninput = () => { verified = false; $("mob").hidden = !isMail(); };
+$("m").oninput = () => { verified = false; };
 $("send").onclick = async () => {
-  if (!isMail() && !/^[6-9][0-9]{9}$/.test($("m").value.trim())) return alert("Enter a 10 digit mobile number or an email ID");
-  const {error} = await sb.auth.signInWithOtp({...cred(), options: {data: {guest: true}}});
-  alert(error ? error.message : isMail() ? "OTP sent to your email" : "OTP sent by SMS");
+  if (!/^[6-9][0-9]{9}$/.test($("m").value.trim())) return alert("Enter a 10 digit mobile number");
+  const {error} = await sb.auth.signInWithOtp({phone: phone(), options: {data: {guest: true}}});
+  alert(error ? error.message : "OTP sent by SMS");
+};
+$("esend").onclick = async () => {
+  const {error} = await sb.auth.signInWithOtp({email: $("em").value.trim(), options: {data: {guest: true}}});
+  alert(error ? error.message : "OTP sent to your email");
+};
+$("elogin").onclick = async () => {
+  const {error} = await sb.auth.verifyOtp({email: $("em").value.trim(), token: $("eotp").value.trim(), type: "email"});
+  if (error) return alert("The OTP is wrong or has expired");
+  verified = false;
+  $("who").textContent = "Logged in as " + $("em").value.trim();
+  await sb.rpc("cleanup_failed_signup");
 };
 $("buy").onclick = async () => {
   const items = [...document.querySelectorAll("[data-id]")].filter(i => +i.value > 0).map(i => ({id: i.dataset.id, qty: +i.value, size: i.parentElement.querySelector("[data-size]")?.value, colour: i.parentElement.querySelector("[data-colour]")?.value}));
   if (!items.length) return alert("Choose a product");
   if (!verified) {
-    const r = await sb.auth.verifyOtp({...cred(), token: $("otp").value.trim(), type: isMail() ? "email" : "sms"});
+    const r = await sb.auth.verifyOtp({phone: phone(), token: $("otp").value.trim(), type: "sms"});
     if (r.error) return alert("The OTP is wrong or has expired");
     verified = true;
   }
-  const {data, error} = await sb.rpc("place_retail_order", {p_items: items, p_name: $("n").value, p_address: $("a").value, p_pincode: $("pin").value.trim(), p_ref: ref, p_mobile: $("mob").value.trim()});
+  const {data, error} = await sb.rpc("place_retail_order", {p_items: items, p_name: $("n").value, p_address: $("a").value, p_pincode: $("pin").value.trim(), p_ref: ref, p_mobile: $("m").value.trim()});
   if (error) return alert(error.message);
   await sb.rpc("cleanup_failed_signup");  // frees the number for a later registration
   invoice(data);
