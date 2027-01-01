@@ -233,7 +233,7 @@ async function ords() {
     items = r.data || [];
   }
   const gq = await sb.from("guest_orders").select("*").in("order_id", o.map(x => x.id));
-  const guestLine = id => (gq.data || []).filter(g => g.order_id === id).map(g => `<br><b>Guest: ${esc(g.name)}, ${esc(g.mobile)}</b><br>${esc(g.address)} ${esc(g.pincode)}<br>Call the customer before confirming.`).join("");
+  const guestLine = id => (gq.data || []).filter(g => g.order_id === id).map(g => `<br><b>Guest: ${esc(g.name)}, ${esc(g.mobile)}</b><br>${esc(g.address)} ${esc(g.pincode)}`).join("");
   const lines = id => items.filter(i => i.order_id === id).map(i => `<br>${esc(i.product_name)} x ${i.qty}${i.size ? ", size " + esc(i.size) : ""}${i.colour ? ", " + esc(i.colour) : ""}`).join("");
   $("#v").innerHTML = o.map(x => `<div class="card"><div class="row" style="border:0"><span>${mc(M[x.user_id], x.user_id)}<br><span class="note">${day(x.created_at)}, ${x.kind === "first" ? "first purchase" : "repurchase"}, ${inr(x.net_amount)}${lines(x.id)}${guestLine(x.id)}</span></span><span class="tag">${STATUS[x.status] || x.status}</span></div>${x.status === "Pending" ? btns(x.id, [["confirm", "Confirm order"], ["cancel", "Cancel order"]]) : x.status === "Confirmed" ? btns(x.id, [["return", "Return order"]]) : ""}</div>`).join("") || '<p class="mut">No orders yet.</p>';
   bindAct(ords, (id, a) => {
@@ -546,7 +546,7 @@ function prodForm(x, sw, stock, ct) {
     <label>Original price (₹), shown cut with a line<input name="mrp" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Example: 2500" value="${x.mrp ?? ""}"></label>
     <label>Offer price (₹), the customer pays this<input name="price" type="number" min="1" step="0.01" required inputmode="decimal" placeholder="Example: 1200" value="${x.price ?? ""}"></label>
     <label>Discount (% OFF), worked out from the two prices; you can also type it here to set the offer price<input name="off" type="number" min="0" max="99" step="1" inputmode="decimal"></label>
-    <label>PV<input name="pv" type="number" min="0" step="0.01" required inputmode="decimal" value="${x.pv ?? 0}"></label>
+    <label>SV<input name="pv" type="number" min="0" step="0.01" required inputmode="decimal" value="${x.pv ?? 0}"></label>
     <div data-age hidden><label>Age from (years, for Kids and Teens)<input name="amin" type="number" min="0" max="25" step="0.5" inputmode="decimal" placeholder="Example: 3" value="${x.age_min ?? ""}"></label>
     <label>Age to (years)<input name="amax" type="number" min="0" max="25" step="0.5" inputmode="decimal" placeholder="Example: 5" value="${x.age_max ?? ""}"></label></div>
     <label>HSN code<input name="hsn" autocomplete="off" value="${esc(x.hsn_code || "")}"></label>
