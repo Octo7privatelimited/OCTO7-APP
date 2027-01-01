@@ -207,7 +207,7 @@ function regLogic(c) {
 }
 const okCard = (code, note, btn) => `<div class="card ctr"><h2 class="pos">Registration successful</h2><p class="note">Member ID</p><p class="id" style="font-size:1.6rem">${idHtml(code)}</p><p class="note">${note}</p>${btn || ""}</div>`;
 function regView() {
-  app.innerHTML = `<main class="auth"><button class="link back" id="bk">Back</button><h2 style="font-size:1.6rem;margin:6px 0 12px">New member registration</h2>${regHtml({mode: "public", sponsor: ""})}<button class="link" id="sw">I already have an account</button></main>`;
+  app.innerHTML = `<main class="auth"><button class="link back" id="bk">Back</button><h2 style="font-size:1.6rem;margin:6px 0 12px">New member registration</h2>${regHtml({mode: "public", sponsor: new URLSearchParams(location.search).get("sp") || ""})}<button class="link" id="sw">I already have an account</button></main>`;
   $("#bk").onclick = welcomeView; $("#sw").onclick = () => authView("login");
   regLogic({mode: "public", done: async (code, ctx) => {
     await ctx.tmp.auth.signOut();
