@@ -1,6 +1,6 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OCTO7 Shop</title>
 <style>body{font-family:system-ui;max-width:600px;margin:auto;padding:16px;background:#fff;color:#111}input,button{font:inherit;width:100%;box-sizing:border-box;padding:10px;margin:4px 0}.p{display:flex;gap:8px;align-items:center}.p input{width:70px}td,th{border:1px solid #ccc;padding:4px;font-size:.85rem}table{border-collapse:collapse;width:100%}@media print{button{display:none}}</style>
-<div id="v"><h2>OCTO7 Shop</h2><div id="list"></div>
+<div id="v"><h2>OCTO7 Shop</h2><p><b>Purchase only</b>: order below, no login or password needed. <a id="join" href="index.html">Want to work with the company? Register here</a> <span id="sp"></span></p><div id="list"></div>
 <input id="n" placeholder="Name"><input id="a" placeholder="Delivery address"><input id="pin" placeholder="PIN code" inputmode="numeric">
 <input id="m" placeholder="10 digit mobile" inputmode="numeric"><button id="send">Send OTP</button>
 <input id="otp" placeholder="OTP" inputmode="numeric"><button id="buy">Verify and place order</button></div>
@@ -12,6 +12,12 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 const phone = () => "+91" + $("m").value.trim();
 let verified = false;
+const ref = new URLSearchParams(location.search).get("ref");
+sb.rpc("retail_sponsor", {p_ref: ref}).then(({data}) => {
+  if (!data) return;
+  $("sp").textContent = "(Sponsor ID: " + data + ")";
+  $("join").href = "index.html?sp=" + encodeURIComponent(data);
+});
 const sel = (a, k) => a && a.length ? `<select data-${k}><option value="">${k}</option>${a.map(x => `<option>${esc(x)}</option>`).join("")}</select>` : "";
 sb.rpc("retail_products").then(({data, error}) => {
   $("list").innerHTML = error ? "Could not load products." : data.map(p => `<label class="p"><span style="flex:1">${esc(p.name)} - ₹${+p.price}</span>${sel(p.sizes, "size")}${sel(p.colours, "colour")}<input type="number" min="0" max="20" value="0" data-id="${p.id}"></label>`).join("");
