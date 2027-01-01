@@ -1,7 +1,13 @@
 /* OCTO7 | auth.js - welcome, public pages, login, registration, activation */
+function guestShop() {
+  me = {member_code: "", guest: true};
+  const q = new URLSearchParams(location.search).get("ref"), r = q ? "ref=" + encodeURIComponent(q) : "";
+  app.innerHTML = `<main id="v" style="padding-bottom:80px"></main><nav style="position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;background:#fff;border-top:1px solid #ddd">${[["Home", "index.html?" + r], ["My Network", "index.html?login=1"], ["Bag", "retail.html?bag=1&" + r]].map(([l, h]) => `<a class="link" style="flex:1;text-align:center;padding:14px 0" href="${h}">${l}</a>`).join("")}</nav>`;
+  shop();
+}
 function welcomeView() {
   // visitors see the shop first; ?login or ?sp shows the login screens
-  if (!/[?&](login|sp)=/.test(location.search)) { location.replace("retail.html"); return; }
+  if (!/[?&](login|sp)=/.test(location.search)) { guestShop(); return; }
   document.body.removeAttribute("data-theme");
   const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.setAttribute("content", "#17171b");
   app.innerHTML = `<div class="w2 enter"><div class="wtop"><img src="wordmark.webp" alt="OCTO7" onerror="this.replaceWith(Object.assign(document.createElement('h1'),{textContent:'OCTO7'}))"></div>
