@@ -12,16 +12,17 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 const phone = () => "+91" + $("m").value.trim();
 let verified = false;
+const sel = (a, k) => a && a.length ? `<select data-${k}><option value="">${k}</option>${a.map(x => `<option>${esc(x)}</option>`).join("")}</select>` : "";
 sb.rpc("retail_products").then(({data, error}) => {
-  $("list").innerHTML = error ? "Could not load products." : data.map(p => `<label class="p"><span style="flex:1">${esc(p.name)} - ₹${+p.price}</span><input type="number" min="0" max="20" value="0" data-id="${p.id}"></label>`).join("");
+  $("list").innerHTML = error ? "Could not load products." : data.map(p => `<label class="p"><span style="flex:1">${esc(p.name)} - ₹${+p.price}</span>${sel(p.sizes, "size")}${sel(p.colours, "colour")}<input type="number" min="0" max="20" value="0" data-id="${p.id}"></label>`).join("");
 });
 $("send").onclick = async () => {
   if (!/^[6-9][0-9]{9}$/.test($("m").value.trim())) return alert("Enter a 10 digit mobile number");
-  const {error} = await sb.auth.signInWithOtp({phone: phone()});
+  const {error} = await sb.auth.signInWithOtp({phone: phone(), options: {data: {guest: true}}});
   alert(error ? error.message : "OTP sent by SMS");
 };
 $("buy").onclick = async () => {
-  const items = [...document.querySelectorAll("[data-id]")].filter(i => +i.value > 0).map(i => ({id: i.dataset.id, qty: +i.value}));
+  const items = [...document.querySelectorAll("[data-id]")].filter(i => +i.value > 0).map(i => ({id: i.dataset.id, qty: +i.value, size: i.parentElement.querySelector("[data-size]")?.value, colour: i.parentElement.querySelector("[data-colour]")?.value}));
   if (!items.length) return alert("Choose a product");
   if (!verified) {
     const r = await sb.auth.verifyOtp({phone: phone(), token: $("otp").value.trim(), type: "sms"});
@@ -30,17 +31,18 @@ $("buy").onclick = async () => {
   }
   const {data, error} = await sb.rpc("place_retail_order", {p_items: items, p_name: $("n").value, p_address: $("a").value, p_pincode: $("pin").value.trim(), p_ref: new URLSearchParams(location.search).get("ref")});
   if (error) return alert(error.message);
+  await sb.rpc("cleanup_failed_signup");  // frees the number for a later registration
   invoice(data);
 };
 function invoice(o) {
   const c = o.company || {}, kerala = /^6[789]/.test(o.pincode);
   let tax = 0;
   const rows = o.items.map(i => { const amt = i.price * i.qty, t = amt - amt / (1 + i.gst / 100); tax += t;
-    return `<tr><td>${esc(i.name)}</td><td>${esc(i.hsn)}</td><td>${i.qty}</td><td>${(amt - t).toFixed(2)}</td><td>${i.gst}%</td><td>${amt.toFixed(2)}</td></tr>`; }).join("");
+    return `<tr><td>${esc(i.name)} ${esc(i.size)} ${esc(i.colour)}</td><td>${esc(i.hsn)}</td><td>${i.qty}</td><td>${(amt - t).toFixed(2)}</td><td>${i.gst}%</td><td>${amt.toFixed(2)}</td></tr>`; }).join("");
   $("v").innerHTML = `<h2>Tax Invoice ${esc(o.invoice_no)}</h2><p><b>${esc(c.company_name)}</b><br>${esc(c.company_address)}<br>GSTIN: ${esc(c.company_gstin)}</p>
     <p>${new Date(o.created_at).toLocaleDateString("en-IN")}<br>${esc(o.name)}, ${esc(o.mobile)}<br>${esc(o.address)} - ${esc(o.pincode)}</p>
     <table><tr><th>Item</th><th>HSN</th><th>Qty</th><th>Taxable</th><th>GST</th><th>Amount</th></tr>${rows}</table>
-    <p>${kerala ? `CGST ₹${(tax / 2).toFixed(2)}, SGST ₹${(tax / 2).toFixed(2)}` : `IGST ₹${tax.toFixed(2)}`}<br><b>Total ₹${(+o.total).toFixed(2)}</b> (inclusive of GST)</p>
+    <p>${kerala ? `CGST ₹${(tax / 2).toFixed(2)}, SGST ₹${(tax / 2).toFixed(2)}` : `IGST ₹${tax.toFixed(2)}`}<br>Delivery ₹${(+o.delivery || 0).toFixed(2)}<br><b>Total ₹${(+o.total).toFixed(2)}</b> (inclusive of GST)</p>
     <button onclick="print()">Print / Save PDF</button>`;
 }
 </script>
