@@ -28,7 +28,7 @@ async function wallet() {
     <p class="note">Withdrawals are made from the Main ID only.</p>`
   : `<form id="wf" class="card"><h2>Withdraw</h2>
     <label>Withdrawal amount (minimum ${inr(min)})<input name="amt" type="number" inputmode="decimal" min="${min}" step="1" required></label>
-    <p class="note" id="pv">10% goes to your Repurchase Wallet up to the monthly limit of your rank. TDS is deducted as per the income tax rules. KYC must be approved.</p>
+    <p class="note" id="pv">TDS is deducted as per the income tax rules. KYC must be approved.</p>
     <button class="btn">Withdraw</button></form>`}
   ${isChild ? "" : `<div class="card"><div class="row" style="border:0"><b>Repurchase Wallet</b><b>${inr(rw)}</b></div></div>`}
   <button class="btn" id="pd">Payout Details</button>
@@ -68,7 +68,7 @@ async function wallet() {
   const f = $("#wf");
   f.amt.oninput = () => {
     const a = +f.amt.value || 0;
-    $("#pv").textContent = a ? `10% goes to your Repurchase Wallet up to your monthly limit. TDS (${tds}% with PAN, 20% without PAN, after ₹20,000 a year) is also deducted.` : `10% goes to your Repurchase Wallet up to the monthly limit of your rank. TDS is deducted as per the income tax rules. KYC must be approved.`;
+    $("#pv").textContent = a ? `TDS (${tds}% with PAN, 20% without PAN, after ₹20,000 a year) is deducted.` : `TDS is deducted as per the income tax rules. KYC must be approved.`;
   };
   f.onsubmit = e => {
     e.preventDefault();
