@@ -232,8 +232,10 @@ async function ords() {
     const r = await sb.from("order_items").select("order_id,product_name,qty,size,colour").in("order_id", o.map(x => x.id));
     items = r.data || [];
   }
+  const gq = await sb.from("guest_orders").select("*").in("order_id", o.map(x => x.id));
+  const guestLine = id => (gq.data || []).filter(g => g.order_id === id).map(g => `<br><b>Guest: ${esc(g.name)}, ${esc(g.mobile)}</b><br>${esc(g.address)} ${esc(g.pincode)}<br>Call the customer before confirming.`).join("");
   const lines = id => items.filter(i => i.order_id === id).map(i => `<br>${esc(i.product_name)} x ${i.qty}${i.size ? ", size " + esc(i.size) : ""}${i.colour ? ", " + esc(i.colour) : ""}`).join("");
-  $("#v").innerHTML = o.map(x => `<div class="card"><div class="row" style="border:0"><span>${mc(M[x.user_id], x.user_id)}<br><span class="note">${day(x.created_at)}, ${x.kind === "first" ? "first purchase" : "repurchase"}, ${inr(x.net_amount)}${lines(x.id)}</span></span><span class="tag">${STATUS[x.status] || x.status}</span></div>${x.status === "Pending" ? btns(x.id, [["confirm", "Confirm order"], ["cancel", "Cancel order"]]) : x.status === "Confirmed" ? btns(x.id, [["return", "Return order"]]) : ""}</div>`).join("") || '<p class="mut">No orders yet.</p>';
+  $("#v").innerHTML = o.map(x => `<div class="card"><div class="row" style="border:0"><span>${mc(M[x.user_id], x.user_id)}<br><span class="note">${day(x.created_at)}, ${x.kind === "first" ? "first purchase" : "repurchase"}, ${inr(x.net_amount)}${lines(x.id)}${guestLine(x.id)}</span></span><span class="tag">${STATUS[x.status] || x.status}</span></div>${x.status === "Pending" ? btns(x.id, [["confirm", "Confirm order"], ["cancel", "Cancel order"]]) : x.status === "Confirmed" ? btns(x.id, [["return", "Return order"]]) : ""}</div>`).join("") || '<p class="mut">No orders yet.</p>';
   bindAct(ords, (id, a) => {
     if (a === "confirm") {
       const method = prompt("Payment method (Bank Transfer, UPI, Cash, Other)", "Bank Transfer");
