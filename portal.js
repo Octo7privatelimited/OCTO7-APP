@@ -306,17 +306,21 @@ async function homeSummary(code) {
   /* today and total income of every income type, from the database; if the database cannot give them they show a dash, never a wrong 0 */
   if (it.error) console.error("my_income_totals", it.error);
   const tot = it.error ? null : Object.fromEntries((it.data || []).map(r => [r.income_type, {today: +r.today_income || 0, total: +r.total_income || 0}]));
-  const two = k => [["Today's Income", tot ? inr(tot[k]?.today || 0) : "—"], ["Total Income", tot ? inr(tot[k]?.total || 0) : "—"]];
+  /* need = show a dash until the database has this income type */
+  const two = (k, need) => { const ok = tot && (!need || tot[k]); return [["Today's Income", ok ? inr(tot[k]?.today || 0) : "—"], ["Total Income", ok ? inr(tot[k]?.total || 0) : "—"]]; };
   const bv = (Array.isArray(b.data) ? b.data[0] : b.data) || {};
   const card = (pg, c, ico, title, sub, value, ...groups) => `<button class="dc" type="button" data-go="${pg}" style="--c:${c}">
     <span class="dc-ic">${ic(ico)}</span>
     <span class="dc-b"><span class="dc-t">${esc(title)}</span>${value != null ? `<span class="dc-v">${value}</span>` : ""}${sub ? `<span class="dc-s">${esc(sub)}</span>` : ""}${groups.map(g => `<span class="dc-g">${g.map(([l, v]) => `<span><small>${esc(l)}</small><b>${v}</b></span>`).join("")}</span>`).join("")}</span>
     <span class="dc-ch" aria-hidden="true">›</span></button>`;
   el.innerHTML = [
-    card("wallet", "#22C55E", "tree", "Binary Income", "", null, two("binary_income")),
-    card("wallet", "#8B5CF6", "cart", "First Purchase Income", "", null, two("commission_first_purchase")),
-    card("wallet", "#D4AF37", "repeat", "Repurchase Income", "", null, two("commission_repurchase")),
-    card("dash", "#14B8A6", "chart", "Today's Business Volume", "", null, [["Today's LBV", treeBv(bv.day_left) || 0], ["Today's RBV", treeBv(bv.day_right) || 0]]),
+    card("wallet", "#10B981", "cart", "ISLC Wallet", "", null, two("commission_first_purchase")),
+    card("wallet", "#8B5CF6", "tree", "ISMC Wallet", "", null, two("ismc_income", true)),
+    card("wallet", "#F59E0B", "repeat", "RSLC Wallet", "", null, two("commission_repurchase")),
+    card("wallet", "#14B8A6", "tree", "RSMC Wallet", "", null, two("rsmc_income", true)),
+    card("wallet", "#3B82F6", "wallet", "Monthly Rank Bonus", "", null, two("pool_income")),
+    ...(tot?.binary_income?.total ? [card("wallet", "#22C55E", "tree", "Old Binary Income", "", null, two("binary_income"))] : []),
+    card("dash", "#38BDF8", "chart", "Today's Sales Volume (SV)", "", null, [["Left SV", treeBv(bv.day_left) || 0], ["Right SV", treeBv(bv.day_right) || 0]]),
     card("team", "#F97316", "usercheck", "Total Active Direct Associates", "", null, [["Left", t.directActiveLeft ?? "—"], ["Right", t.directActiveRight ?? "—"], ["Total", t.directActive]]),
     card("team", "#3B82F6", "usercheck", "Total Active Members", "", null, [["Left", t.activeLeft], ["Right", t.activeRight], ["Total", t.active]]),
     card("team", "#D946EF", "card", "Total Active ID", "", null, [["Left", t.leftIds], ["Right", t.rightIds], ["Total", t.totalIds]])].join("");
@@ -591,9 +595,9 @@ async function home() {
   const incBal = Object.fromEntries((iw.data || []).map(r => [r.income_type, +r.balance]));
   $("#v").innerHTML = `<section class="hero"><p>Wallet balance</p><div class="bal">${inr(w.data?.wallet_balance)}</div></section>
   ${incomeCard(incBal, 0, false)}
-  <section class="card"><h2>Business Volume</h2>
-    ${bvBlock("Today's Business Volume", "Left side", "Right side", n2(bv.today_left), n2(bv.today_right))}
-    ${bvBlock("Total Business Volume", "Left side", "Right side", n2(bv.total_left), n2(bv.total_right), true)}
+  <section class="card"><h2>Sales Volume (SV)</h2>
+    ${bvBlock("Today's Sales Volume", "Left side", "Right side", n2(bv.today_left), n2(bv.today_right))}
+    ${bvBlock("Total Sales Volume", "Left side", "Right side", n2(bv.total_left), n2(bv.total_right), true)}
     <p class="note">The new day count starts at 12:00 AM and the day closes at 11:59 PM.</p></section>
   ${lifestyleCard(lf, false)}
   ${royaltyCard(incBal, 0, false)}
