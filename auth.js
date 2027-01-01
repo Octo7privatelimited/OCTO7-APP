@@ -39,6 +39,7 @@ const oppCard = () => `<div class="card"><h2 style="font-size:1.25rem;margin:0 0
   <p class="note" style="margin:4px 4px 16px;line-height:1.5">${esc(OPP_NOTE)}</p>`;
 const aboutCard = () => `<div class="card"><h2 style="font-size:1.25rem;margin:0 0 14px">About OCTO7</h2>${ABOUT_TEXT.map((t, n) => `<p style="line-height:1.65;font-size:1rem;margin:0 0 ${n < ABOUT_TEXT.length - 1 ? 16 : 0}px">${esc(t)}</p>`).join("")}</div>`;
 async function pubView(k) {
+  if (k === "products") { location.href = "retail.html"; return; }
   app.innerHTML = `<div class="tb enter"><button class="bk" id="bk" aria-label="Back">←</button><b>${PUBT[k]}</b></div><main id="v" class="enter"><p class="mut">Loading…</p></main>`;
   $("#bk").onclick = welcomeView;
   const blk = t => t ? `<div class="card" style="white-space:pre-wrap">${esc(t)}</div>` : '<div class="card"><p class="mut">This information will be added soon.</p></div>';
