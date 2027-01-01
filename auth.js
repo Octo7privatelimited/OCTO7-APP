@@ -1,5 +1,7 @@
 /* OCTO7 | auth.js - welcome, public pages, login, registration, activation */
 function welcomeView() {
+  // visitors see the shop first; ?login or ?sp shows the login screens
+  if (!/[?&](login|sp)=/.test(location.search)) { location.replace("retail.html"); return; }
   document.body.removeAttribute("data-theme");
   const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.setAttribute("content", "#17171b");
   app.innerHTML = `<div class="w2 enter"><div class="wtop"><img src="wordmark.webp" alt="OCTO7" onerror="this.replaceWith(Object.assign(document.createElement('h1'),{textContent:'OCTO7'}))"></div>
