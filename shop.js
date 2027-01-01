@@ -176,7 +176,7 @@ async function shop() {
 async function shopLoad() {
   const [p, o, s, cc, pl] = await Promise.all([
     sb.from("products").select("*").eq("active", true).order("created_at"),
-    sb.from("orders").select("*").eq("user_id", me.member_code).order("created_at", {ascending: false}).limit(10),
+    me.guest ? {data: []} : sb.from("orders").select("*").eq("user_id", me.member_code).order("created_at", {ascending: false}).limit(10),
     sb.from("catalog_switches").select("*").order("sort"),
     sb.from("categories").select("*").order("sort"),
     sb.from("product_categories").select("product_id,category_id")]);
@@ -421,6 +421,8 @@ function shopDetailView(x) {
     $("#dq").textContent = shopSel.qty;
   });
   const addLine = () => {
+    // a visitor logs in with mobile OTP and buys in retail.html
+    if (me.guest) { const r = new URLSearchParams(location.search).get("ref"); location.href = "retail.html?p=" + x.id + (r ? "&ref=" + encodeURIComponent(r) : ""); return false; }
     if (sizes.length && !shopSel.size) { toast("Choose a size.", true); return false; }
     if (colours.length && !shopSel.colour) { toast("Choose a colour.", true); return false; }
     const size = sizes.length ? shopSel.size : "", colour = colours.length ? shopSel.colour : "";
