@@ -10,7 +10,7 @@ function guestShop() {
 }
 function welcomeView() {
   // visitors see the shop first; ?login or ?sp shows the login screens
-  if (!/[?&](login|sp)=/.test(location.search)) { guestShop(); return; }
+  if (!/[?&](login|sp)=/.test(location.search) && !isBusiness()) { guestShop(); return; }
   applyTheme("");   /* welcome and login screens stay dark */
   app.innerHTML = `<div class="w2 enter"><div class="wtop"><img src="wordmark.webp" alt="OCTO7" onerror="this.replaceWith(Object.assign(document.createElement('h1'),{textContent:'OCTO7'}))"></div>
   <div class="wmid"><img src="globe.webp" alt="OCTO7 logo" onerror="this.remove()"></div>
@@ -146,11 +146,13 @@ function regHtml(c) {
     ${placeField}
     ${pwf("pw", "New password", "new-password")}${pwf("pw2", "Confirm password", "new-password")}
     <label>Verification<select name="otpm"><option value="" disabled selected>Enter OTP</option><option value="email">Email OTP</option><option value="sms">SMS OTP</option></select></label>
-    <button class="btn" type="button" id="so">Send OTP</button>
-    <div id="ob" hidden><label style="margin-top:14px">Type OTP<input name="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="10"></label><button class="btn gold" type="button" id="co">Confirm OTP</button></div></form>`;
+    ${consentBox()}
+    <button class="btn" type="button" id="so" disabled>Send OTP</button>
+    <div id="ob" hidden><label style="margin-top:14px">Type OTP<input name="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="10"></label><button class="btn gold" type="button" id="co" disabled>Confirm OTP</button></div></form>`;
 }
 function regLogic(c) {
   const f = $("#rf"); let ctx = null;
+  f.consent.onchange = () => { $("#so").disabled = $("#co").disabled = !f.consent.checked; };
   /* removes the login made by a registration attempt that did not finish, so nothing is left behind */
   const dropAttempt = async x => {
     if (!x) return;
@@ -158,7 +160,7 @@ function regLogic(c) {
     try { await x.tmp.auth.signOut(); } catch (_) {}
   };
   $("#so").onclick = e => act(e.target, async () => {
-    if (!f.reportValidity()) return;
+    if (!f.consent.checked || !f.reportValidity()) return;
     const d = Object.fromEntries(new FormData(f)), sp = fullId(d.sp), m = d.otpm, email = (d.email || "").trim(), mob = String(d.mobile).replace(/\D/g, "");
     if (d.pw !== d.pw2) { toast("The two passwords do not match.", true); return; }
     if (!m) { toast("Choose Email OTP or SMS OTP.", true); return; }
@@ -188,6 +190,7 @@ function regLogic(c) {
   });
   $("#co").onclick = e => act(e.target, async () => {
     const token = f.otp.value.trim();
+    if (!f.consent.checked) return;
     if (!ctx || !token) { toast("Type the OTP first.", true); return; }
     let r = await ctx.tmp.auth.verifyOtp({...ctx.cred, token, type: ctx.m === "email" ? "signup" : "sms"});
     if (r.error && ctx.m === "email") r = await ctx.tmp.auth.verifyOtp({...ctx.cred, token, type: "email"});
@@ -213,6 +216,7 @@ function regLogic(c) {
       toast("Registration failed: " + reg.error.message + ". Please check the details and try again.", true);
       return;
     }
+    await ctx.tmp.rpc("record_consent", {p_version: APP_VERSION});
     await c.done(reg.data, ctx);
   });
 }
@@ -222,6 +226,7 @@ function regView() {
   $("#bk").onclick = welcomeView; $("#sw").onclick = () => authView("login");
   regLogic({mode: "public", done: async (code, ctx) => {
     await ctx.tmp.auth.signOut();
+    markBusiness();
     $("#rf").outerHTML = okCard(code, "Use this User ID and your password to log in.", '<button class="btn" id="gl">Go to login</button>');
     $("#gl").onclick = () => authView("login");
   }});
@@ -237,7 +242,7 @@ async function loadMe() {
   staffInfo = null;
   const m = await fetchMe(user);
   if (!m) { toast("Your member profile was not found. Please contact the company.", true); await sb.auth.signOut(); return welcomeView(); }
-  me = m; await loadSettings();
+  me = m; markBusiness(); await loadSettings();
   if (me.status === "blocked" || me.status === "suspended") return gate("Account " + me.status, "Please contact the company help line.");
   authUser = user;
   watchPending();
@@ -256,7 +261,7 @@ async function loadStaff(user, s) {
     return welcomeView();
   }
   await loadSettings();
-  staffInfo = s; staffCheckedAt = Date.now();
+  staffInfo = s; staffCheckedAt = Date.now(); markBusiness();
   me = {user_id: s.staff_id, member_code: s.staff_id, full_name: s.full_name, id_type: "staff", status: "active"};
   authUser = user; isAdmin = false;
   page = "fa"; faPath = []; hist = [];
