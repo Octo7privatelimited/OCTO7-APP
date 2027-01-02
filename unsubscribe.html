@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Email preferences</title>
+<style>body{font-family:system-ui;max-width:640px;margin:auto;padding:16px;background:#fff;color:#111;line-height:1.6}#v{white-space:pre-wrap}</style>
+<h2 id="h">Email preferences</h2><div id="v">Loading...</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+const sb = supabase.createClient("https://xqckhmrzdzhsdronrbow.supabase.co", "sb_publishable_kvOcNoJlS_YTk0vf8N4HBg_WWrWLsGp", {auth: {persistSession: false}});
+const q = new URLSearchParams(location.search), v = document.getElementById("v");
+sb.rpc("unsubscribe_email", {p_token: q.get("t")}).then(({data, error}) => { v.textContent = data && !error ? "You are unsubscribed from promotional emails. OTP, order and wallet alerts will still be sent." : "This link is not valid. You can change this in the app under Settings, Notification Preferences."; });
+</script>
