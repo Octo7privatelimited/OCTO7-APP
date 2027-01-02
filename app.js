@@ -121,7 +121,13 @@ async function openSwitchIdModal() {
 window.openSwitchIdModal = openSwitchIdModal;
 
 async function boot(session) {
-  if (!session) { if (typeof welcomeView === "function") welcomeView(); return; }
+  if (!session) {
+    /* /login, and devices of Associates / Sales Executives, open at the User ID screen */
+    const q = location.search;
+    if (/[?&]login=member/.test(q) || (isBusiness() && !/[?&](login|sp)=/.test(q))) authView("login");
+    else if (typeof welcomeView === "function") welcomeView();
+    return;
+  }
   if (!window.__octo7Booting) {
     window.__octo7Booting = true;
     try { await loadMe(); } finally { window.__octo7Booting = false; }
