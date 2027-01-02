@@ -5,7 +5,6 @@ const SETTING_GROUPS = [
   ["Binary income", ["bv_value_rupees", "pair_unit_bv", "pair_income", "daily_cap", "fifo_months", "max_depth"]],
   ["First purchase and coupon", ["first_purchase_bv", "first_purchase_level_base", "first_purchase_levels", "coupon_value"]],
   ["Repurchase", ["repurchase_levels"]],
-  ["Rank rules", ["rank_directs", "rank_prev_required"]],
   ["Pool and lifestyle fund", ["pool_distributable_percent", "pool_rank_split", "lifestyle_split", "lifestyle_target_two_wheeler", "lifestyle_target_car", "lifestyle_target_home"]],
   ["Login security", ["login_max_attempts", "login_lock_minutes"]]];
 const SETTING_HINT = {
