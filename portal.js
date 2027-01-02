@@ -326,6 +326,7 @@ async function homeSummary(code) {
     card("holding", "#14B8A6", "tree", "Pending Placement", "Place new referrals"),
     card("rewards", "#F59E0B", "package", "Coupons and Vouchers", "Use on your order"),
     card("track", "#3B82F6", "package", "My Orders", "Track and return"),
+    card("svdash", "#8B5CF6", "chart", "SV Dashboard", "Slots, carry forward, funds"),
     card("dash", "#0EA5E9", "package", "My ISV / RSV", "", null, [["ISV", svr ? +svr.isv : "—"], ["RSV", svr ? +svr.rsv : "—"]]),
     card("dash", "#38BDF8", "chart", "Today's Sales Volume (SV)", "", null, [["Left SV", treeBv(bv.day_left) || 0], ["Right SV", treeBv(bv.day_right) || 0]]),
     card("team", "#F97316", "usercheck", "Total Active Direct Associates", "", null, [["Left", t.directActiveLeft ?? "—"], ["Right", t.directActiveRight ?? "—"], ["Total", t.directActive]]),
