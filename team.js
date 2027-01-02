@@ -24,7 +24,7 @@ function showTree(code) {
    A finger dragged up zooms in step by step and brings the lower IDs up from below; dragged down it zooms out and brings the upper IDs back. */
 const TREE_LEVELS = 10;     /* levels below the top ID; get_my_team gives 10 levels, so more would show nothing new */
 const TREE_BASE = 130;      /* width of one slot at depth 3; every level above doubles it, every level below halves it */
-const TREE_NW = 180;        /* width of the box that holds one ID with its two BV labels */
+const TREE_NW = 180;        /* width of the box that holds one ID with its two SV labels */
 const TREE_NODE_H = 82;     /* height of one ID box at scale 1 */
 /* size of an ID box at depth 0..TREE_LEVELS; from depth 5 every level is half of the one above.
    Depth 3 and below cannot be bigger: the box would be wider than its slot. */
@@ -131,9 +131,9 @@ function treeNodeHtml(n, cmp) {
     return `<div class="tn tc" data-d="${n.d}"><div class="tp ${st[1]}${n.root ? " root" : ""}"${n.root ? "" : ` data-c="${esc(r.member_code)}"`}><span>${idStack(r.member_code)}</span></div></div>`;
   }
   return `<div class="tn" data-d="${n.d}"><div class="tnr">
-    <div class="tbv"><i>L-SV</i><b>${treeBv(r.left_bv)}</b></div>
+    
     <div class="tp ${st[1]}${n.root ? " root" : ""}"${n.root ? "" : ` data-c="${esc(r.member_code)}"`}><span>${idStack(r.member_code)}</span></div>
-    <div class="tbv"><i>R-SV</i><b>${treeBv(r.right_bv)}</b></div></div>
+    </div>
     <div class="tbr"><span class="tbd ${st[1]}">${st[0]}</span></div>
     <div class="tct">L ${+r.left_team || 0} &middot; R ${+r.right_team || 0}</div></div>`;
 }
@@ -347,7 +347,7 @@ async function team() {
   <div class="tv" id="tv"><div class="tzb"><button id="tzin" type="button" aria-label="Zoom in">+</button><button id="tzout" type="button" aria-label="Zoom out">−</button><button id="tzfit" type="button" aria-label="Show all" style="font-size:11px">Fit</button></div>
     <svg id="tsvg" style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none"></svg>
     <div class="tw" id="tw"></div></div>
-  <p class="note">Pinch to zoom and drag to move. Zoom in to see the IDs further down. Drag up to bring the lower IDs up, drag down to bring the upper IDs back. Tap an ID to make it the top of the tree and see its team. Tap a vacant place to register a new member there. LBV and RBV show the whole BV of today, including the BV matched today. After the day closes at 11:59 PM IST, from 12:00 AM only the carry forward BV is shown.</p>`;
+  <p class="note">Pinch to zoom and drag to move. Zoom in to see the IDs further down. Drag up to bring the lower IDs up, drag down to bring the upper IDs back. Tap an ID to make it the top of the tree and see its team. Tap a vacant place to register a new member there. L-SV and R-SV show the whole SV of today, including the SV matched today. After the day closes at 11:59 PM IST, from 12:00 AM only the carry forward SV is shown.</p>`;
   /* search: the searched User ID becomes the top of the tree and its downline is shown below it */
   $("#sf").onsubmit = e => {
     e.preventDefault();
