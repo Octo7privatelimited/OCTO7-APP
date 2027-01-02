@@ -61,3 +61,20 @@ PAGES.rewards = {t: "Coupons and Gift Vouchers", f: async function rewards() {
     toast(inr(+v) + " applied."); await rewards();
   }));
 }};
+
+/* My Orders: tracking and return requests. The admin also updates the delivery stage */
+PAGES.track = {t: "My Orders and Tracking", f: async function track() {
+  const admin = await call(sb.rpc("retail_is_admin"));
+  const list = await call(sb.rpc("order_rows", {p_user: admin ? null : activeMe().member_code}));
+  const stages = ["Ordered", "Packed", "Shipped", "Out for Delivery", "Delivered"];
+  $("#v").innerHTML = (list || []).map(x => `<div class="card">${esc(x.invoice_no || day(x.created_at))}, <b>${inr(+x.total)}</b><div class="note">${esc(x.status)}, ${esc(x.stage)}${x.request ? "<br>" + esc(x.request) : ""}</div>
+    ${admin ? `<select data-s="${x.id}">${stages.map(s => `<option${s === x.stage ? " selected" : ""}>${s}</option>`).join("")}</select>` : ""}
+    ${x.can_return ? `<button class="btn" data-r="${x.id}" data-k="Return">Return</button><button class="btn" data-r="${x.id}" data-k="Exchange">Exchange</button>` : ""}</div>`).join("") || '<div class="card"><p class="mut">No orders yet.</p></div>';
+  $("#v").querySelectorAll("[data-s]").forEach(e => e.onchange = async () => {
+    try { await call(sb.rpc("set_order_stage", {p_id: e.dataset.s, p_stage: e.value})); toast("Updated."); } catch (x) { toast(x.message); }
+  });
+  $("#v").querySelectorAll("[data-r]").forEach(b => b.onclick = () => {
+    const why = prompt("Reason for " + b.dataset.k.toLowerCase());
+    if (why) act(b, async () => { await call(sb.rpc("request_return", {p_id: b.dataset.r, p_kind: b.dataset.k, p_reason: why})); toast("Request sent."); await track(); });
+  });
+}};
