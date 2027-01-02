@@ -245,7 +245,6 @@ async function loadMe() {
   me = m; markBusiness(); await loadSettings();
   if (me.status === "blocked" || me.status === "suspended") return gate("Account " + me.status, "Please contact the company help line.");
   authUser = user;
-  watchPending();
   isAdmin = (await sb.rpc("is_admin")).data === true;
   page = "portal"; hist = [];
   render();
@@ -289,48 +288,3 @@ function gate(title, text, again) {
   if (again) $("#ag").onclick = () => loadMe();
 }
 async function logout() { await sb.auth.signOut(); me = null; staffInfo = null; isAdmin = false; page = "portal"; hist = []; welcomeView(); }
-
-/* not-yet-active members use the whole portal; a small bar on every page lets them activate with their pin */
-let pendingWatch = false;
-function openActivate() {
-  const m = document.createElement("div"); m.className = "modal";
-  m.innerHTML = `<div class="sheet" style="text-align:left"><h2>Activate your ID</h2>
-  <p class="mut">Enter the secret pin you received from the company or your team leader.</p>
-  <form id="af">${pwf("pin", "Activation pin", "off", 1)}<button class="btn">Activate</button></form>
-  <button class="link" id="ac" type="button">Cancel</button></div>`;
-  document.body.appendChild(m);
-  $("#ac", m).onclick = () => m.remove();
-  $("#af", m).onsubmit = e => {
-    e.preventDefault();
-    const pin = new FormData(e.target).get("pin");
-    act($(".btn", m), async () => {
-      await call(sb.rpc("activate_with_pin", {p_pin: pin}));
-      m.remove(); toast("Your ID is active."); await loadMe();
-    });
-  };
-}
-function pendingBar() {
-  if (!me || me.status !== "pending" || $("#pb")) return;
-  const v = $("#v");
-  if (!v || !$("nav")) return;
-  const b = document.createElement("div");
-  b.id = "pb"; b.className = "card";
-  b.style.cssText = "width:calc(100% - 32px);max-width:528px;margin:8px auto 0;display:flex;align-items:center;justify-content:space-between;gap:10px";
-  b.innerHTML = '<span class="note" style="margin:0">Your ID is not active yet.</span><button class="link" id="pbb" style="padding:0" type="button">Activate with pin</button>';
-  v.before(b);
-  $("#pbb").onclick = openActivate;
-}
-function watchPending() {
-  if (!pendingWatch) { pendingWatch = true; new MutationObserver(pendingBar).observe(app, {childList: true}); }
-}
-
-/* kept only as a safe entry point: opens the normal portal (the activation bar is shown inside it) */
-async function activateView() {
-  const {data: {user}} = await sb.auth.getUser();
-  if (!user) return welcomeView();
-  authUser = user;
-  isAdmin = (await sb.rpc("is_admin")).data === true;
-  watchPending();
-  page = "portal"; hist = [];
-  render();
-                          }
