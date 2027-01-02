@@ -7,17 +7,16 @@ const FA = [["Human Resource (HR)", [["Add New Staff", "hrnew"], ["Staff List", 
     ["Refund Management"], ["Daily Accounts"], ["Financial Reports"], ["Tax & Compliance Accounts", [["Sales & Invoices Report", "taxsales"], ["Commission Earned Report", "taxcomm"], ["Payouts Report", "taxpay"], ["TDS Summary Report", "taxtds"], ["GST Sales Report (HSN-wise)", "gstsales"], ["TDS Deposit Report", "tdsdeposit"], ["Record TDS Challan", "tdschallan"]]],
     ["Audit & Reconciliation", [["Wallet Liability Snapshot", "auditliab"], ["Period Financial Summary", "auditsum"]]]]],
   ["CA Reports", [["Sales & Invoices Report", "taxsales"], ["Commission Earned Report", "taxcomm"], ["Payouts Report", "taxpay"], ["TDS Summary Report", "taxtds"], ["GST Sales Report (HSN-wise)", "gstsales"], ["TDS Deposit Report", "tdsdeposit"], ["Wallet Liability Snapshot", "auditliab"], ["Period Financial Summary", "auditsum"]]],
-  ["Coupons & Pins Management", [["Coupon & Pin Dashboard", "cpd"], ["Generate Pin & Distribution", "cpg"], ["Coupon & Pin History", "cph"]]],
+
   ["Sales Department", [["Orders & Delivery", "ords"]]], ["Marketing Department"], ["Member Relations", [["KYC Review", "kycr"]]], ["Network Department"], ["Customer Support"], ["IT & Software"],
   ["Product Management", [["Products", "prodm"], ["Category Tiles", "catm"]]], ["Purchase & Procurement"], ["Inventory & Warehouse"], ["Logistics & Distribution"], ["Legal & Compliance"], ["Quality Control"], ["Training & Development"]];
-const FAI = {"Human Resource (HR)": "briefcase", "Administration": "tool", "System & Security": "shield", "Accounts & Finance": "wallet", "CA Reports": "chart", "Coupons & Pins Management": "ticket", "Sales Department": "trend", "Marketing Department": "megaphone",
+const FAI = {"Human Resource (HR)": "briefcase", "Administration": "tool", "System & Security": "shield", "Accounts & Finance": "wallet", "CA Reports": "chart", "Sales Department": "trend", "Marketing Department": "megaphone",
   "Member Relations": "smile", "Network Department": "globe", "Customer Support": "headset", "IT & Software": "monitor", "Product Management": "package", "Purchase & Procurement": "clipboard",
   "Inventory & Warehouse": "archive", "Logistics & Distribution": "truck", "Legal & Compliance": "scale", "Quality Control": "search", "Training & Development": "book",
   "SV Calculation & Matching": "chart", "Withdrawal Management": "card", "Member Wallet": "wallet"};
 
 /* tile permission keys: the same keys as staff_departments.tile in the database */
-const FA_TILE_KEY = {"Human Resource (HR)": "hr", "Administration": "administration", "System & Security": "system", "Accounts & Finance": "accounts_finance", "CA Reports": "ca_reports", "Coupons & Pins Management": "coupons_pins",
-  "Sales Department": "sales", "Marketing Department": "marketing", "Member Relations": "member_relations", "Network Department": "network", "Customer Support": "customer_support",
+const FA_TILE_KEY = {"Human Resource (HR)": "hr", "Administration": "administration", "System & Security": "system", "Accounts & Finance": "accounts_finance", "CA Reports": "ca_reports", "Sales Department": "sales", "Marketing Department": "marketing", "Member Relations": "member_relations", "Network Department": "network", "Customer Support": "customer_support",
   "IT & Software": "it_software", "Product Management": "product_management", "Purchase & Procurement": "purchase", "Inventory & Warehouse": "inventory",
   "Logistics & Distribution": "logistics", "Legal & Compliance": "legal", "Quality Control": "quality", "Training & Development": "training"};
 /* tiles that only the founder can open: staff never get them */
@@ -47,8 +46,6 @@ async function mmap(ids) {
   return Object.fromEntries((data || []).map(m => [m.user_id, m]));
 }
 const mc = (m, id) => m ? `${esc(m.user_id)} ${esc(m.full_name || "")}` : esc(id || "");
-const ctype = x => x.coupon_type ? `${esc(x.coupon_type)}, ` : "";
-const pmask = x => `${x.coupon_type ? x.coupon_type[0] : "?"}*****`;
 const btns = (id, list) => list.map(([a, l]) => `<button class="btn" data-id="${id}" data-a="${a}">${l}</button>`).join("");
 function bindAct(reload, run) {
   $("#v").querySelectorAll("[data-a]").forEach(b => b.onclick = () => act(b, async () => {
@@ -173,38 +170,6 @@ async function lfclaims() {
   const flabel = Object.fromEntries(LIFESTYLE_FUNDS);
   $("#v").innerHTML = c.map(x => `<div class="card"><div class="row" style="border:0"><span>${esc(x.user_id)} ${esc(x.full_name || "")}<br><span class="note">${esc(flabel[x.fund_key] || x.fund_key)}, ${day(x.created_at)}</span></span><span><b>${inr(x.amount)}</b><br><span class="tag">${esc(x.status)}</span></span></div>${x.status === "Pending" ? btns(x.id, [["approve", "Approve and send to main wallet"], ["reject", "Reject and return to fund"]]) : ""}</div>`).join("") || '<p class="mut">No claim requests yet.</p>';
   bindAct(lfclaims, (id, a) => call(sb.rpc("review_lifestyle_claim", {p_claim: id, p_approve: a === "approve"})));
-}
-
-/* ---- coupons and pins ---- */
-async function cpd() {
-  adm();
-  const p = await call(sb.from("coupon_pins").select("*").order("created_at", {ascending: false}).limit(1000));
-  const M = await mmap(p.map(x => x.used_by));
-  $("#v").innerHTML = `<div class="card"><h2>Pin overview</h2><div class="row"><span>Pins created</span><b>${p.length}</b></div><div class="row"><span>Unused</span><b>${p.filter(x => x.status === "Unused").length}</b></div><div class="row"><span>Used</span><b>${p.filter(x => x.status === "Used").length}</b></div></div>
-  <div class="card"><h2>Recently used</h2>${p.filter(x => x.used_by).slice(0, 10).map(x => `<div class="row"><span>Activated: ${mc(M[x.used_by], x.used_by)}<br><span class="note">${pmask(x)}, ${ctype(x)}${inr(x.value)}</span></span><span class="note">${x.used_at ? day(x.used_at) : ""}</span></div>`).join("") || '<p class="mut">No pin has been used yet.</p>'}</div>`;
-}
-async function cpg() {
-  adm();
-  $("#v").innerHTML = `<form id="gf" class="card">
-  <label>Member User ID<input name="u" autocapitalize="characters" autocomplete="off" required></label>
-  <label>Discount coupon quantity<input name="d" type="number" min="0" value="0" inputmode="numeric" required></label>
-  <label>Redeem coupon quantity<input name="r" type="number" min="0" value="0" inputmode="numeric" required></label>
-  <button class="btn">Generate pin and transfer</button></form><div id="out"></div>`;
-  $("#gf").onsubmit = e => {
-    e.preventDefault(); const f = new FormData(e.target);
-    const u = String(f.get("u")).trim().toUpperCase();
-    act($(".btn"), async () => {
-      const rows = await call(sb.rpc("generate_and_transfer_pins", {p_user: u, p_discount_qty: +f.get("d"), p_redeem_qty: +f.get("r")}));
-      $("#out").innerHTML = `<div class="card"><h2>Transferred to ${esc(u)}</h2>${rows.map(x => `<div class="row"><span>${esc(x.out_type)} coupon</span><b>${x.out_qty}</b></div>`).join("")}</div>`;
-      toast("Pins generated and transferred.");
-    });
-  };
-}
-async function cph() {
-  adm();
-  const p = await call(sb.from("coupon_pins").select("*").order("created_at", {ascending: false}).limit(200));
-  const M = await mmap(p.map(x => x.used_by));
-  $("#v").innerHTML = `<div class="card">${p.map(x => `<div class="row"><span><b>${pmask(x)}</b><br><span class="note">${ctype(x)}${inr(x.value)}, ${day(x.created_at)}${x.status === "Unused" && x.transferred_to ? ", held by " + esc(x.transferred_to) : ""}${x.used_by ? ", activated " + mc(M[x.used_by], x.used_by) : ""}</span></span><span class="tag">${x.status}</span></div>`).join("") || '<p class="mut">No pins have been created yet.</p>'}</div>`;
 }
 
 /* ---- withdrawals, orders, KYC ---- */
