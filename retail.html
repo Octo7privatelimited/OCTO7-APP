@@ -70,7 +70,7 @@ function showBag() {
 }
 function login(needMobile, done) {
   const d = $("#d");
-  d.innerHTML = `<h3>Login</h3><input id="lid" placeholder="${needMobile ? "10 digit mobile number" : "Mobile number or email ID"}"><label><input type="checkbox" id="age" style="width:auto"> I am 18 or older and accept the OCTO7 terms</label><button id="send" disabled>Send OTP</button><input id="otp" placeholder="OTP" inputmode="numeric"><button class="b" id="go" disabled>Login now</button><button id="close">Close</button>`;
+  d.innerHTML = `<h3>Login</h3><input id="lid" placeholder="${needMobile ? "10 digit mobile number" : "Mobile number or email ID"}"><label style="display:flex;gap:8px;align-items:flex-start;font-size:.85rem;margin:10px 0"><input type="checkbox" id="age" style="width:auto;flex:none"><span>By continuing, I confirm that I am 18 years or older, agree to OCTO7's <a href="policy.html?p=terms" target="_blank">Terms &amp; Conditions</a>, <a href="policy.html?p=privacy" target="_blank">Privacy Policy</a>, <a href="policy.html?p=refund" target="_blank">Refund Policy</a>, and <a href="policy.html?p=compensation" target="_blank">Compensation Plan</a>, and consent to receive updates via SMS, WhatsApp, and Email (you can opt out anytime in App Settings).</span></label><button id="send" disabled>Send OTP</button><input id="otp" placeholder="OTP" inputmode="numeric"><button class="b" id="go" disabled>Login now</button><button id="close">Close</button>`;
   d.showModal();
   const id = () => $("#lid").value.trim(), mail = () => !needMobile && id().includes("@");
   const cred = () => mail() ? {email: id()} : {phone: "+91" + id()};
@@ -84,6 +84,7 @@ function login(needMobile, done) {
   $("#go").onclick = async () => {
     const {error} = await sb.auth.verifyOtp({...cred(), token: $("#otp").value.trim(), type: mail() ? "email" : "sms"});
     if (error) return alert("The OTP is wrong or has expired");
+    await sb.rpc("record_consent", {p_version: "1.1.0"});
     if (!mail()) mobile = id(); else await sb.rpc("cleanup_failed_signup");
     d.close(); done();
   };
