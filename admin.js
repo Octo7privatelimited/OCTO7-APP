@@ -670,12 +670,13 @@ async function bvrun() {
 async function pubedit() {
   adm();
   const i = (await sb.rpc("public_info")).data || {};
+  const pol = Object.fromEntries(((await sb.from("policy_pages").select("key,body")).data || []).map(r => [r.key, r.body]));
   $("#v").innerHTML = `<form id="pe" class="card"><h2>Pages on the welcome screen</h2><p class="note">Have the wording checked by your legal adviser before you publish it.</p>
     <label>About us<textarea name="about_text">${esc(i.about_text)}</textarea></label><label>Opportunity<textarea name="opportunity_text">${esc(i.opportunity_text)}</textarea></label>
     <label>Contact phone<input name="help_phone" value="${esc(i.help_phone)}"></label><label>Contact email<input name="help_email" type="email" value="${esc(i.help_email)}"></label>
-    <label>Contact hours<input name="help_hours" value="${esc(i.help_hours)}"></label><button class="btn">Save</button></form>`;
+    <label>Contact hours<input name="help_hours" value="${esc(i.help_hours)}"></label>${[["terms", "Terms &amp; Conditions"], ["privacy", "Privacy Policy"], ["refund", "Refund Policy"], ["compensation", "Compensation Plan"]].map(([k, l]) => `<label>${l}<textarea name="policy_${k}">${esc(pol[k] || "")}</textarea></label>`).join("")}<button class="btn">Save</button></form>`;
   $("#pe").onsubmit = e => {
     e.preventDefault(); const d = Object.fromEntries(new FormData(e.target));
-    act($(".btn"), async () => { for (const [k, v] of Object.entries(d)) await call(sb.rpc("set_public_page", {p_key: k, p_value: v.trim()})); Object.assign(cfg, d); toast("Saved."); });
+    act($(".btn"), async () => { for (const [k, v] of Object.entries(d)) await call(k.startsWith("policy_") ? sb.rpc("set_policy", {p_key: k.slice(7), p_body: v.trim()}) : sb.rpc("set_public_page", {p_key: k, p_value: v.trim()})); Object.assign(cfg, d); toast("Saved."); });
   };
    }
