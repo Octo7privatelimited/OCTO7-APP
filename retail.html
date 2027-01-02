@@ -12,7 +12,7 @@ dialog{width:92%;max-width:420px;border:0;border-radius:16px}table{width:100%;bo
 </style>
 <header><div style="display:flex;justify-content:space-between"><button id="pin">Deliver to: set PIN</button><span>Wallet ₹0</span></div><input id="q" placeholder="Search in OCTO7"></header>
 <main id="v">Loading...</main><dialog id="d" class="w"></dialog>
-<nav><button data-t="home">Home</button><button data-t="cats">Categories</button><button data-t="offers">Offers</button><button data-t="net">My Network</button><button data-t="bag">Bag <b id="bn"></b></button></nav>
+<nav><button data-t="home">Home</button><button data-t="cats">Categories</button><button data-t="offers">Offers</button><button data-t="net">My Account</button><button data-t="bag">Bag <b id="bn"></b></button></nav>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 const SB_URL = "https://xqckhmrzdzhsdronrbow.supabase.co", SB_KEY = "sb_publishable_kvOcNoJlS_YTk0vf8N4HBg_WWrWLsGp";
@@ -111,12 +111,12 @@ function invoice(o) {
     $("#pay").innerHTML = data ? `<a href="upi://pay?pa=${encodeURIComponent(data)}&pn=OCTO7&am=${(+o.total).toFixed(2)}&cu=INR&tn=${encodeURIComponent(o.invoice_no)}">Pay ₹${(+o.total).toFixed(2)} by UPI</a><br><small>UPI ID: ${esc(data)}. The order is confirmed after payment is received.</small>` : "Online payment is not set up yet. Please contact the company.";
   });
 }
-async function network() {
-  const {data} = await sb.rpc("retail_sponsor", {p_ref: ref});
-  $("#v").innerHTML = `<div class="w"><h3>My Network</h3><p><a href="track.html">Track Your Order</a></p><p>Already a member? <a href="index.html?login=1">Login with User ID and password</a></p><p>Want to work with OCTO7? <a href="index.html?sp=${encodeURIComponent(data || "")}">Register here</a>${data ? ` (Sponsor ID: ${esc(data)})` : ""}</p><button id="cl">Customer login (mobile OTP)</button></div>`;
-  $("#cl").onclick = () => login(true, () => alert("Logged in"));
+/* My Account: guests get the Sign In / Sign Up screen, a logged-in member gets the dashboard */
+async function account() {
+  const {data} = ref ? await sb.rpc("retail_sponsor", {p_ref: ref}) : {data: ""};
+  location.href = "index.html?login=1" + (data ? "&sp=" + encodeURIComponent(data) : "");
 }
-const tabs = {home: () => { location.href = "index.html" + (ref ? "?ref=" + encodeURIComponent(ref) : ""); }, net: network, bag: showBag,
+const tabs = {home: () => { location.href = "index.html" + (ref ? "?ref=" + encodeURIComponent(ref) : ""); }, net: account, bag: showBag,
   cats: () => home(),
   offers: () => home(list.filter(p => +p.mrp > +p.price))};
 all("[data-t]", b => b.onclick = () => tabs[b.dataset.t]());
