@@ -175,7 +175,8 @@ async function profile() {
       <p class="idw" style="font-size:1.25rem;font-weight:700;margin:0 0 8px">${idHtml(memberCode)}</p>
       <span class="bdg${ok ? " ok" : ""}">${esc(st.toUpperCase())}</span></div>
       <h3 class="sec">Account Details</h3>
-      <div class="card ov pdet-card">${rwH("User ID", idHtml(memberCode), "idw")}${rwH("Sponsor ID", sponsorCode ? idHtml(sponsorCode) : "Not assigned", "idw")}${rw("Sponsor name", sponsorName, "nm")}${rw("Date of joining", joiningDate)}${rw("Rank", rankVal)}</div>`;
+      <div class="card ov pdet-card">${rwH("User ID", idHtml(memberCode), "idw")}${rwH("Sponsor ID", sponsorCode ? idHtml(sponsorCode) : "Not assigned", "idw")}${rw("Sponsor name", sponsorName, "nm")}${rw("Date of joining", joiningDate)}${rw("Rank", rankVal)}</div><button class="btn ghost" id="stg">Settings</button>`;
+    $("#stg").onclick = () => go("settings");
     return;
   }
 
@@ -186,7 +187,9 @@ async function profile() {
     <span class="bdg${ok ? " ok" : ""}">${esc(st.toUpperCase())}</span></div>
   <h3 class="sec">PROFILE OVERVIEW</h3>
   <div class="card ov pov-stack"><div class="row"><span>Email address</span><b>${esc(val(emailVal))}</b></div><div class="row"><span>Mobile number</span><b>${esc(val(mobileVal))}</b></div><div class="row"><span>Location</span><b>${esc(loc)}</b></div></div>
-  <button class="btn" id="od">OPEN PROFILE DETAILS</button>`;
+  <button class="btn" id="od">OPEN PROFILE DETAILS</button>
+  <button class="btn ghost" id="stg">Settings</button>`;
+  $("#stg").onclick = () => go("settings");
   $("#od").onclick = () => go("pdetails");
   $("#cam").onclick = () => photoMenu(url);
   $("#ph").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) cropper(URL.createObjectURL(f), savePhoto); };
