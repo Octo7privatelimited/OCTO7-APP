@@ -324,6 +324,7 @@ async function homeSummary(code) {
     ...(tot?.binary_income?.total ? [card("wallet", "#22C55E", "tree", "SV Matching Income", "", null, two("binary_income"))] : []),
     card("guest", "#EC4899", "cart", "Sell to Guest Customer", "Add customer details"),
     card("holding", "#14B8A6", "tree", "Pending Placement", "Place new referrals"),
+    card("rewards", "#F59E0B", "package", "Coupons and Vouchers", "Use on your order"),
     card("dash", "#0EA5E9", "package", "My ISV / RSV", "", null, [["ISV", svr ? +svr.isv : "—"], ["RSV", svr ? +svr.rsv : "—"]]),
     card("dash", "#38BDF8", "chart", "Today's Sales Volume (SV)", "", null, [["Left SV", treeBv(bv.day_left) || 0], ["Right SV", treeBv(bv.day_right) || 0]]),
     card("team", "#F97316", "usercheck", "Total Active Direct Associates", "", null, [["Left", t.directActiveLeft ?? "—"], ["Right", t.directActiveRight ?? "—"], ["Total", t.directActive]]),
