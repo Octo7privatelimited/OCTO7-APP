@@ -78,3 +78,32 @@ PAGES.track = {t: "My Orders and Tracking", f: async function track() {
     if (why) act(b, async () => { await call(sb.rpc("request_return", {p_id: b.dataset.r, p_kind: b.dataset.k, p_reason: why})); toast("Request sent."); await track(); });
   });
 }};
+
+/* SV dashboard, and shop settings for the admin */
+PAGES.svdash = {t: "SV Dashboard", f: async function svdash() {
+  const d = await call(sb.rpc("my_dashboard", {p_user: activeMe().member_code}));
+  const row = (a, b) => `<div class="row"><span>${a}</span><b>${b}</b></div>`;
+  const leg = k => d.legs[k] || {l: 0, r: 0};
+  let html = ["ISV", "RSV"].map(k => `<div class="card"><h2>${k} carry forward</h2>${row("Left", +leg(k).l)}${row("Right", +leg(k).r)}</div>`).join("")
+    + `<div class="card">${row("7 day buffer per side", d.buffer + " SV")}</div>
+    <div class="card"><h2>Today's slots</h2>${[["06", "06:00 AM"], ["12", "12:00 PM"], ["18", "06:00 PM"], ["23", "11:59 PM"]].map(([k, t]) => row(t, inr(+(d.slots[k] || 0)))).join("")}</div>
+    <div class="card"><h2>Lifestyle fund</h2>${[["Two-Wheeler", 15000], ["Car", 100000], ["Home", 300000]].map(([f, t]) => row(f, inr(+(d.funds[f] || 0)) + " / " + inr(t)) + `<progress style="width:100%" max="${t}" value="${+(d.funds[f] || 0)}"></progress>`).join("")}</div>`;
+  const admin = (await sb.rpc("is_admin")).data === true;
+  const keys = {company_name: "Company name", company_gstin: "GSTIN", company_address: "Company address", company_sponsor_id: "Company Sponsor ID", company_upi_id: "Company UPI ID", delivery_charge: "Delivery charge", free_shipping_above: "Free delivery above"};
+  if (admin) {
+    const s = await call(sb.from("app_settings").select("key,value").in("key", Object.keys(keys)));
+    html += `<form id="st" class="card"><h2>Shop settings</h2>${Object.entries(keys).map(([k, l]) => `<label>${l}<input name="${k}" value="${esc(s.find(x => x.key === k)?.value || "")}"></label>`).join("")}<button class="btn">Save</button></form>`;
+  }
+  $("#v").innerHTML = html;
+  const f = $("#st");
+  if (f) f.onsubmit = e => {
+    e.preventDefault();
+    act($(".btn", f), async () => {
+      for (const k of Object.keys(keys)) {
+        const v = f.elements[k].value.trim();
+        if (v) await call(sb.rpc("set_shop_setting", {p_key: k, p_value: v}));
+      }
+      toast("Saved."); await svdash();
+    });
+  };
+}};
