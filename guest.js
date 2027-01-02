@@ -107,3 +107,25 @@ PAGES.svdash = {t: "SV Dashboard", f: async function svdash() {
     });
   };
 }};
+
+/* Profile > Settings > Notification Preferences */
+PAGES.settings = {t: "Settings", f: async function settings() {
+  $("#v").innerHTML = '<div class="card"><button class="btn ghost" id="np">Notification Preferences</button></div>';
+  $("#np").onclick = () => go("notifprefs");
+}};
+PAGES.notifprefs = {t: "Notification Preferences", f: async function notifprefs() {
+  const p = await call(sb.rpc("get_my_prefs"));
+  const sw = (k, t) => `<label class="row" style="margin:0;color:inherit;font-size:1rem">${t}<input type="checkbox" role="switch" name="${k}"${p[k] ? " checked" : ""} style="width:24px;height:24px;margin:0"></label>`;
+  $("#v").innerHTML = `<form id="npf" class="card">${sw("whatsapp_updates", "WhatsApp Updates")}${sw("sms_alerts", "SMS Alerts")}${sw("email_notifications", "Email Notifications")}</form>
+    <p class="note">Note: Turning these off will stop promotional offers and general updates. Essential transactional alerts (OTPs, order updates, and wallet/withdrawal alerts) will still be sent.</p>`;
+  const f = $("#npf");
+  f.onchange = async e => {
+    const el = f.elements;
+    el.whatsapp_updates.disabled = el.sms_alerts.disabled = el.email_notifications.disabled = true;
+    try {
+      await call(sb.rpc("set_my_prefs", {p_whatsapp: el.whatsapp_updates.checked, p_sms: el.sms_alerts.checked, p_email: el.email_notifications.checked}));
+      toast("Saved.");
+    } catch (_) { e.target.checked = !e.target.checked; }
+    el.whatsapp_updates.disabled = el.sms_alerts.disabled = el.email_notifications.disabled = false;
+  };
+}};
