@@ -32,3 +32,19 @@ PAGES.guest = {t: "Guest Customer Sale", f: async function guest() {
     });
   };
 }};
+
+/* Holding Tank: the sponsor places new referrals */
+PAGES.holding = {t: "Pending Placement", f: async function holding() {
+  const code = activeMe().member_code;
+  const list = await call(sb.rpc("pending_placements", {p_sponsor: code}));
+  $("#v").innerHTML = (list || []).map(m => `<form class="card" data-m="${esc(m.user_id)}"><b>${esc(m.full_name)}</b> <span class="note">${esc(m.user_id)}, ${day(m.created_at)}</span>
+    <label>Placement ID<input name="parent" value="${esc(code)}" required></label>
+    <label>Side<select name="side"><option>Left</option><option>Right</option></select></label><button class="btn">Place</button></form>`).join("") || '<div class="card"><p class="mut">Nobody is waiting for placement.</p></div>';
+  $("#v").querySelectorAll("form[data-m]").forEach(f => f.onsubmit = e => {
+    e.preventDefault();
+    act($(".btn", f), async () => {
+      await call(sb.rpc("place_member", {p_member: f.dataset.m, p_parent: f.elements.parent.value, p_side: f.elements.side.value}));
+      toast("Placed."); await holding();
+    });
+  });
+}};
