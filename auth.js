@@ -2,7 +2,9 @@
 function guestShop() {
   me = {member_code: "", guest: true};
   const q = new URLSearchParams(location.search).get("ref"), r = q ? "ref=" + encodeURIComponent(q) : "";
-  app.innerHTML = `<main id="v" style="padding-bottom:80px"></main><nav style="position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;background:#fff;border-top:1px solid #ddd">${[["Home", "index.html?" + r], ["My Network", "index.html?login=1"], ["Bag", "retail.html?bag=1&" + r]].map(([l, h]) => `<a class="link" style="flex:1;text-align:center;padding:14px 0" href="${h}">${l}</a>`).join("")}</nav>`;
+  app.innerHTML = `<main id="v" style="padding-bottom:80px"></main><nav style="position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;background:#fff;border-top:1px solid #ddd">${[["Home", "index.html?" + r], ["My Account", "index.html?login=1"], ["Bag", "retail.html?bag=1&" + r]].map(([l, h]) => `<a class="link" style="flex:1;text-align:center;padding:14px 0" href="${h}">${l}</a>`).join("")}</nav>`;
+  /* a visitor from a member's link keeps that sponsor on the Sign Up form */
+  if (q) sb.rpc("retail_sponsor", {p_ref: q}).then(({data}) => { const a = app.querySelector('a[href="index.html?login=1"]'); if (a && data) a.href = "index.html?login=1&sp=" + encodeURIComponent(data); });
   applyTheme("shop");   /* link / app visitors: white page, same as the product page */
   shop();
 }
