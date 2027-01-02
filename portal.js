@@ -4,7 +4,7 @@ const NAV = [["portal", "Home"], ["shop", "Shop"], ["wallet", "Wallet"], ["profi
 const NAV_STAFF = [["fa", "Home"], ["logout", "Logout"]];
 const MENU = [["grid", "Home", "portal"], ["shield", "Founder Administration", "fa", 1], ["grid", "Dashboard", "dash"], ["user", "My Profile", "profile"],
   ["share", "Genealogy", "tree"], ["userplus", "New Member Registration", "newreg"], ["package", "Products", "shop"], ["cart", "My Purchases / Orders", "orders"],
-  ["wallet", "Wallet & Withdrawals", "wallet"], ["bank", "Bank Details & KYC", "bank"], ["ticket", "My Coupons & Pins", "coupons"], ["users", "Team Members", "team"],
+  ["wallet", "Wallet & Withdrawals", "wallet"], ["bank", "Bank Details & KYC", "bank"], ["ticket", "My Discount Coupons & Gift Vouchers", "coupons"], ["users", "Team Members", "team"],
   ["repeat", "Switch ID", "switchid"],
   ["headset", "Help Line & Support", "help"], ["bell", "Notifications", "notes"], ["key", "Change Password", "password"], ["logout", "Logout", "logout"]];
 const HIDE = ["Home", "My Profile", "Products", "Wallet & Withdrawals"];
@@ -240,25 +240,25 @@ function startRankRotator(el) {
     setTimeout(() => { i = (i + 1) % RANK_MSGS.length; show(); el.style.opacity = "1"; el.style.transform = "none"; }, 450);
   }, 4000);
 }
-/* Ranks & Rewards page (light): the full rank path with what each rank needs and gives */
+/* Ranks & Rewards page (light): V9.5 sales volume rules */
 async function ranksPage() {
   const cur = activeMe();
   const {data} = await sb.from("members").select("rank_level").eq("user_id", cur.member_code).maybeSingle();
   const lvl = +(data?.rank_level || 0);
-  const need = String(cfg.rank_directs || "7,14,21,31,45,60,75").split(",").map(x => +x.trim());
-  const prev = +cfg.rank_prev_required || 3;
-  const gives = [
-    "Rank bonus", "Rank bonus", "Rank bonus",
-    "Monthly pool income share + Two Wheeler Fund",
-    "Monthly pool income share + Car Fund",
-    "Monthly pool income share + Home Fund",
-    "Monthly pool income share"];
-  $("#v").innerHTML = `<p class="note" style="margin:4px 4px 12px">${lvl ? "Your rank: " + esc(RANKS[lvl]) + " Rank" : "You are an Associate member."} Only the direct associates you bring in, and the teams that grow through them, count for a rank.</p>
+  /* need per line (ISV), total ISV, Team RSV, what the rank gives */
+  const rows = [
+    ["1,750 ISV + 1,750 Team RSV", "5% discount: one ₹500 coupon"],
+    ["3 Lines × 1,750 ISV + 500 Guest ISV = 5,750 ISV + 5,750 Team RSV", "5% discount: one ₹1,000 coupon"],
+    ["3 Lines × 5,250 ISV + 500 Guest ISV = 16,250 ISV + 16,250 Team RSV", "Rank Pool 30% (up to ₹15,000 a month) + one-time Domestic Tour"],
+    ["3 Lines × 15,750 ISV + 500 Guest ISV = 47,750 ISV + 47,750 Team RSV", "Rank Pool 25% (up to ₹25,000 a month) + Two-Wheeler Fund + Tour"],
+    ["3 Lines × 47,250 ISV + 500 Guest ISV = 1,42,250 ISV + 1,42,250 Team RSV", "Rank Pool 20% (up to ₹50,000 a month) + Car Fund + Tour"],
+    ["3 Lines × 1,41,750 ISV + 500 Guest ISV = 4,25,750 ISV + 4,25,750 Team RSV", "Rank Pool 15% (up to ₹75,000 a month) + Home Fund + Tour"],
+    ["3 Lines × 4,25,250 ISV + 500 Guest ISV = 12,76,250 ISV + 12,76,250 Team RSV", "Rank Pool 10% (up to ₹1,00,000 a month) + one-time International Tour"]];
+  $("#v").innerHTML = `<p class="note" style="margin:4px 4px 12px">${lvl ? "Your rank: " + esc(RANKS[lvl]) + " Rank" : "You have no rank yet."} Ranks depend on product sales volume (SV), not on the number of people. Only ISV that arrives after you become an Associate counts. A Line is one Main ID you sponsored, with its team. Monthly Rank Pool needs 250 personal SV in the month.</p>
   ${RANKS.slice(1).map((name, i) => `<div class="card" style="${lvl === i + 1 ? "box-shadow:0 0 0 2px #E3CD8B" : ""}">
     <h2 style="margin:0 0 6px">${esc(name)} Rank${lvl === i + 1 ? ' <span class="note">(your rank)</span>' : ""}</h2>
-    <p style="margin:0;font-weight:600">${i === 0 ? `${need[0]} direct associates` : `Total ${need[i]} direct associates + ${prev} ${esc(RANKS[i])} ranks`}</p>
-    ${i === 0 ? "" : `<p class="note" style="margin:4px 0 8px">(${prev} ${esc(RANKS[i])} ranks through your direct associates or their team)</p>`}
-    <p style="margin:${i === 0 ? "8px" : "0"} 0 0">${esc(gives[i])}</p></div>`).join("")}`;
+    <p style="margin:0;font-weight:600">${rows[i][0]}</p>
+    <p style="margin:8px 0 0">${rows[i][1]}</p></div>`).join("")}`;
 }
 
 /* Member portal: logo and name zoom in, then glide up into the header (once per login) */
