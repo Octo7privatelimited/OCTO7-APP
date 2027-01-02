@@ -18,6 +18,13 @@ document.addEventListener("click", e => {
 });
 const day = d => new Date(d).toLocaleDateString("en-IN", {day: "numeric", month: "short"});
 
+const APP_VERSION = "1.1.0";   /* saved with every consent */
+/* set once a device has been used by an Associate / Sales Executive: it then opens at the member login */
+const isBusiness = () => { try { return localStorage.getItem("is_business_member") === "true"; } catch (_) { return false; } };
+const markBusiness = () => { try { localStorage.setItem("is_business_member", "true"); } catch (_) {} };
+const policyLink = (k, t) => `<a href="policy.html?p=${k}" target="_blank" rel="noopener" style="color:#3b82f6;text-decoration:underline">${t}</a>`;
+const consentBox = () => `<label style="display:flex;gap:10px;align-items:flex-start;margin-top:12px"><input type="checkbox" name="consent" id="consent" style="width:20px;height:20px;flex:none;margin:2px 0"><span>By continuing, I confirm that I am 18 years or older, agree to OCTO7's ${policyLink("terms", "Terms &amp; Conditions")}, ${policyLink("privacy", "Privacy Policy")}, ${policyLink("refund", "Refund Policy")}, and ${policyLink("compensation", "Compensation Plan")}, and consent to receive updates via SMS, WhatsApp, and Email (you can opt out anytime in App Settings).</span></label>`;
+
 /* shared state */
 let me = null, cfg = {}, cart = {};
 let treeRoot = null, regPre = null, faPath = [], page = "portal", hist = [], isAdmin = false, authUser = null, soonT = "", staffInfo = null;
