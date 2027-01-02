@@ -2,7 +2,7 @@
 const FA = [["Human Resource (HR)", [["Add New Staff", "hrnew"], ["Staff List", "hrlist"]]], ["Administration", [["Website Pages", "pubedit"]]],
   ["System & Security", [["Settings & Rules", "syssettings"], ["Login History", "loginlog"], ["Audit Log", "auditlog"], ["Send Notification", "notifysend"]]],
   ["Accounts & Finance", [["Member Joining Accounts"],
-    ["BV Calculation & Matching", [["All Members BV Summary"], ["BV Matching & Expiry", "bvrun"], ["Left BV & Right BV"], ["First Match 2:1 / 1:2"], ["Subsequent Matching 1:1"], ["Matched BV"], ["Unmatched BV"], ["Carry Forward BV"], ["Forfeited BV"], ["Daily Capping"], ["Eligible BV For Commission"]]],
+    ["SV Calculation & Matching", [["All Members SV Summary"], ["Left SV & Right SV"], ["First Match 2:1 / 1:2"], ["Subsequent Matching 1:1"], ["Matched SV"], ["Unmatched SV"], ["Carry Forward SV"], ["Forfeited SV"], ["Slot Capping"], ["Eligible SV For Commission"]]],
     ["Payment Verification"], ["Bank Transfer Management"], ["Member Wallet"], ["Commission Calculation"], ["Withdrawal Management", "wdm"], ["Pool & Lifestyle Fund", "poolfund"], ["Lifestyle Fund Claims", "lfclaims"], ["Child ID to Main ID Transfers"],
     ["Refund Management"], ["Daily Accounts"], ["Financial Reports"], ["Tax & Compliance Accounts", [["Sales & Invoices Report", "taxsales"], ["Commission Earned Report", "taxcomm"], ["Payouts Report", "taxpay"], ["TDS Summary Report", "taxtds"], ["GST Sales Report (HSN-wise)", "gstsales"], ["TDS Deposit Report", "tdsdeposit"], ["Record TDS Challan", "tdschallan"]]],
     ["Audit & Reconciliation", [["Wallet Liability Snapshot", "auditliab"], ["Period Financial Summary", "auditsum"]]]]],
@@ -13,7 +13,7 @@ const FA = [["Human Resource (HR)", [["Add New Staff", "hrnew"], ["Staff List", 
 const FAI = {"Human Resource (HR)": "briefcase", "Administration": "tool", "System & Security": "shield", "Accounts & Finance": "wallet", "CA Reports": "chart", "Coupons & Pins Management": "ticket", "Sales Department": "trend", "Marketing Department": "megaphone",
   "Member Relations": "smile", "Network Department": "globe", "Customer Support": "headset", "IT & Software": "monitor", "Product Management": "package", "Purchase & Procurement": "clipboard",
   "Inventory & Warehouse": "archive", "Logistics & Distribution": "truck", "Legal & Compliance": "scale", "Quality Control": "search", "Training & Development": "book",
-  "BV Calculation & Matching": "chart", "Withdrawal Management": "card", "Member Wallet": "wallet"};
+  "SV Calculation & Matching": "chart", "Withdrawal Management": "card", "Member Wallet": "wallet"};
 
 /* tile permission keys: the same keys as staff_departments.tile in the database */
 const FA_TILE_KEY = {"Human Resource (HR)": "hr", "Administration": "administration", "System & Security": "system", "Accounts & Finance": "accounts_finance", "CA Reports": "ca_reports", "Coupons & Pins Management": "coupons_pins",
@@ -262,7 +262,7 @@ async function kycr() {
   bindAct(kycr, (id, a) => call(sb.rpc("review_kyc", {p_user: id, p_status: a})));
 }
 
-/* ---- products, BV, website pages ---- */
+/* ---- products, SV, website pages ---- */
 const POOL_CATS = [50, 100, 150, 200, 250];
 const CAT_NAMES = ["Womens", "Mens", "Kids", "All"];
 const OFFER_NAMES = [["", "Normal Product"], ["special", "Special Offer"], ["seasonal", "Seasonal Offer"], ["clearance", "Stock Clearance Offer"]];
@@ -459,7 +459,7 @@ async function prodm() {
   const thumb = x => { const u = prodPhotos(x)[0]; return u ? `<img src="${esc(prodImgUrl(u))}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:10px;flex:none">` : ""; };
   $("#v").innerHTML = `<button class="btn" id="addp" type="button">Add a product</button>
   <label style="margin-top:12px">Show<select id="pfil">${[["all", "All products"], ["normal", "Normal Products"], ["special", "Special Offer"], ["seasonal", "Seasonal Offer"], ["clearance", "Stock Clearance Offer"]].map(([k, l]) => `<option value="${k}"${k === prodFilter ? " selected" : ""}>${l}</option>`).join("")}</select></label>
-  ${shown.map(x => `<div class="card"><div class="row" style="border:0;align-items:flex-start"><span style="display:flex;gap:10px;min-width:0">${thumb(x)}<span><b>${esc(x.name)}</b>${x.active ? "" : ' <span class="tag">Hidden</span>'}<br><span class="note">${adminPrice(x)}, ${+x.pv} PV${x.pool_category ? ", Category " + x.pool_category : ", no pool category: no level income on repurchase"}${x.hsn_code ? ", HSN " + esc(x.hsn_code) : ""}${x.gst_percent !== null && x.gst_percent !== undefined ? ", GST " + +x.gst_percent + "%" : ""}<br>${esc(typeOf(x))}${x.catalog_category ? ", " + esc(x.catalog_category) : ""}${x.item_type ? ", " + esc(x.item_type) : ""}${x.is_combo ? ", Combo" : ""}${(x.sizes || []).length ? "<br>Sizes: " + esc(x.sizes.join(", ")) : ""}${(x.colours || []).length ? "<br>Colours: " + esc(x.colours.join(", ")) : ""}<br>${qtyOf(x)}${stock[x.id] === 0 ? ' <span class="tag">Out of Stock</span>' : ""}</span></span></span><button class="link" data-pv="${x.id}" data-to="${x.active ? 0 : 1}" type="button">${x.active ? "Hide" : "Show"}</button></div>
+  ${shown.map(x => `<div class="card"><div class="row" style="border:0;align-items:flex-start"><span style="display:flex;gap:10px;min-width:0">${thumb(x)}<span><b>${esc(x.name)}</b>${x.active ? "" : ' <span class="tag">Hidden</span>'}<br><span class="note">${adminPrice(x)}, ${+x.sv} SV${x.pool_category ? ", Category " + x.pool_category : ", no pool category: no level income on repurchase"}${x.hsn_code ? ", HSN " + esc(x.hsn_code) : ""}${x.gst_percent !== null && x.gst_percent !== undefined ? ", GST " + +x.gst_percent + "%" : ""}<br>${esc(typeOf(x))}${x.catalog_category ? ", " + esc(x.catalog_category) : ""}${x.item_type ? ", " + esc(x.item_type) : ""}${x.is_combo ? ", Combo" : ""}${(x.sizes || []).length ? "<br>Sizes: " + esc(x.sizes.join(", ")) : ""}${(x.colours || []).length ? "<br>Colours: " + esc(x.colours.join(", ")) : ""}<br>${qtyOf(x)}${stock[x.id] === 0 ? ' <span class="tag">Out of Stock</span>' : ""}</span></span></span><button class="link" data-pv="${x.id}" data-to="${x.active ? 0 : 1}" type="button">${x.active ? "Hide" : "Show"}</button></div>
     <button class="btn" data-pe="${x.id}" type="button">Edit</button>
     ${x.offer_type ? `<button class="btn" data-pn="${x.id}" type="button">Move to Normal Products</button>` : ""}
     <button class="btn ghost" data-pd="${x.id}" type="button">Delete</button></div>`).join("") || '<p class="mut">No products here.</p>'}`;
@@ -546,7 +546,7 @@ function prodForm(x, sw, stock, ct) {
     <label>Original price (₹), shown cut with a line<input name="mrp" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Example: 2500" value="${x.mrp ?? ""}"></label>
     <label>Offer price (₹), the customer pays this<input name="price" type="number" min="1" step="0.01" required inputmode="decimal" placeholder="Example: 1200" value="${x.price ?? ""}"></label>
     <label>Discount (% OFF), worked out from the two prices; you can also type it here to set the offer price<input name="off" type="number" min="0" max="99" step="1" inputmode="decimal"></label>
-    <label>SV<input name="pv" type="number" min="0" step="0.01" required inputmode="decimal" value="${x.pv ?? 0}"></label>
+    <label>SV<input name="sv" type="number" min="0" step="0.01" required inputmode="decimal" value="${x.sv ?? 0}"></label>
     <div data-age hidden><label>Age from (years, for Kids and Teens)<input name="amin" type="number" min="0" max="25" step="0.5" inputmode="decimal" placeholder="Example: 3" value="${x.age_min ?? ""}"></label>
     <label>Age to (years)<input name="amax" type="number" min="0" max="25" step="0.5" inputmode="decimal" placeholder="Example: 5" value="${x.age_max ?? ""}"></label></div>
     <label>HSN code<input name="hsn" autocomplete="off" value="${esc(x.hsn_code || "")}"></label>
@@ -641,7 +641,7 @@ function prodForm(x, sw, stock, ct) {
       try {
         for (const file of [...g("img").files]) uploaded.push(await uploadProductImage(id, file));
         await call(sb.rpc("save_product", {p_id: id, p_data: {
-          name: g("name").value.trim(), price, pv: +g("pv").value,
+          name: g("name").value.trim(), price, sv: +g("sv").value,
           pool_category: g("cat").value ? +g("cat").value : null, hsn_code: g("hsn").value.trim(), gst_percent: g("gst").value === "" ? null : +g("gst").value,
           catalog_category: g("cc").value, is_combo: g("combo").checked, combo_items: g("ci").value.trim(),
           offer_type: type || null, offer_on: null,
@@ -657,15 +657,6 @@ function prodForm(x, sw, stock, ct) {
       toast("Product saved."); await prodm();
     });
   };
-}
-async function bvrun() {
-  adm();
-  const r = await call(sb.from("binary_runs").select("*").order("created_at", {ascending: false}).limit(30));
-  const M = await mmap(r.map(x => x.user_id));
-  $("#v").innerHTML = `<div class="card"><h2>BV matching</h2><p class="note">Pair matching, the daily cap of the rank (Associate and Bronze 2,000, Silver and Gold 3,000, Platinum 4,000, Sapphire 5,000, Emerald 6,000, Diamond 7,000) and forfeit happen automatically whenever BV is added. Nothing needs to be run daily.</p></div>
-  <div class="card"><h2>12 month FIFO expiry</h2><p class="note">Removes BV older than 12 months for members who have made their first withdrawal. Run it once a day.</p><button class="btn" id="ex">Run FIFO expiry now</button></div>
-  <div class="card"><h2>Recent matching</h2>${r.map(x => `<div class="row"><span>${mc(M[x.user_id], x.user_id)}<br><span class="note">${esc(x.run_date)}, ${x.pairs} pair(s)${+x.forfeited_bv ? ", forfeited " + x.forfeited_bv + " BV" : ""}</span></span><b>${inr(x.income)}</b></div>`).join("") || '<p class="mut">No matching yet.</p>'}</div>`;
-  $("#ex").onclick = e => act(e.target, async () => { const n = await call(sb.rpc("expire_old_bv")); toast(`Done. ${n} BV entries expired.`); await bvrun(); });
 }
 async function pubedit() {
   adm();
