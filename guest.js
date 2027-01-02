@@ -48,3 +48,16 @@ PAGES.holding = {t: "Pending Placement", f: async function holding() {
     });
   });
 }};
+
+/* Discount coupons and gift vouchers */
+PAGES.rewards = {t: "Coupons and Gift Vouchers", f: async function rewards() {
+  const code = activeMe().member_code;
+  const r = (await call(sb.rpc("my_rewards", {p_user: code})))?.[0] || {coupon: 0, voucher: 0};
+  const o = await call(sb.from("orders").select("id,net_amount,created_at").eq("user_id", code).eq("status", "Pending").order("created_at", {ascending: false}));
+  $("#v").innerHTML = `<div class="card"><div class="row"><span>Discount coupon balance</span><b>${inr(+r.coupon)}</b></div><div class="row"><span>Gift voucher balance</span><b>${inr(+r.voucher)}</b></div><p class="note">Coupon: ₹50 for every ₹1,000 of an order. Use before you pay.</p></div>
+    ${(o || []).map(x => `<div class="card">${day(x.created_at)}, <b>${inr(x.net_amount)}</b><button class="btn" data-o="${x.id}" data-k="coupon">Use coupon</button><button class="btn" data-o="${x.id}" data-k="voucher">Use voucher</button></div>`).join("") || '<div class="card"><p class="mut">No unpaid orders.</p></div>'}`;
+  $("#v").querySelectorAll("[data-o]").forEach(b => b.onclick = () => act(b, async () => {
+    const v = await call(sb.rpc("use_reward", {p_order: b.dataset.o, p_kind: b.dataset.k}));
+    toast(inr(+v) + " applied."); await rewards();
+  }));
+}};
