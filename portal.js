@@ -3,8 +3,8 @@ const NAV = [["portal", "Home"], ["shop", "Shop"], ["wallet", "Wallet"], ["profi
 /* staff see no member menu: only their tiles and Logout */
 const NAV_STAFF = [["fa", "Home"], ["logout", "Logout"]];
 const MENU = [["grid", "Home", "portal"], ["shield", "Founder Administration", "fa", 1], ["grid", "Dashboard", "dash"], ["user", "My Profile", "profile"],
-  ["share", "Genealogy", "tree"], ["userplus", "New Member Registration", "newreg"], ["package", "Products", "shop"], ["cart", "My Purchases / Orders", "orders"],
-  ["wallet", "Wallet & Withdrawals", "wallet"], ["bank", "Bank Details & KYC", "bank"], ["ticket", "My Discount Coupons & Gift Vouchers", "coupons"], ["users", "Team Members", "team"],
+  ["share", "Genealogy", "tree"], ["userplus", "New Member Registration", "newreg"], ["share", "Pending Placement", "holding"], ["cart", "Sell to Guest Customer", "guest"], ["package", "Products", "shop"], ["cart", "My Purchases / Orders", "orders"],
+  ["wallet", "Wallet & Withdrawals", "wallet"], ["bank", "Bank Details & KYC", "bank"], ["ticket", "My Discount Coupons & Gift Vouchers", "rewards"], ["users", "Team Members", "team"],
   ["repeat", "Switch ID", "switchid"],
   ["headset", "Help Line & Support", "help"], ["bell", "Notifications", "notes"], ["key", "Change Password", "password"], ["logout", "Logout", "logout"]];
 const HIDE = ["Home", "My Profile", "Products", "Wallet & Withdrawals"];
