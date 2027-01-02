@@ -21,6 +21,9 @@ function shopCss() {
   if ($("#shopCss")) return;
   const st = document.createElement("style"); st.id = "shopCss";
   st.textContent = `
+/* mint-white header: tabs, path pills and model pictures; ends right below the picture names */
+.shead{margin:-8px calc(50% - 50vw) 12px;padding:8px calc(50vw - 50%) 0;background:linear-gradient(180deg,#E6F6EC 0%,#F2FAF5 65%,#FFFFFF 100%)}
+body:has(#shead) .tb{background:#E6F6EC !important}
 .pills{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 12px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .pills::-webkit-scrollbar{display:none}
 .pill{flex:0 0 auto;border:1px solid var(--tline,#d5d9de);background:transparent;color:inherit;border-radius:999px;padding:8px 16px;font:inherit;cursor:pointer;white-space:nowrap}
@@ -31,14 +34,14 @@ function shopCss() {
 .mtabs .mtab{flex:1 0 auto;position:relative;z-index:1;box-sizing:border-box;background:none;border:0;border-bottom:1.5px solid transparent;border-radius:0;padding:7px 22px !important;margin:0 !important;min-height:0 !important;height:auto !important;line-height:1.2;box-shadow:none;font:inherit;font-weight:600;font-size:.8rem;letter-spacing:.1em;text-transform:uppercase;color:inherit;cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent;touch-action:manipulation;outline:none;user-select:none;-webkit-user-select:none}
 .mtabs .mtab.on{font-weight:700}
 .mline{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;z-index:2}
-.mline path{fill:none;stroke:#1b1e23;stroke-width:1.5;stroke-linejoin:round}
+.mline path{fill:none;stroke:#000000;stroke-width:1.5;stroke-linejoin:round}
 #shopBody{min-height:60vh}
 .tiles{display:flex;gap:14px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .tiles::-webkit-scrollbar{display:none}
 .tile{flex:0 0 auto;width:84px;display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer}
 .tile .pimg{width:84px;height:92px;aspect-ratio:auto;border-radius:0;object-fit:contain;object-position:center bottom;background:none}
 #v .tiles .tile img.pimg{background:none !important;border-radius:0 !important;box-shadow:none !important;border:0 !important}
-.tile .tph{background:linear-gradient(180deg,#f6eefe,#fff)}
+.tile .tph{background:transparent}
 .tiles .tile{-webkit-tap-highlight-color:transparent;touch-action:manipulation;outline:none;user-select:none;-webkit-user-select:none}
 .tiles .tile,.tiles .tile:hover,.tiles .tile:active,.tiles .tile:focus,.tiles .tile:focus-visible{background:none !important;box-shadow:none !important;border:0 !important;transform:none !important;filter:none !important}
 .tiles .tile .tn{background:none !important;box-shadow:none !important;border:0 !important;padding:0 !important}
@@ -52,9 +55,9 @@ function shopCss() {
 .crumbs i{flex:0 0 auto;font-style:normal;font-size:.8rem;color:#8a94a0}
 .ocs{display:flex;gap:12px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .ocs::-webkit-scrollbar{display:none}
-.oc{flex:0 0 calc((100% - 24px) / 2.5);height:var(--oh,150px);box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1px solid var(--tline,#e2e5e9);border-radius:14px;background:linear-gradient(180deg,#fff6dd,#fff);color:inherit;font:inherit;text-align:center;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.oc{flex:0 0 calc((100% - 24px) / 2.5);height:var(--oh,150px);box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1px solid var(--tline,#e2e5e9);border-radius:14px;background:linear-gradient(180deg,#E8F7EE 0%,#F4FBF7 100%);border-color:#D5EDE0;color:#111827 !important;font:inherit;text-align:center;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .oc b{font-size:1.15rem}
-.oc span{font-size:.8rem;color:#8a94a0}
+.oc span{font-size:.8rem;color:#111827}
 .oc.on{border-color:#1b1e23;box-shadow:0 0 0 1px #1b1e23}
 .bbar{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;gap:10px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--tline,#e2e5e9)}
 .bbar button{flex:1;border:1px solid var(--tline,#d5d9de);background:transparent;color:inherit;border-radius:10px;padding:10px;font:inherit;font-weight:600;cursor:pointer}
@@ -187,6 +190,8 @@ async function shopLoad() {
 }
 function shopRender() {
   shopCss();
+  /* the phone's status bar takes the header colour on the product list */
+  const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.setAttribute("content", shopView === "list" && !shopOpen ? "#E6F6EC" : "#ffffff");
   if (!shopTabs().includes(shopTab)) { shopTab = "All"; shopPath = []; }
   if (shopView === "cart") return shopCartView();
   if (shopOpen) {
@@ -194,8 +199,8 @@ function shopRender() {
     if (x) return shopDetailView(x);
     shopOpen = null;
   }
-  $("#v").innerHTML = `<div class="mtabs" id="tabs"><span class="mfill"></span>${shopTabs().map(t => `<button class="mtab${t === shopTab ? " on" : ""}" data-tab="${t}"${t === "Festive" ? '' : ""} type="button">${SHOP_TAB_LABEL[t] || t}</button>`).join("")}<span class="mfill"></span></div>
-  <div id="tileBox"></div>
+  $("#v").innerHTML = `<div class="shead" id="shead"><div class="mtabs" id="tabs"><span class="mfill"></span>${shopTabs().map(t => `<button class="mtab${t === shopTab ? " on" : ""}" data-tab="${t}"${t === "Festive" ? '' : ""} type="button">${SHOP_TAB_LABEL[t] || t}</button>`).join("")}<span class="mfill"></span></div>
+  <div id="tileBox"></div></div>
   <div id="shopBody"></div>`;
   $("#tabs").querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { if (shopTab === b.dataset.tab) return; shopTab = b.dataset.tab; shopPath = []; shopFilter = shopFilterNew(); shopPaint(); });
   shopPaint();
@@ -237,6 +242,7 @@ const SHOP_ART = {
   "Infants": '<path d="M32 20Q50 30 68 20L82 32L72 42L68 38V74Q68 92 50 92Q32 92 32 74V38L28 42L18 32Z" fill="#ffd54f"/><circle cx="42" cy="82" r="2" fill="#f9a825"/><circle cx="50" cy="84" r="2" fill="#f9a825"/><circle cx="58" cy="82" r="2" fill="#f9a825"/>',
   "Teens": '<path d="M30 14Q50 22 70 14L88 30L80 70H70V94H30V70H20L12 30Z" fill="#5c6bc0"/><path d="M50 20V94" stroke="#fff" stroke-width="2"/><path d="M12 30L20 70M88 30L80 70" stroke="#e8eaf6" stroke-width="5"/>'
 };
+SHOP_ART["Casual Shirts"] = SHOP_ART["Shirts"];
 const shopArtUrl = n => SHOP_ART[n] ? "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 110">${SHOP_ART[n]}</svg>`) : "";
 const shopTileKey = (cat, name) => `tiles/${cat}_${String(name).replace(/[^A-Za-z0-9]/g, "")}.webp`;
 /* tile pictures: the built-in picture shows at once; the admin's own picture (Tile pictures) replaces it as soon as it is known to exist.
