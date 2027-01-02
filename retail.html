@@ -113,7 +113,7 @@ function invoice(o) {
 }
 async function network() {
   const {data} = await sb.rpc("retail_sponsor", {p_ref: ref});
-  $("#v").innerHTML = `<div class="w"><h3>My Network</h3><p>Already a member? <a href="index.html?login=1">Login with User ID and password</a></p><p>Want to work with OCTO7? <a href="index.html?sp=${encodeURIComponent(data || "")}">Register here</a>${data ? ` (Sponsor ID: ${esc(data)})` : ""}</p><button id="cl">Customer login (mobile OTP)</button></div>`;
+  $("#v").innerHTML = `<div class="w"><h3>My Network</h3><p><a href="track.html">Track Your Order</a></p><p>Already a member? <a href="index.html?login=1">Login with User ID and password</a></p><p>Want to work with OCTO7? <a href="index.html?sp=${encodeURIComponent(data || "")}">Register here</a>${data ? ` (Sponsor ID: ${esc(data)})` : ""}</p><button id="cl">Customer login (mobile OTP)</button></div>`;
   $("#cl").onclick = () => login(true, () => alert("Logged in"));
 }
 const tabs = {home: () => { location.href = "index.html" + (ref ? "?ref=" + encodeURIComponent(ref) : ""); }, net: network, bag: showBag,
