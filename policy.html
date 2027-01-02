@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OCTO7 Policy</title>
+<style>body{font-family:system-ui;max-width:640px;margin:auto;padding:16px;background:#fff;color:#111;line-height:1.6}#v{white-space:pre-wrap}</style>
+<h2 id="h">OCTO7 Policy</h2><div id="v">Loading...</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+const sb = supabase.createClient("https://xqckhmrzdzhsdronrbow.supabase.co", "sb_publishable_kvOcNoJlS_YTk0vf8N4HBg_WWrWLsGp", {auth: {persistSession: false}});
+const q = new URLSearchParams(location.search), v = document.getElementById("v");
+const T = {terms: "Terms & Conditions", privacy: "Privacy Policy", refund: "Refund Policy", compensation: "Compensation Plan"};
+const k = T[q.get("p")] ? q.get("p") : "terms";
+document.title = document.getElementById("h").textContent = T[k];
+sb.from("policy_pages").select("body").eq("key", k).maybeSingle().then(({data, error}) => { v.textContent = error ? "Could not load the page. Please try again." : data?.body || "This information will be added soon."; });
+</script>
