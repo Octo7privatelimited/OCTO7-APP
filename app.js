@@ -4,7 +4,7 @@ const PAGES = {
   profile: {t: "My Profile", f: profile}, pdetails: {t: "My Profile Details", f: pdetails}, pedit: {t: "Edit Profile Details", f: pedit},
   tree: {t: "Genealogy", f: treePage}, team: {t: "Team Members", f: directTeamView}, newreg: {t: "Genealogy", f: newregEntry}, reg: {t: "New Member Registration", f: newreg},
   shop: {t: "Products", f: shop}, orders: {t: "My Purchases / Orders", f: orders}, wallet: {t: "Wallet & Withdrawals", f: wallet},
-  payouts: {t: "Payout Details", f: payouts}, coupons: {t: "My Coupons & Pins", f: coupons}, notes: {t: "Notifications", f: notes},
+  payouts: {t: "Payout Details", f: payouts}, coupons: {t: "My Discount Coupons & Gift Vouchers", f: coupons}, notes: {t: "Notifications", f: notes},
   password: {t: "Change Password", f: password}, soon: {t: "", f: soon}, help: {t: "Help Line & Support", f: async () => help()},
   bank: {t: "Bank Details & KYC", f: bank}, kycdocs: {t: "KYC Documents", f: kycdocs}, fa: {t: "", f: fa},
   cpd: {t: "Coupon & Pin Dashboard", f: cpd}, cpg: {t: "Generate Pin & Distribution", f: cpg}, cph: {t: "Coupon & Pin History", f: cph},
