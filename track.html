@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Track Your Order</title>
+<style>body{font-family:system-ui;max-width:480px;margin:auto;padding:16px;background:#fff;color:#111}input,button{font:inherit;width:100%;box-sizing:border-box;padding:10px;margin:4px 0}</style>
+<a href="index.html">← Shop</a><h2>Track Your Order</h2><input id="i" placeholder="Order ID (R-000001)"><input id="m" placeholder="Mobile number" inputmode="numeric"><button id="b">Track</button><div id="v"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+const SB_URL = "https://xqckhmrzdzhsdronrbow.supabase.co", SB_KEY = "sb_publishable_kvOcNoJlS_YTk0vf8N4HBg_WWrWLsGp";
+const sb = supabase.createClient(SB_URL, SB_KEY, {auth: {persistSession: false}});
+const $ = id => document.getElementById(id);
+$("b").onclick = async () => {
+  const mobile = $("m").value.trim();
+  const {data, error} = await sb.rpc("track_order", {p_invoice: $("i").value, p_mobile: mobile});
+  const o = data?.[0];
+  if (error || !o) { $("v").textContent = "No order found."; return; }
+  $("v").innerHTML = `<p><b>${o.stage}</b><br>${o.status}, ₹${+o.total}</p>` + (o.stage === "Delivered" ? '<button id="r">Request return</button><button id="x">Request exchange</button>' : "");
+  for (const [k, kind] of [["r", "Return"], ["x", "Exchange"]]) if ($(k)) $(k).onclick = async () => {
+    const why = prompt("Reason");
+    if (!why) return;
+    const res = await sb.rpc("request_return", {p_id: o.id, p_kind: kind, p_reason: why, p_mobile: mobile});
+    alert(res.error ? res.error.message : "Request sent");
+  };
+};
+</script>
