@@ -3,13 +3,13 @@ function guestShop() {
   me = {member_code: "", guest: true};
   const q = new URLSearchParams(location.search).get("ref"), r = q ? "ref=" + encodeURIComponent(q) : "";
   app.innerHTML = `<main id="v" style="padding-bottom:80px"></main><nav style="position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;background:#fff;border-top:1px solid #ddd">${[["Home", "index.html?" + r], ["My Network", "index.html?login=1"], ["Bag", "retail.html?bag=1&" + r]].map(([l, h]) => `<a class="link" style="flex:1;text-align:center;padding:14px 0" href="${h}">${l}</a>`).join("")}</nav>`;
+  applyTheme("shop");   /* link / app visitors: white page, same as the product page */
   shop();
 }
 function welcomeView() {
   // visitors see the shop first; ?login or ?sp shows the login screens
   if (!/[?&](login|sp)=/.test(location.search)) { guestShop(); return; }
-  document.body.removeAttribute("data-theme");
-  const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.setAttribute("content", "#17171b");
+  applyTheme("");   /* welcome and login screens stay dark */
   app.innerHTML = `<div class="w2 enter"><div class="wtop"><img src="wordmark.webp" alt="OCTO7" onerror="this.replaceWith(Object.assign(document.createElement('h1'),{textContent:'OCTO7'}))"></div>
   <div class="wmid"><img src="globe.webp" alt="OCTO7 logo" onerror="this.remove()"></div>
   <div class="wbot"><button class="signin" id="si">Sign In</button><p class="su">Don’t have an account? <button class="sup" id="su">Sign Up</button></p>
