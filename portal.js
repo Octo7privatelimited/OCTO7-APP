@@ -76,6 +76,8 @@ body[data-theme] #v :is(.note,.mut){color:var(--tmut) !important}
 body[data-theme] #v .card{background:var(--tcard) !important;border-color:var(--tline) !important}
 body[data-theme] #v .row{border-color:var(--tline) !important}
 body[data-theme] #v :is(input,select,textarea){background:var(--tinput) !important;color:var(--tfg) !important;border-color:var(--tline) !important}
+body[data-theme="light"]{color-scheme:light}
+body[data-theme="light"] .link{color:#1b1e23}
 body[data-theme="light"] #v .btn{background:#1b1e23 !important;color:#fff !important}
 body[data-theme="light"] #v img{background:#e9ecef;border-radius:12px;padding:6px;box-shadow:0 1px 5px rgba(0,0,0,.14)}
 #homeTiles{margin-top:14px;width:100%;box-sizing:border-box}
