@@ -567,7 +567,7 @@ function password() {
   };
 }
 
-/* ---------- Dashboard: Business Volume card ---------- */
+/* ---------- Dashboard: Sales Volume card ---------- */
 /* small styles used only by this card; they work on every colour theme */
 const BV_CSS = `
 .bvb{padding:12px 0;border-top:1px solid rgba(127,127,127,.28)}
@@ -584,7 +584,7 @@ function bvCss() {
   if ($("#octoBvCss")) return;
   const st = document.createElement("style"); st.id = "octoBvCss"; st.textContent = BV_CSS; document.head.appendChild(st);
 }
-/* one block: a title, then two columns, each a label with its BV count under it */
+/* one block: a title, then two columns, each a label with its SV count under it */
 /* bar = [left, right]: a blue (left) and yellow (right) bar under the title, each part as wide as its share; a side with 0 still shows a small piece */
 const bvBar = (l, r) => { l = Math.max(+l || 0, 0); r = Math.max(+r || 0, 0); if (!l && !r) l = r = 1; return `<div class="bvbar"><i style="flex:${l} 1 0;background:#6C8CFF"></i><i style="flex:${r} 1 0;background:#FFC312"></i></div>`; };
 const bvBlock = (title, l1, l2, a, b, bar) => `<div class="bvb"><div class="bvt">${title}</div>${bar ? bvBar(a, b) : ""}<div class="bvg"><div><small>${l1}</small><b>${a}</b></div><div><small>${l2}</small><b>${b}</b></div></div></div>`;
